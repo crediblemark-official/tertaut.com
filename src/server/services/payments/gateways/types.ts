@@ -8,8 +8,10 @@ import type { GatewayId } from "./registry";
 
 export interface CreateGatewayOrderParams {
   externalId: string;
+  appSlug?: string;
   amount: number;
   payerEmail: string;
+  customerName?: string;
   description: string;
   returnUrl?: string;
   finishRedirectUrl?: string;
@@ -76,9 +78,9 @@ export interface PaymentGatewayAdapter {
   readonly displayName: string;
 
   /**
-   * Hitung pemotongan Merchant of Record (5% platform, 95% net builder)
+   * Hitung pemotongan Merchant of Record (default 5% platform, 95% net builder)
    */
-  calculateMor(amount: number): MorBreakdown;
+  calculateMor(amount: number, feeRatePercent?: number): MorBreakdown;
 
   /**
    * Buat sesi order pembayaran

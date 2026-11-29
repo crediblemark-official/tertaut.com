@@ -31,8 +31,8 @@ export class SandboxGatewayAdapter implements PaymentGatewayAdapter {
   readonly id = "sandbox" as const;
   readonly displayName = "Tertaut Sandbox (Simulasi)";
 
-  calculateMor(amount: number): MorBreakdown {
-    return calculateMor(amount, 5); // 5% fee platform, 95% net builder
+  calculateMor(amount: number, feeRatePercent?: number): MorBreakdown {
+    return calculateMor(amount, feeRatePercent ?? 5); // Default 5% fee platform, 95% net builder
   }
 
   async createOrder(params: CreateGatewayOrderParams): Promise<GatewayOrderResponse> {
@@ -63,7 +63,8 @@ export class SandboxGatewayAdapter implements PaymentGatewayAdapter {
     }
 
     const appOrigin = (config.publicAppUrl || "https://tertaut.com").replace(/\/$/, "");
-    const checkoutUrl = `${appOrigin}/pay?externalId=${params.externalId}&mode=sandbox`;
+    const slugSegment = encodeURIComponent(params.appSlug || "checkout");
+    const checkoutUrl = `${appOrigin}/pay/${slugSegment}?externalId=${params.externalId}&mode=sandbox`;
 
     return {
       orderId: `inv_sandbox_${Date.now()}`,

@@ -4,7 +4,8 @@ import { eq, or } from "drizzle-orm";
 import { enforceRateLimitAsync } from "../../services/security/rateLimiter";
 import { verifyPollTicket } from "../../utils/pollTicket";
 import { buildPublicDeliveryPayload } from "../../utils/payment";
-import { fulfillPaymentTransaction } from "../webhook/fulfill";
+import { fulfillPaymentTransaction, markPendingTransactionTerminal } from "../webhook/fulfill";
+import { WebhookService } from "../../services/notifications/webhooks";
 
 export interface SimulateSandboxContext {
   body?: {
@@ -77,7 +78,7 @@ export async function handleSimulateSandboxPayment({
 
   if (tx.paymentStatus === "PAID") {
     const lic = await db.query.licenses.findFirst({
-      where: eq(licenses.transactionId, tx.id),
+      where: tx.licenseId ? eq(licenses.id, tx.licenseId) : eq(licenses.transactionId, tx.id),
     });
     const apiKey =
       lic?.apiKey || ((tx.metadata as Record<string, any> | null)?.apiKey as string | undefined);
@@ -90,12 +91,73 @@ export async function handleSimulateSandboxPayment({
     };
   }
 
+  const normalizedScenario = String(body?.scenario || "PAID")
+    .trim()
+    .toUpperCase();
+  if (
+    normalizedScenario !== "PAID" &&
+    normalizedScenario !== "FAILED" &&
+    normalizedScenario !== "EXPIRED"
+  ) {
+    set.status = 400;
+    return {
+      success: false,
+      error: "Skenario simulasi tidak valid. Gunakan PAID, FAILED, atau EXPIRED.",
+    };
+  }
+
+  if (tx.paymentStatus === normalizedScenario) {
+    return {
+      success: true,
+      paymentStatus: tx.paymentStatus,
+      message: `Transaksi sudah berstatus ${tx.paymentStatus}.`,
+    };
+  }
+
+  if (tx.paymentStatus !== "PENDING") {
+    set.status = 409;
+    return {
+      success: false,
+      error: `Transaksi sudah berstatus ${tx.paymentStatus} dan tidak dapat diubah ke ${normalizedScenario}.`,
+      paymentStatus: tx.paymentStatus,
+    };
+  }
+
+  if (normalizedScenario === "FAILED" || normalizedScenario === "EXPIRED") {
+    const targetStatus = normalizedScenario as "FAILED" | "EXPIRED";
+    const failureReason =
+      body?.failureReason?.trim() ||
+      (targetStatus === "EXPIRED" ? "PAYMENT_EXPIRED" : "SIMULATED_FAILURE");
+
+    const transitioned = await markPendingTransactionTerminal(tx.id, targetStatus);
+    if (transitioned) {
+      await WebhookService.emitPayment("payment.failed", {
+        eventId: `payment.failed:${tx.id}`,
+        transaction: { ...tx, paymentStatus: targetStatus },
+        app,
+        payload: { failureReason },
+      });
+    }
+
+    return {
+      success: true,
+      paymentStatus: targetStatus,
+      failureReason,
+      message:
+        targetStatus === "EXPIRED"
+          ? "Pembayaran sandbox disimulasikan kedaluwarsa (EXPIRED)."
+          : "Pembayaran sandbox disimulasikan gagal (FAILED).",
+    };
+  }
+
   await fulfillPaymentTransaction(tx, tx.paymentChannel || "VA_BCA");
 
-  const [lic, updatedTx] = await Promise.all([
-    db.query.licenses.findFirst({ where: eq(licenses.transactionId, tx.id) }),
-    db.query.transactions.findFirst({ where: eq(transactions.id, tx.id) }),
-  ]);
+  const updatedTx = await db.query.transactions.findFirst({ where: eq(transactions.id, tx.id) });
+  const lic = await db.query.licenses.findFirst({
+    where: updatedTx?.licenseId
+      ? eq(licenses.id, updatedTx.licenseId)
+      : eq(licenses.transactionId, tx.id),
+  });
   const apiKey =
     lic?.apiKey ||
     ((updatedTx?.metadata as Record<string, any> | null)?.apiKey as string | undefined);

@@ -1,6 +1,6 @@
 import { Elysia, t } from "elysia";
 import { authenticate } from "../../middleware/auth";
-import { handleCreateSession } from "./session";
+import { handleCreateSession, handleSelectCheckoutMethod } from "./session";
 import {
   handleGetPaymentStatus,
   handleConsultPay,
@@ -16,6 +16,7 @@ function isPublicCheckoutPath(path: string): boolean {
   const normalized = path.replace(/^\/api\/v1/, "").replace(/^\/checkout/, "");
   return (
     normalized === "/session" ||
+    (normalized.startsWith("/session/") && normalized.endsWith("/select-method")) ||
     normalized === "/preview-coupon" ||
     normalized === "/consult-pay" ||
     normalized === "/channels" ||
@@ -92,6 +93,39 @@ export const checkoutRoutes = new Elysia({ prefix: "/checkout" })
             "Aplikasi atau builder dalam status ditangguhkan (APP_SUSPENDED / BUILDER_SUSPENDED)",
         },
       },
+    },
+  })
+  /**
+   * Mengikat metode pembayaran & opsi kupon pada sesi Hosted Checkout Tertaut (/pay/:slug)
+   */
+  .post("/session/:txId/select-method", handleSelectCheckoutMethod, {
+    params: t.Object({ txId: t.String({ description: "ID transaksi atau externalId sesi" }) }),
+    body: t.Object({
+      ticket: t.String({ description: "HMAC ticket keamanan milik sesi transaksi" }),
+      paymentRail: t.Optional(
+        t.Union([
+          t.Literal("qris"),
+          t.Literal("va"),
+          t.Literal("ewallet"),
+          t.Literal("card"),
+          t.Literal("retail"),
+        ])
+      ),
+      preferredPaymentChannel: t.Optional(t.String()),
+      paymentChannel: t.Optional(t.String()),
+      vaBank: t.Optional(t.String()),
+      bank: t.Optional(t.String()),
+      ewalletChannel: t.Optional(t.String()),
+      ewalletPhone: t.Optional(t.String()),
+      retailOutlet: t.Optional(t.String()),
+      couponCode: t.Optional(t.String({ maxLength: 64 })),
+      customerName: t.Optional(t.String()),
+    }),
+    detail: {
+      tags: ["MoR Checkout"],
+      summary: "Bind Payment Method to Hosted Session",
+      description:
+        "Memilih metode pembayaran (QRIS / VA / E-Wallet / Retail) pada sesi Hosted Checkout Tertaut tanpa membuat transaksi duplikat.",
     },
   })
   /**

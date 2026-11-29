@@ -89,6 +89,24 @@ export class XenditGatewayAdapter implements PaymentGatewayAdapter {
   readonly displayName = "Xendit";
 
   /**
+   * Mengembalikan true jika Xendit sedang terkonfigurasi dalam mode Sandbox/Development
+   * (non-prod runtime, setting sandbox_mode != "false", atau secret key xnd_development_*).
+   */
+  async isSandboxConfigured(): Promise<boolean> {
+    if (!config.isProd && process.env.ALLOW_PROD_KEYS_IN_DEV !== "true") {
+      return true;
+    }
+    try {
+      const sandboxRow = await db.query.platformSettings.findFirst({
+        where: eq(platformSettings.key, "sandbox_mode"),
+      });
+      if (sandboxRow?.value !== "false") return true;
+    } catch {}
+    const { secretKey } = await this.getCredentials();
+    return secretKey.startsWith("xnd_development_") || secretKey.startsWith("xnd_test_");
+  }
+
+  /**
    * Mengambil kredensial Xendit secara dinamis:
    * Prioritas: platform_settings di database -> config/env
    */
@@ -276,8 +294,8 @@ export class XenditGatewayAdapter implements PaymentGatewayAdapter {
     return this.cachedClient;
   }
 
-  calculateMor(amount: number): MorBreakdown {
-    return calculateMor(amount, config.xendit.platformFeePercent);
+  calculateMor(amount: number, feeRatePercent?: number): MorBreakdown {
+    return calculateMor(amount, feeRatePercent ?? config.xendit.platformFeePercent);
   }
 
   async createOrder(params: CreateGatewayOrderParams): Promise<GatewayOrderResponse> {
@@ -344,11 +362,16 @@ export class XenditGatewayAdapter implements PaymentGatewayAdapter {
     const rail = String(params.paymentRail || "").toLowerCase();
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
     const customerName =
+      (params.customerName || "")
+        .replace(/[^a-zA-Z0-9 ]/g, " ")
+        .trim()
+        .slice(0, 50) ||
       params.payerEmail
         .split("@")[0]
         ?.replace(/[^a-zA-Z0-9 ]/g, " ")
         .trim()
-        .slice(0, 50) || "Pembeli Tertaut";
+        .slice(0, 50) ||
+      "Pembeli Tertaut";
     const successUrl =
       params.finishRedirectUrl || params.returnUrl || "https://tertaut.com/checkout/success";
     const failureUrl = params.returnUrl || successUrl;

@@ -160,6 +160,7 @@ describe("Xendit Payment Gateway Integration", () => {
           appId: testAppId,
           customerEmail: "buyer-xendit@test.com",
           paymentRail: "qris",
+          paymentGateway: "xendit",
         }),
       })
     );

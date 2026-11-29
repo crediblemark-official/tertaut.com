@@ -40,8 +40,11 @@ async function syncPendingTransactionWithGateway(
   const lastSync = gatewaySyncThrottleMap.get(tx.id) || 0;
   const isInternalSandbox =
     tx.paymentProvider === "sandbox" || tx.xenditInvoiceId?.startsWith("inv_sandbox_");
+  const isDeferredHosted = tx.paymentChannel === "TERTAUT_PAY" && !tx.providerReferenceId;
   const shouldSyncRemote =
-    !isInternalSandbox && (forceSync || checkoutConfig.isTest || nowMs - lastSync > 15_000);
+    !isInternalSandbox &&
+    !isDeferredHosted &&
+    (forceSync || checkoutConfig.isTest || nowMs - lastSync > 15_000);
 
   if (currentTx.paymentStatus === "PENDING" && shouldSyncRemote) {
     gatewaySyncThrottleMap.set(tx.id, nowMs);
@@ -169,7 +172,7 @@ export async function handleGetPaymentStatus({
   if (tx.paymentStatus === "PAID" && isAuthorizedViewer) {
     const [lic, app] = await Promise.all([
       db.query.licenses.findFirst({
-        where: eq(licenses.transactionId, tx.id),
+        where: tx.licenseId ? eq(licenses.id, tx.licenseId) : eq(licenses.transactionId, tx.id),
       }),
       db.query.apps.findFirst({
         where: eq(apps.id, tx.appId),
@@ -191,19 +194,27 @@ export async function handleGetPaymentStatus({
 
   const normalizedChannel = sanitizePublicPaymentChannel(tx.paymentChannel);
   const railInfo = resolvePublicPaymentRailInfo(normalizedChannel, tx.xenditInvoiceUrl);
+  const needsMethodSelection =
+    tx.paymentStatus === "PENDING" &&
+    tx.paymentChannel === "TERTAUT_PAY" &&
+    !paymentCode &&
+    !qrDataUrl &&
+    !railInfo.actionUrl;
 
   return {
     ...base,
     appId: tx.appId,
+    mode: tx.mode,
+    needsMethodSelection,
     customerEmail: tx.customerEmail,
     externalId: tx.xenditExternalId,
     amount: tx.grossAmount,
     channel: normalizedChannel,
-    paymentRail: railInfo.paymentRail,
-    vaBank: railInfo.vaBank,
-    retailOutlet: railInfo.retailOutlet,
-    ewalletChannel: railInfo.ewalletChannel,
-    actionUrl: railInfo.actionUrl,
+    paymentRail: needsMethodSelection ? undefined : railInfo.paymentRail,
+    vaBank: needsMethodSelection ? undefined : railInfo.vaBank,
+    retailOutlet: needsMethodSelection ? undefined : railInfo.retailOutlet,
+    ewalletChannel: needsMethodSelection ? undefined : railInfo.ewalletChannel,
+    actionUrl: needsMethodSelection ? undefined : railInfo.actionUrl,
     licenseKey,
     delivery,
     paidAt: tx.paidAt,
@@ -476,10 +487,14 @@ export async function handleGetInvoiceData({
   const [app, builder, license] = await Promise.all([
     db.query.apps.findFirst({ where: eq(apps.id, tx.appId) }),
     db.query.builders.findFirst({ where: eq(builders.id, tx.builderId) }),
-    db.query.licenses.findFirst({ where: eq(licenses.transactionId, tx.id) }),
+    db.query.licenses.findFirst({
+      where: tx.licenseId ? eq(licenses.id, tx.licenseId) : eq(licenses.transactionId, tx.id),
+    }),
   ]);
 
   const gross = tx.grossAmount;
+  const discountAmount = tx.discountAmount || 0;
+  const listPrice = gross + discountAmount;
   const dpp = Math.round(gross / 1.11);
   const ppn = gross - dpp;
   const invoiceNumber = `INV-${tx.createdAt.toISOString().slice(0, 10).replace(/-/g, "")}-${tx.id.slice(-6).toUpperCase()}`;
@@ -522,10 +537,12 @@ export async function handleGetInvoiceData({
         grantDays: tx.grantDays || 30,
       },
       financials: {
+        listPrice,
         grossAmount: gross,
         dpp,
         ppn11: ppn,
-        discountAmount: tx.discountAmount || 0,
+        isPkp: false,
+        discountAmount,
         couponCode: tx.couponCode || null,
         currency: "IDR",
       },
