@@ -131,6 +131,8 @@ async function normalizeTestGateway(): Promise<void> {
 
 // Top-level await: jalan tepat sekali saat setup.ts pertama kali diimpor,
 // yaitu sebelum test apa pun pada file mana pun dijalankan.
+const { runAutoMigrations } = await import("../bootstrap/migrations");
+await runAutoMigrations();
 await ensureAdminAuth();
 await ensureAdminBuilderProfile();
 await normalizeTestGateway();

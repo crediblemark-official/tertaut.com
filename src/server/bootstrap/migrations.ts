@@ -70,6 +70,31 @@ export async function runAutoMigrations(): Promise<void> {
           ALTER TABLE public.transactions ADD COLUMN IF NOT EXISTS "refund_status" text DEFAULT 'NONE' NOT NULL;
           ALTER TABLE public.transactions ADD COLUMN IF NOT EXISTS "refund_operation_id" text;
           ALTER TABLE public.transactions ADD COLUMN IF NOT EXISTS "payout_operation_id" text;
+          ALTER TABLE public.transactions ADD COLUMN IF NOT EXISTS "estimated_gateway_fee" integer DEFAULT 0 NOT NULL;
+          ALTER TABLE public.transactions ADD COLUMN IF NOT EXISTS "license_id" text;
+          CREATE INDEX IF NOT EXISTS "idx_transactions_license_id" ON public.transactions ("license_id");
+        END IF;
+
+        -- Ensure mor_ledger_entries exists
+        CREATE TABLE IF NOT EXISTS public.mor_ledger_entries (
+          "id" text PRIMARY KEY NOT NULL,
+          "builder_id" uuid NOT NULL REFERENCES public.builders("id") ON DELETE CASCADE,
+          "transaction_id" text REFERENCES public.transactions("id") ON DELETE SET NULL,
+          "operation_id" text,
+          "mode" text DEFAULT 'live' NOT NULL,
+          "entry_type" text NOT NULL,
+          "amount" integer NOT NULL,
+          "idempotency_key" text NOT NULL,
+          "note" text,
+          "created_at" timestamp with time zone DEFAULT now() NOT NULL
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS "uniq_mor_ledger_idempotency" ON public.mor_ledger_entries ("idempotency_key");
+        CREATE INDEX IF NOT EXISTS "idx_mor_ledger_builder_mode" ON public.mor_ledger_entries ("builder_id", "mode", "entry_type");
+        CREATE INDEX IF NOT EXISTS "idx_mor_ledger_tx" ON public.mor_ledger_entries ("transaction_id");
+
+        IF EXISTS (SELECT 1 FROM pg_class WHERE relname = 'coupons' AND relnamespace = 'public'::regnamespace AND relkind = 'r') THEN
+          ALTER TABLE public.coupons DROP CONSTRAINT IF EXISTS "coupons_code_unique";
+          CREATE UNIQUE INDEX IF NOT EXISTS "uniq_coupons_global_code" ON public.coupons ("code") WHERE "app_id" IS NULL;
         END IF;
 
         -- Ensure builders columns exist

@@ -1,5 +1,6 @@
 import { db } from "./index";
 import { platformSettings } from "./schema/settings";
+import { config } from "../config";
 import {
   GATEWAY_IDS,
   GATEWAY_LIST,
@@ -25,6 +26,11 @@ const BASE_PLATFORM_SETTINGS: Array<{ key: string; value: string; description: s
     description: "Batas minimum pencairan saldo builder (Rp)",
   },
   {
+    key: "payout_hold_days",
+    value: "0",
+    description: "Masa tahan settlement sebelum saldo siap dicairkan (0-30 hari)",
+  },
+  {
     key: "announcement_banner",
     value: "",
     description: "Pengumuman global platform",
@@ -36,7 +42,7 @@ const BASE_PLATFORM_SETTINGS: Array<{ key: string; value: string; description: s
   },
   {
     key: "sandbox_mode",
-    value: "true",
+    value: config.isSandbox ? "true" : "false",
     description: "Mode sandbox pembayaran (true/false)",
   },
   {

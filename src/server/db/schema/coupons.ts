@@ -1,4 +1,14 @@
-import { pgTable, text, timestamp, integer, boolean, index, unique } from "drizzle-orm/pg-core";
+import {
+  pgTable,
+  text,
+  timestamp,
+  integer,
+  boolean,
+  index,
+  unique,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { projects } from "./projects";
 
 /**
@@ -10,7 +20,7 @@ export const coupons = pgTable(
   "coupons",
   {
     id: text("id").primaryKey(), // e.g. "cpn_xyz123"
-    code: text("code").notNull().unique(), // e.g. "EARLY50" (disimpan uppercase)
+    code: text("code").notNull(), // e.g. "EARLY50" (disimpan uppercase, unik per app atau global)
     appId: text("app_id").references(() => projects.id, { onDelete: "cascade" }), // null = berlaku untuk semua app
     discountPercent: integer("discount_percent").notNull(), // 1-100
     maxRedemptions: integer("max_redemptions").default(0).notNull(), // 0 = unlimited
@@ -23,6 +33,9 @@ export const coupons = pgTable(
   (table) => [
     index("idx_coupons_app_id").on(table.appId),
     unique("unique_app_code").on(table.appId, table.code),
+    uniqueIndex("uniq_coupons_global_code")
+      .on(table.code)
+      .where(sql`${table.appId} IS NULL`),
   ]
 );
 

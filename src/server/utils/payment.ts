@@ -5,10 +5,37 @@ export interface MorCalculation {
 }
 
 export function calculateMor(amount: number, feeRatePercent: number): MorCalculation {
-  const feeRate = feeRatePercent / 100;
+  const safeRate = Number.isFinite(feeRatePercent) ? Math.min(50, Math.max(0, feeRatePercent)) : 5;
+  const feeRate = safeRate / 100;
   const platformFee = Math.round(amount * feeRate);
   const netAmount = amount - platformFee;
   return { grossAmount: amount, platformFee, netAmount };
+}
+
+/**
+ * Estimasi biaya payment gateway Xendit Indonesia (termasuk PPN 11% atas fee gateway)
+ * untuk visibilitas margin MoR platform.
+ */
+export function estimateGatewayFee(amount: number, channel?: string | null): number {
+  if (!Number.isFinite(amount) || amount <= 0) return 0;
+  const ch = (channel || "").trim().toUpperCase();
+  if (ch === "FREE" || ch === "FREE_TRIAL") return 0;
+  if (ch === "QRIS" || ch.includes("QR")) {
+    return Math.round(amount * 0.007 * 1.11);
+  }
+  if (ch.startsWith("VA_") || ch.endsWith("_VA") || KNOWN_VA_BANKS.has(ch)) {
+    return 4440; // ~Rp 4.000 + PPN 11%
+  }
+  if (KNOWN_RETAILS.has(ch)) {
+    return 5550; // ~Rp 5.000 + PPN 11%
+  }
+  if (ch === "CARD" || ch === "CREDIT_CARD") {
+    return Math.round(amount * 0.029 * 1.11) + 2000;
+  }
+  if (KNOWN_EWALLETS.has(ch)) {
+    return Math.round(amount * 0.015 * 1.11);
+  }
+  return Math.round(amount * 0.015);
 }
 
 const BILLING_PERIOD_DAYS: Record<string, number> = {

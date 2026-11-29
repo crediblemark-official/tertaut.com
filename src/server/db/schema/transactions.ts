@@ -41,8 +41,10 @@ export const transactions = pgTable(
     platformFee: integer("platform_fee").notNull(), // 5% = 2450
     netAmount: integer("net_amount").notNull(), // 95% = 46550
     paymentChannel: text("payment_channel"), // e.g. QRIS, BCA, GOPAY
+    estimatedGatewayFee: integer("estimated_gateway_fee").default(0).notNull(),
+    licenseId: text("license_id"),
     paymentStatus: text("payment_status", {
-      enum: ["PENDING", "PAID", "EXPIRED", "FAILED", "REFUNDED"],
+      enum: ["PENDING", "PAID", "EXPIRED", "FAILED", "REFUNDED", "DISPUTED"],
     })
       .default("PENDING")
       .notNull(),
@@ -85,6 +87,7 @@ export const transactions = pgTable(
       .where(sql`${table.paymentChannel} = 'FREE_TRIAL'`),
     index("idx_transactions_disbursement_id").on(table.disbursementId),
     index("idx_transactions_disbursement_external_id").on(table.disbursementExternalId),
+    index("idx_transactions_license_id").on(table.licenseId),
     index("idx_transactions_created_at").on(table.createdAt),
   ]
 );
