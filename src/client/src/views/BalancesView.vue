@@ -15,9 +15,13 @@ import BaseModal from "../components/common/BaseModal.vue";
 const env = dashboardEnv;
 const loading = ref(true);
 const minPayoutThreshold = ref(50000);
+const holdDays = ref(0);
 const summaryKpis = ref({
   availableBalance: 0,
   availableCount: 0,
+  heldBalance: 0,
+  heldCount: 0,
+  debtBalance: 0,
   processingBalance: 0,
   totalPaidOut: 0,
   totalFeeMoR: 0,
@@ -38,7 +42,13 @@ async function loadData() {
     const res = await api.getPayoutSummary();
     if (res.success) {
       minPayoutThreshold.value = res.minThreshold || 50000;
-      summaryKpis.value = res.kpis;
+      holdDays.value = res.holdDays || 0;
+      summaryKpis.value = {
+        heldBalance: 0,
+        heldCount: 0,
+        debtBalance: 0,
+        ...res.kpis,
+      };
       rawDisbursementGroups.value = res.disbursementGroups || [];
     }
   } catch (err) {
@@ -178,7 +188,17 @@ function formatDate(dateStr?: string | null): string {
             {{ formatRupiah(balanceKPIs.availableBalance) }}
           </div>
           <div class="text-[11px] text-jetblack/50 font-medium">
-            Dari {{ balanceKPIs.availableCount }} penjualan · Min tarik Rp 50.000
+            Dari {{ balanceKPIs.availableCount }} penjualan · Min tarik
+            {{ formatRupiah(minPayoutThreshold) }}
+          </div>
+          <div
+            v-if="balanceKPIs.heldBalance > 0"
+            class="text-[10.5px] text-amber-700 font-semibold"
+          >
+            {{ formatRupiah(balanceKPIs.heldBalance) }} dalam masa hold ({{ holdDays }}h)
+          </div>
+          <div v-if="balanceKPIs.debtBalance > 0" class="text-[10.5px] text-red-700 font-semibold">
+            Potongan clawback: −{{ formatRupiah(balanceKPIs.debtBalance) }}
           </div>
         </template>
       </div>

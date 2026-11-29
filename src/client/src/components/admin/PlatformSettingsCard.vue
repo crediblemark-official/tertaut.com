@@ -69,6 +69,7 @@ const saving = ref(false);
 const form = ref<PlatformSettingsFormData>({
   platform_fee_percent: "5",
   min_payout_threshold: "50000",
+  payout_hold_days: "0",
   announcement_banner: "",
   announcement_type: "info",
   active_payment_gateway: "xendit",
@@ -86,6 +87,7 @@ async function loadSettings() {
       form.value = {
         platform_fee_percent: res.settings.platform_fee_percent || "5",
         min_payout_threshold: res.settings.min_payout_threshold || "50000",
+        payout_hold_days: res.settings.payout_hold_days ?? "0",
         announcement_banner: res.settings.announcement_banner || "",
         announcement_type: res.settings.announcement_type || "info",
         active_payment_gateway: res.settings.active_payment_gateway || "xendit",

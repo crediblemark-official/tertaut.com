@@ -49,9 +49,9 @@ const builderNetAmount = computed(() => simulationGMV - feeCutAmount.value);
         </span>
       </div>
 
-      <!-- Parameter Inputs (Hairline 2-Col Split) -->
+      <!-- Parameter Inputs (Hairline 3-Col Split) -->
       <div
-        class="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-jetblack/10"
+        class="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-jetblack/10"
       >
         <!-- 1. Komisi Platform -->
         <div class="px-3.5 sm:px-4 md:px-6 py-4 space-y-1.5">
@@ -103,6 +103,35 @@ const builderNetAmount = computed(() => simulationGMV - feeCutAmount.value);
           <p class="text-[11px] text-jetblack/60 leading-relaxed">
             Saldo tertahan builder harus mencapai nominal ini sebelum dapat mengajukan atau diproses
             dalam batch pencairan otomatis (Payout).
+          </p>
+        </div>
+
+        <!-- 3. Masa Tahan Settlement -->
+        <div class="px-3.5 sm:px-4 md:px-6 py-4 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-bold text-jetblack flex items-center gap-1.5">
+              <Landmark class="w-3.5 h-3.5 text-gold" />
+              <span>Settlement Hold (Hari)</span>
+            </label>
+            <span class="text-[10px] font-mono text-jetblack/50">0 – 30 hari</span>
+          </div>
+          <div class="relative">
+            <input
+              v-model="form.payout_hold_days"
+              type="number"
+              min="0"
+              max="30"
+              step="1"
+              placeholder="0"
+              class="w-full h-9 px-3 pr-12 rounded-md border border-jetblack/20 bg-white text-xs font-mono font-bold text-jetblack focus:border-gold focus:outline-none"
+            />
+            <span class="absolute right-3 top-2.5 text-[11px] font-bold text-jetblack/40"
+              >hari</span
+            >
+          </div>
+          <p class="text-[11px] text-jetblack/60 leading-relaxed">
+            Masa tahan sebelum dana siap tarik (rekomendasi: 7 hari sesuai jendela garansi refund
+            konsumen MoR).
           </p>
         </div>
       </div>

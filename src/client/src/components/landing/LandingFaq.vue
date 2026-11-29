@@ -25,7 +25,7 @@ const faqs = [
   },
   {
     q: "Bagaimana kebijakan pengembalian dana (refund) dan pembatalan lisensi?",
-    a: "Admin dan builder memiliki akses satu-klik ke mesin refund. Saat refund dieksekusi, lisensi perangkat otomatis dicabut (REVOKED) dan token offline langsung dimasukkan ke denylist, sehingga akses pengguna dibatalkan secara instan.",
+    a: "Tertaut menyediakan garansi pengembalian dana 7 hari sesuai ketentuan layanan. Pengajuan refund diproses dan diverifikasi melalui Panel Admin ke payment gateway; saat refund selesai, lisensi perangkat otomatis dicabut (REVOKED) dan token offline langsung dimasukkan ke denylist.",
   },
 ];
 

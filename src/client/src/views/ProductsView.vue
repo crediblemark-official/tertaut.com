@@ -211,8 +211,8 @@ import {
               </h3>
               <p class="text-xs text-jetblack/70 leading-relaxed">
                 Peninjau payment gateway maupun calon pembeli dapat melihat alur pemilihan metode
-                pembayaran (QRIS, VA Bank), konfirmasi email penerima lisensi, serta kalkulasi PPN
-                11% secara transparan.
+                pembayaran (QRIS, VA Bank), konfirmasi email penerima lisensi, serta penerbitan
+                E-Receipt resmi secara transparan.
               </p>
               <div class="flex flex-wrap gap-2 text-[11px] font-mono text-jetblack/60 pt-1">
                 <span class="bg-jetblack/5 px-2 py-0.5 rounded">QRIS Dinamis</span>

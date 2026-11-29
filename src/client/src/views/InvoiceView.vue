@@ -425,7 +425,16 @@ onMounted(() => {
           <template v-else>
             <div class="flex justify-between">
               <span>Subtotal Produk</span>
-              <span class="font-mono">Rp {{ formatIdr(invoice.financials?.grossAmount) }}</span>
+              <span class="font-mono"
+                >Rp
+                {{
+                  formatIdr(
+                    invoice.financials?.listPrice ??
+                      (invoice.financials?.grossAmount || 0) +
+                        (invoice.financials?.discountAmount || 0)
+                  )
+                }}</span
+              >
             </div>
             <div class="flex justify-between">
               <span>Biaya Layanan Pembayaran</span>
