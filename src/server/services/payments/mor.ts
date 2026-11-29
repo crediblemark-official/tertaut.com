@@ -4,18 +4,20 @@ import { morLedgerEntries, platformSettings } from "../../db/schema";
 
 export const DEFAULT_PLATFORM_FEE_PERCENT = 5;
 export const DEFAULT_PLATFORM_FIXED_FEE_IDR = 0;
-export const DEFAULT_XENDIT_PROCESSING_FEE_IDR = 0;
+export const DEFAULT_XENDIT_PROCESSING_FEE_IDR = 4_000;
 export const DEFAULT_MIN_PAID_CHECKOUT_AMOUNT = 15_000;
+export const DEFAULT_PASS_GATEWAY_FEE_TO_BUILDER = true;
 export const DEFAULT_MIN_PAYOUT_THRESHOLD = 50_000;
 export const DEFAULT_PAYOUT_HOLD_DAYS = 0;
 export const DEFAULT_PAYOUT_FEE_IDR = 0;
-export const DEFAULT_PAYOUT_FEE_WAIVE_ABOVE_IDR = 500_000;
+export const DEFAULT_PAYOUT_FEE_WAIVE_ABOVE_IDR = 0;
 
 export interface MorPricingPolicy {
   feePercent: number;
   fixedFeeIdr: number;
   processingFeeIdr: number;
   minPaidCheckoutAmount: number;
+  passGatewayFeeToBuilder: boolean;
 }
 
 /** Membaca kebijakan biaya MoR & tarif Xendit aktif dari platform_settings dalam 1 kueri. */
@@ -25,6 +27,7 @@ export async function resolveMorPricingPolicy(): Promise<MorPricingPolicy> {
     fixedFeeIdr: DEFAULT_PLATFORM_FIXED_FEE_IDR,
     processingFeeIdr: DEFAULT_XENDIT_PROCESSING_FEE_IDR,
     minPaidCheckoutAmount: DEFAULT_MIN_PAID_CHECKOUT_AMOUNT,
+    passGatewayFeeToBuilder: DEFAULT_PASS_GATEWAY_FEE_TO_BUILDER,
   };
   try {
     const rows = await db
@@ -36,6 +39,7 @@ export async function resolveMorPricingPolicy(): Promise<MorPricingPolicy> {
           "platform_fixed_fee_idr",
           "xendit_processing_fee_idr",
           "min_paid_checkout_amount",
+          "pass_gateway_fee_to_builder",
         ])
       );
     const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
@@ -51,6 +55,9 @@ export async function resolveMorPricingPolicy(): Promise<MorPricingPolicy> {
     if (Number.isFinite(minCheckout) && minCheckout >= 5_000 && minCheckout <= 100_000) {
       policy.minPaidCheckoutAmount = Math.round(minCheckout);
     }
+    if (map.pass_gateway_fee_to_builder !== undefined) {
+      policy.passGatewayFeeToBuilder = map.pass_gateway_fee_to_builder !== "false";
+    }
   } catch {}
   return policy;
 }
@@ -59,21 +66,37 @@ export async function resolveMorPricingPolicy(): Promise<MorPricingPolicy> {
 export async function resolvePayoutFeeConfig(): Promise<{
   feeIdr: number;
   waiveAboveIdr: number;
+  processingFeeIdr: number;
+  passGatewayFeeToBuilder: boolean;
 }> {
   let feeIdr = DEFAULT_PAYOUT_FEE_IDR;
   let waiveAboveIdr = DEFAULT_PAYOUT_FEE_WAIVE_ABOVE_IDR;
+  let processingFeeIdr = DEFAULT_XENDIT_PROCESSING_FEE_IDR;
+  let passGatewayFeeToBuilder = DEFAULT_PASS_GATEWAY_FEE_TO_BUILDER;
   try {
     const rows = await db
       .select()
       .from(platformSettings)
-      .where(inArray(platformSettings.key, ["payout_fee_idr", "payout_fee_waive_above_idr"]));
+      .where(
+        inArray(platformSettings.key, [
+          "payout_fee_idr",
+          "payout_fee_waive_above_idr",
+          "xendit_processing_fee_idr",
+          "pass_gateway_fee_to_builder",
+        ])
+      );
     const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
     const fee = Number(map.payout_fee_idr);
     if (Number.isFinite(fee) && fee >= 0 && fee <= 25_000) feeIdr = Math.round(fee);
     const waive = Number(map.payout_fee_waive_above_idr);
     if (Number.isFinite(waive) && waive >= 0) waiveAboveIdr = Math.round(waive);
+    const proc = Number(map.xendit_processing_fee_idr);
+    if (Number.isFinite(proc) && proc >= 0 && proc <= 10_000) processingFeeIdr = Math.round(proc);
+    if (map.pass_gateway_fee_to_builder !== undefined) {
+      passGatewayFeeToBuilder = map.pass_gateway_fee_to_builder !== "false";
+    }
   } catch {}
-  return { feeIdr, waiveAboveIdr };
+  return { feeIdr, waiveAboveIdr, processingFeeIdr, passGatewayFeeToBuilder };
 }
 
 /** Membaca persentase komisi MoR aktif dari platform_settings (fallback ke 5%). */

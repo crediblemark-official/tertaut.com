@@ -545,10 +545,13 @@ export async function handleCreateSession({ request, body, set = {} }: CreateSes
       };
     }
 
-    const { grossAmount, platformFee, netAmount } =
-      morPolicy.fixedFeeIdr > 0
-        ? calculateMor(payableAmount, morPolicy.feePercent, morPolicy.fixedFeeIdr)
-        : gatewayAdapter.calculateMor(payableAmount, morPolicy.feePercent);
+    const {
+      grossAmount,
+      platformFee,
+      netAmount: baseNetAmount,
+    } = morPolicy.fixedFeeIdr > 0
+      ? calculateMor(payableAmount, morPolicy.feePercent, morPolicy.fixedFeeIdr)
+      : gatewayAdapter.calculateMor(payableAmount, morPolicy.feePercent);
 
     const resolvedBank = (
       vaBank ||
@@ -557,8 +560,8 @@ export async function handleCreateSession({ request, body, set = {} }: CreateSes
       "MANDIRI"
     ).toUpperCase();
 
-    // Guard Anti-Boncos sebelum klaim kupon / memanggil Xendit:
-    // Untuk transaksi live Xendit dengan rail spesifik, pastikan fee platform menutup estimasi biaya gateway.
+    // Guard sebelum klaim kupon / memanggil Xendit:
+    // Jika passGatewayFeeToBuilder aktif, biaya Xendit ditanggung builder -> pastikan net builder > 0.
     if (
       !isSandboxApp &&
       effectiveGatewayId === "xendit" &&
@@ -578,13 +581,17 @@ export async function handleCreateSession({ request, body, set = {} }: CreateSes
         previewChannel,
         morPolicy.processingFeeIdr
       );
-      if (previewGatewayFee >= platformFee) {
+      const isUneconomical = morPolicy.passGatewayFeeToBuilder
+        ? grossAmount - platformFee - previewGatewayFee <= 0
+        : previewGatewayFee >= platformFee;
+      if (isUneconomical) {
         const minForRail = resolveMinPayableForRail(
           selectedRail as "qris" | "va" | "ewallet" | "retail" | "card",
           morPolicy.feePercent,
           morPolicy.fixedFeeIdr,
           morPolicy.processingFeeIdr,
-          morPolicy.minPaidCheckoutAmount
+          morPolicy.minPaidCheckoutAmount,
+          morPolicy.passGatewayFeeToBuilder
         );
         set.status = 400;
         return {
@@ -625,6 +632,7 @@ export async function handleCreateSession({ request, body, set = {} }: CreateSes
     let newTx: typeof transactions.$inferSelect;
     let invoiceUrl: string;
     let expiryDate: string | undefined;
+    let netAmount = baseNetAmount;
 
     try {
       if (shouldDeferHostedSelection) {
@@ -675,6 +683,13 @@ export async function handleCreateSession({ request, body, set = {} }: CreateSes
         effectiveGatewayId === "sandbox" || shouldDeferHostedSelection
           ? 0
           : estimateGatewayFee(grossAmount, savedChannel, morPolicy.processingFeeIdr);
+      netAmount =
+        !isSandboxApp &&
+        effectiveGatewayId === "xendit" &&
+        !shouldDeferHostedSelection &&
+        morPolicy.passGatewayFeeToBuilder
+          ? Math.max(0, grossAmount - platformFee - estimatedGatewayFee)
+          : baseNetAmount;
 
       // Simpan transaksi di database
       [newTx] = await db
@@ -961,10 +976,13 @@ export async function handleSelectCheckoutMethod({
       };
     }
 
-    const { grossAmount, platformFee, netAmount } =
-      morPolicy.fixedFeeIdr > 0
-        ? calculateMor(payableAmount, morPolicy.feePercent, morPolicy.fixedFeeIdr)
-        : gatewayAdapter.calculateMor(payableAmount, morPolicy.feePercent);
+    const {
+      grossAmount,
+      platformFee,
+      netAmount: baseNetAmount,
+    } = morPolicy.fixedFeeIdr > 0
+      ? calculateMor(payableAmount, morPolicy.feePercent, morPolicy.fixedFeeIdr)
+      : gatewayAdapter.calculateMor(payableAmount, morPolicy.feePercent);
 
     const resolvedBank = (
       body.vaBank ||
@@ -987,7 +1005,10 @@ export async function handleSelectCheckoutMethod({
         previewChannel,
         morPolicy.processingFeeIdr
       );
-      if (previewGatewayFee >= platformFee) {
+      const isUneconomical = morPolicy.passGatewayFeeToBuilder
+        ? grossAmount - platformFee - previewGatewayFee <= 0
+        : previewGatewayFee >= platformFee;
+      if (isUneconomical) {
         if (newlyRedeemedCouponId) {
           await CouponService.rollback(newlyRedeemedCouponId, app.id).catch(() => {});
         }
@@ -996,7 +1017,8 @@ export async function handleSelectCheckoutMethod({
           morPolicy.feePercent,
           morPolicy.fixedFeeIdr,
           morPolicy.processingFeeIdr,
-          morPolicy.minPaidCheckoutAmount
+          morPolicy.minPaidCheckoutAmount,
+          morPolicy.passGatewayFeeToBuilder
         );
         set.status = 400;
         return {
@@ -1056,6 +1078,10 @@ export async function handleSelectCheckoutMethod({
       effectiveGatewayId === "sandbox"
         ? 0
         : estimateGatewayFee(grossAmount, savedChannel, morPolicy.processingFeeIdr);
+    const netAmount =
+      !isSandboxApp && effectiveGatewayId === "xendit" && morPolicy.passGatewayFeeToBuilder
+        ? Math.max(0, grossAmount - platformFee - estimatedGatewayFee)
+        : baseNetAmount;
     const invoiceUrl = orderResult.actionUrl || hostedPayUrl;
     const expiryDate = orderResult.expiryDate;
 

@@ -8,6 +8,7 @@ import type {
   GatewayMoneyStatus,
 } from "./gateways/types";
 import { normalizeMoneyStatus } from "./moneyStatus";
+import { estimateXenditPayoutFee } from "../../utils/payment";
 import {
   getBuilderLedgerDebt,
   isTransactionMatured,
@@ -62,10 +63,16 @@ export async function submitPayout(input: {
     const outstandingDebt = await getBuilderLedgerDebt(input.builderId, "live", trx);
     const debtOffset = Math.min(grossNetAmount, outstandingDebt);
     const afterDebt = grossNetAmount - debtOffset;
-    const payoutFee =
-      payoutFeeCfg.feeIdr > 0 &&
-      (payoutFeeCfg.waiveAboveIdr <= 0 || afterDebt < payoutFeeCfg.waiveAboveIdr)
+    const rawPayoutFee =
+      payoutFeeCfg.feeIdr > 0
         ? payoutFeeCfg.feeIdr
+        : payoutFeeCfg.passGatewayFeeToBuilder && input.gateway.id === "xendit"
+          ? estimateXenditPayoutFee(afterDebt, payoutFeeCfg.processingFeeIdr)
+          : 0;
+    const payoutFee =
+      rawPayoutFee > 0 &&
+      (payoutFeeCfg.waiveAboveIdr <= 0 || afterDebt < payoutFeeCfg.waiveAboveIdr)
+        ? rawPayoutFee
         : 0;
     const amount = afterDebt - payoutFee;
     if (amount <= 0) {

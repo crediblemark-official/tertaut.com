@@ -27,8 +27,14 @@ const BASE_PLATFORM_SETTINGS: Array<{ key: string; value: string; description: s
   },
   {
     key: "xendit_processing_fee_idr",
-    value: "0",
+    value: "4000",
     description: "Biaya pemrosesan tetap Xendit per transaksi sebelum PPN (Rp)",
+  },
+  {
+    key: "pass_gateway_fee_to_builder",
+    value: "true",
+    description:
+      "Biaya gateway & payout Xendit dipotong dari bagian builder; Tertaut hanya ambil 5%",
   },
   {
     key: "min_paid_checkout_amount",
@@ -38,12 +44,13 @@ const BASE_PLATFORM_SETTINGS: Array<{ key: string; value: string; description: s
   {
     key: "payout_fee_idr",
     value: "0",
-    description: "Biaya transfer payout yang dibebankan per pencairan (Rp)",
+    description:
+      "Override biaya transfer payout tetap (0 = hitung otomatis tarif Xendit 1% min 2.500 + 4.000 + PPN)",
   },
   {
     key: "payout_fee_waive_above_idr",
-    value: "500000",
-    description: "Ambang nominal pencairan gratis biaya transfer payout (Rp)",
+    value: "0",
+    description: "Ambang nominal pencairan gratis biaya transfer payout (0 = tidak dibebaskan)",
   },
   {
     key: "min_payout_threshold",

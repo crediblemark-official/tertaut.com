@@ -137,7 +137,8 @@ function formatIDR(amount: number): string {
                 {{ formatIDR(calcNetPayout) }}
               </div>
               <div class="text-[10px] text-white/40 pt-0.5">
-                Langsung dicairkan ke rekening bank lokal Anda.
+                Belum termasuk biaya kanal PG pihak ketiga &amp; transfer bank sesuai metode pilihan
+                pembeli.
               </div>
             </div>
 

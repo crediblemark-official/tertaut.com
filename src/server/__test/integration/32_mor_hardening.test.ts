@@ -178,13 +178,13 @@ describe("MoR Financial Hardening & Architecture Fixes", () => {
       const json: any = await res.json();
       expect(json.amount).toBe(80000);
       expect(json.platformFee).toBe(8000); // 10% from DB setting, not hardcoded 5%
-      expect(json.netDisbursementAmount).toBe(72000);
+      expect(json.netDisbursementAmount).toBe(57570); // 80.000 - 8.000 (10%) - 14.430 (VA Xendit)
       expect(spyOrder.mock.calls[0]?.[0]?.customerName).toBe("Budi Santoso");
 
       const txRow = await db.query.transactions.findFirst({
         where: eq(transactions.id, json.transactionId),
       });
-      expect(txRow?.estimatedGatewayFee).toBe(4440);
+      expect(txRow?.estimatedGatewayFee).toBe(14430);
 
       const invRes = await app.handle(
         new Request(
@@ -454,7 +454,8 @@ describe("MoR Financial Hardening & Architecture Fixes", () => {
         description: "Net after clawback",
       });
       createdOpIds.push(res.externalId);
-      expect(res.amount).toBe(95000);
+      // 190.000 grossNet - 95.000 debtOffset = 95.000 - 7.215 Xendit payout fee = 87.785
+      expect(res.amount).toBe(87785);
       expect(res.status).toBe("COMPLETED");
     } finally {
       spyDisb.mockRestore();

@@ -408,7 +408,8 @@ function formatDate(dateStr?: string | null): string {
               />
             </div>
             <p class="text-[10px] text-jetblack/50 mt-1">
-              Minimal penarikan dana {{ formatRupiah(minPayoutThreshold) }}.
+              Minimal penarikan dana {{ formatRupiah(minPayoutThreshold) }}. Biaya transfer bank PG
+              (1% min. Rp 2.500 + Rp 4.000 + PPN 11%) dipotong otomatis dari jumlah pencairan.
             </p>
           </div>
 

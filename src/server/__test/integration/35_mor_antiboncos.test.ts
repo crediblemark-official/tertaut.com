@@ -13,13 +13,18 @@ import {
 } from "../../db/schema";
 import { eq } from "drizzle-orm";
 import { randomBytes } from "crypto";
-import { calculateMor, estimateGatewayFee, resolveMinPayableForRail } from "../../utils/payment";
+import {
+  calculateMor,
+  estimateGatewayFee,
+  estimateXenditPayoutFee,
+  resolveMinPayableForRail,
+} from "../../utils/payment";
 import { xenditGateway } from "../../services/payments/gateways/xenditGateway";
 import { submitPayout } from "../../services/payments/payouts";
 
 setupTestAuth();
 
-describe("MoR Anti-Boncos: Xendit Fee Floors, Hybrid Fee & Payout Fee", () => {
+describe("MoR Anti-Boncos: Builder Menanggung Biaya Xendit, Tertaut Ambil 5% Bersih", () => {
   const runSuffix = randomBytes(4).toString("hex");
   let builder: typeof builders.$inferSelect;
   let liveApp: typeof apps.$inferSelect;
@@ -91,10 +96,6 @@ describe("MoR Anti-Boncos: Xendit Fee Floors, Hybrid Fee & Payout Fee", () => {
     await db
       .update(platformSettings)
       .set({ value: "0", updatedAt: new Date() })
-      .where(eq(platformSettings.key, "platform_fixed_fee_idr"));
-    await db
-      .update(platformSettings)
-      .set({ value: "0", updatedAt: new Date() })
       .where(eq(platformSettings.key, "payout_fee_idr"));
     await db.delete(morLedgerEntries).where(eq(morLedgerEntries.builderId, builder.id));
     await db.delete(transactions).where(eq(transactions.builderId, builder.id));
@@ -107,23 +108,30 @@ describe("MoR Anti-Boncos: Xendit Fee Floors, Hybrid Fee & Payout Fee", () => {
     await db.delete(builders).where(eq(builders.id, builder.id));
   });
 
-  it("Menghitung hybrid fee, estimasi processing fee Xendit, dan break-even per rail", () => {
-    expect(calculateMor(50_000, 5, 4_500)).toEqual({
-      grossAmount: 50_000,
-      platformFee: 7_000,
-      netAmount: 43_000,
-    });
-    expect(estimateGatewayFee(50_000, "QRIS", 4_000)).toBe(389 + 4440);
-    expect(estimateGatewayFee(50_000, "VA_BCA", 0)).toBe(4440);
+  it("Menghitung tarif resmi Xendit Indonesia (Payment Method + Rp 4.000 Processing + PPN 11%) & Payout Fee", () => {
+    // QRIS 50.000 = (350 + 4.000) * 1.11 = 4.829
+    expect(estimateGatewayFee(50_000, "QRIS", 4_000)).toBe(4829);
+    // VA / Retail = (9.000 + 4.000) * 1.11 = 14.430
+    expect(estimateGatewayFee(50_000, "VA_BCA", 4_000)).toBe(14430);
+    expect(estimateGatewayFee(50_000, "ALFAMART", 4_000)).toBe(14430);
+    // Payout 100.000 = (max(2.500, 1.000) + 4.000) * 1.11 = 7.215
+    expect(estimateXenditPayoutFee(100_000, 4_000)).toBe(7215);
+    // Payout 500.000 = (5.000 + 4.000) * 1.11 = 9.990
+    expect(estimateXenditPayoutFee(500_000, 4_000)).toBe(9990);
 
-    // Pada 5% flat tanpa fixed fee, VA (Rp 4.440) butuh minimal > Rp 88.800 -> dibulatkan ke Rp 90.000
-    expect(resolveMinPayableForRail("va", 5, 0, 0, 15_000)).toBe(90_000);
-    // Dengan hybrid +4500 fixed fee, VA aman mulai dari minCheckout (Rp 15.000)
-    expect(resolveMinPayableForRail("va", 5, 4_500, 0, 15_000)).toBe(15_000);
+    // calculateMor dengan gatewayFeeIdr dipotong dari builder: Tertaut ambil 5% bersih (2.500), builder dapat 50.000 - 2.500 - 14.430 = 33.070
+    expect(calculateMor(50_000, 5, 0, 14_430)).toEqual({
+      grossAmount: 50_000,
+      platformFee: 2_500,
+      netAmount: 33_070,
+    });
+
+    // Minimum VA agar net builder > 0: > 14.430 / 0.95 -> ~Rp 17.000
+    expect(resolveMinPayableForRail("va", 5, 0, 4_000, 15_000, true)).toBe(17_000);
   });
 
-  it("Menolak checkout live di bawah min_paid_checkout_amount (Rp 15.000) dan VA di bawah titik impas", async () => {
-    // 1. Nominal Rp 10.000 -> AMOUNT_BELOW_MINIMUM
+  it("Checkout live memotong biaya Xendit dari netAmount builder dan Tertaut tetap mengambil 5%", async () => {
+    // 1. Nominal Rp 10.000 -> ditolak AMOUNT_BELOW_MINIMUM
     const lowRes = await app.handle(
       new Request("http://localhost:8081/api/v1/checkout/session", {
         method: "POST",
@@ -139,95 +147,79 @@ describe("MoR Anti-Boncos: Xendit Fee Floors, Hybrid Fee & Payout Fee", () => {
     const lowJson: any = await lowRes.json();
     expect(lowJson.errorCode).toBe("AMOUNT_BELOW_MINIMUM");
 
-    // 2. VA pada Rp 50.000 (fee 5% = Rp 2.500 < VA Rp 4.440) -> CHANNEL_NOT_ECONOMICAL, tanpa klaim kupon
-    const vaSpy = spyOn(xenditGateway, "createOrder");
+    // 2. VA pada Rp 15.000 (5% = 750 + VA 14.430 = 15.180 > 15.000) -> net builder <= 0 -> CHANNEL_NOT_ECONOMICAL
+    const vaLowRes = await app.handle(
+      new Request("http://localhost:8081/api/v1/checkout/session", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${builder.secretApiKey}`,
+        },
+        body: JSON.stringify({
+          appId: liveApp.id,
+          amount: 15_000,
+          customerEmail: `va_too_low_${runSuffix}@buyer.invalid`,
+          paymentRail: "va",
+          vaBank: "BCA",
+        }),
+      })
+    );
+    expect(vaLowRes.status).toBe(400);
+    const vaLowJson: any = await vaLowRes.json();
+    expect(vaLowJson.errorCode).toBe("CHANNEL_NOT_ECONOMICAL");
+
+    // 3. VA pada Rp 50.000 -> Tertaut ambil 5% (2.500), biaya Xendit VA (14.430) ditanggung builder -> netAmount = 33.070
+    const vaSpy = spyOn(xenditGateway, "createOrder").mockResolvedValueOnce({
+      orderId: `xnd_va_ok_${runSuffix}`,
+      checkoutUrl: "https://checkout.xendit.co/mock",
+      paymentRail: "va",
+      vaBank: "BCA",
+      paymentCode: "3901000001",
+    });
     const vaRes = await app.handle(
       new Request("http://localhost:8081/api/v1/checkout/session", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           appId: liveApp.id,
-          customerEmail: `va_low_${runSuffix}@buyer.invalid`,
+          customerEmail: `va_ok_${runSuffix}@buyer.invalid`,
           paymentRail: "va",
           vaBank: "BCA",
-          couponCode: coupon.code,
         }),
       })
     );
-    expect(vaRes.status).toBe(400);
-    const vaJson: any = await vaRes.json();
-    expect(vaJson.errorCode).toBe("CHANNEL_NOT_ECONOMICAL");
-    expect(vaSpy).not.toHaveBeenCalled();
     vaSpy.mockRestore();
+    expect(vaRes.status).toBe(200);
+    const vaJson: any = await vaRes.json();
+    expect(vaJson.platformFee).toBe(2_500);
+    expect(vaJson.netDisbursementAmount).toBe(33_070);
 
-    const couponAfter = await db.query.coupons.findFirst({ where: eq(coupons.id, coupon.id) });
-    expect(couponAfter?.redemptionCount).toBe(0);
-
-    // 3. QRIS pada Rp 50.000 (fee 5% = Rp 2.500 > QRIS Rp 389) -> diterima
-    const qrisSpy = spyOn(xenditGateway, "createOrder").mockResolvedValueOnce({
-      orderId: `xnd_qris_ok_${runSuffix}`,
-      checkoutUrl: "https://checkout.xendit.co/mock",
-      paymentRail: "qris",
-      paymentCode: "00020101...",
+    const tx = await db.query.transactions.findFirst({
+      where: eq(transactions.id, vaJson.transactionId),
     });
-    const qrisRes = await app.handle(
-      new Request("http://localhost:8081/api/v1/checkout/session", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          appId: liveApp.id,
-          customerEmail: `qris_ok_${runSuffix}@buyer.invalid`,
-          paymentRail: "qris",
-        }),
-      })
-    );
-    qrisSpy.mockRestore();
-    expect(qrisRes.status).toBe(200);
+    expect(tx?.platformFee).toBe(2_500);
+    expect(tx?.estimatedGatewayFee).toBe(14_430);
+    expect(tx?.netAmount).toBe(33_070);
   });
 
-  it("Memotong payout_fee_idr untuk pencairan kecil dan membebaskannya di atas ambang waive", async () => {
-    await db
-      .insert(platformSettings)
-      .values({ key: "payout_fee_idr", value: "3500", updatedAt: new Date() })
-      .onConflictDoUpdate({
-        target: platformSettings.key,
-        set: { value: "3500", updatedAt: new Date() },
-      });
-
-    const txSmallId = `tx_pf_small_${runSuffix}`;
-    const txLargeId = `tx_pf_large_${runSuffix}`;
-    await db.insert(transactions).values([
-      {
-        id: txSmallId,
-        appId: liveApp.id,
-        builderId: builder.id,
-        mode: "live",
-        paymentProvider: "xendit",
-        xenditExternalId: `tt_pf_s_${runSuffix}`,
-        customerEmail: "s@buyer.invalid",
-        grossAmount: 100_000,
-        platformFee: 5_000,
-        netAmount: 95_000,
-        paymentStatus: "PAID",
-        disbursementStatus: "PENDING",
-        paidAt: new Date(Date.now() - 86_400_000),
-      },
-      {
-        id: txLargeId,
-        appId: liveApp.id,
-        builderId: builder.id,
-        mode: "live",
-        paymentProvider: "xendit",
-        xenditExternalId: `tt_pf_l_${runSuffix}`,
-        customerEmail: "l@buyer.invalid",
-        grossAmount: 600_000,
-        platformFee: 30_000,
-        netAmount: 570_000,
-        paymentStatus: "PAID",
-        disbursementStatus: "PENDING",
-        paidAt: new Date(Date.now() - 86_400_000),
-      },
-    ]);
+  it("Payout otomatis memotong biaya transfer Xendit (1% min Rp 2.500 + Rp 4.000 + PPN 11%) dari pencairan builder", async () => {
+    const txId = `tx_pf_xnd_${runSuffix}`;
+    await db.insert(transactions).values({
+      id: txId,
+      appId: liveApp.id,
+      builderId: builder.id,
+      mode: "live",
+      paymentProvider: "xendit",
+      xenditExternalId: `tt_pf_x_${runSuffix}`,
+      customerEmail: "pf@buyer.invalid",
+      grossAmount: 110_000,
+      platformFee: 5_500,
+      estimatedGatewayFee: 4_500,
+      netAmount: 100_000,
+      paymentStatus: "PAID",
+      disbursementStatus: "PENDING",
+      paidAt: new Date(Date.now() - 86_400_000),
+    });
 
     const spy = spyOn(xenditGateway, "createDisbursement").mockImplementation(async (params) => {
       createdOpIds.push(params.externalId);
@@ -242,8 +234,8 @@ describe("MoR Anti-Boncos: Xendit Fee Floors, Hybrid Fee & Payout Fee", () => {
     });
 
     try {
-      const smallPayout = await submitPayout({
-        transactionIds: [txSmallId],
+      const payout = await submitPayout({
+        transactionIds: [txId],
         builderId: builder.id,
         gateway: xenditGateway,
         recipient: {
@@ -251,30 +243,12 @@ describe("MoR Anti-Boncos: Xendit Fee Floors, Hybrid Fee & Payout Fee", () => {
           accountNumber: "1234567890",
           accountHolderName: builder.name,
         },
-        description: "Small payout with fee",
+        description: "Payout builder pays Xendit fee",
       });
-      // 95.000 - 3.500 = 91.500
-      expect(smallPayout.amount).toBe(91_500);
-
-      const largePayout = await submitPayout({
-        transactionIds: [txLargeId],
-        builderId: builder.id,
-        gateway: xenditGateway,
-        recipient: {
-          bankCode: "BCA",
-          accountNumber: "1234567890",
-          accountHolderName: builder.name,
-        },
-        description: "Large payout waived fee",
-      });
-      // >= 500.000 -> gratis biaya payout -> 570.000 penuh
-      expect(largePayout.amount).toBe(570_000);
+      // netAmount 100.000 - Xendit payout fee 7.215 = 92.785
+      expect(payout.amount).toBe(92_785);
     } finally {
       spy.mockRestore();
-      await db
-        .update(platformSettings)
-        .set({ value: "0", updatedAt: new Date() })
-        .where(eq(platformSettings.key, "payout_fee_idr"));
     }
   });
 });

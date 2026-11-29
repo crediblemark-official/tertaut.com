@@ -7,61 +7,76 @@ export interface MorCalculation {
 export function calculateMor(
   amount: number,
   feeRatePercent: number,
-  fixedFeeIdr = 0
+  fixedFeeIdr = 0,
+  gatewayFeeIdr = 0
 ): MorCalculation {
   const safeRate = Number.isFinite(feeRatePercent) ? Math.min(50, Math.max(0, feeRatePercent)) : 5;
   const safeFixed = Number.isFinite(fixedFeeIdr) && fixedFeeIdr > 0 ? Math.round(fixedFeeIdr) : 0;
+  const safeGateway =
+    Number.isFinite(gatewayFeeIdr) && gatewayFeeIdr > 0 ? Math.round(gatewayFeeIdr) : 0;
   const feeRate = safeRate / 100;
   const platformFee = Math.min(amount, Math.round(amount * feeRate) + safeFixed);
-  const netAmount = Math.max(0, amount - platformFee);
+  const netAmount = Math.max(0, amount - platformFee - safeGateway);
   return { grossAmount: amount, platformFee, netAmount };
 }
 
 /**
- * Estimasi biaya payment gateway Xendit Indonesia (termasuk PPN 11% atas fee gateway)
- * untuk visibilitas margin MoR platform & proteksi anti-boncos.
+ * Estimasi biaya payment gateway Xendit Indonesia sesuai tabel harga resmi
+ * (Payment Method Fee + Xendit Processing Fee IDR 4.000, ditambah PPN 11%).
  */
 export function estimateGatewayFee(
   amount: number,
   channel?: string | null,
-  processingFeeIdr = 0
+  processingFeeIdr = 4000
 ): number {
   if (!Number.isFinite(amount) || amount <= 0) return 0;
   const ch = (channel || "").trim().toUpperCase();
   if (ch === "FREE" || ch === "FREE_TRIAL") return 0;
-  const safeProc =
-    Number.isFinite(processingFeeIdr) && processingFeeIdr > 0
-      ? Math.round(processingFeeIdr * 1.11)
-      : 0;
+  const proc =
+    Number.isFinite(processingFeeIdr) && processingFeeIdr > 0 ? Math.round(processingFeeIdr) : 0;
 
   if (ch === "QRIS" || ch.includes("QR")) {
-    return Math.round(amount * 0.007 * 1.11) + safeProc;
+    return Math.round((amount * 0.007 + proc) * 1.11);
   }
   if (ch.startsWith("VA_") || ch.endsWith("_VA") || KNOWN_VA_BANKS.has(ch)) {
-    return 4440 + safeProc; // ~Rp 4.000 + PPN 11% (+ processing fee bila ada)
+    return Math.round((9000 + proc) * 1.11); // VA Rp 9.000 + Processing Rp 4.000 + PPN 11% = Rp 14.430
   }
   if (KNOWN_RETAILS.has(ch)) {
-    return 5550 + safeProc; // ~Rp 5.000 + PPN 11% (+ processing fee bila ada)
+    return Math.round((9000 + proc) * 1.11); // Retail Rp 9.000 + Processing Rp 4.000 + PPN 11% = Rp 14.430
   }
   if (ch === "CARD" || ch === "CREDIT_CARD") {
-    return Math.round(amount * 0.029 * 1.11) + 2000;
+    return Math.round((amount * 0.029 + 2000) * 1.11);
   }
   if (KNOWN_EWALLETS.has(ch)) {
-    return Math.round(amount * 0.015 * 1.11) + safeProc;
+    const rate = ch === "OVO" || ch === "SHOPEEPAY" ? 0.02 : 0.015;
+    return Math.round((amount * rate + proc) * 1.11);
   }
-  return Math.round(amount * 0.015) + safeProc;
+  return Math.round((amount * 0.015 + proc) * 1.11);
 }
 
 /**
- * Menghitung batas nominal minimum ekonomis per rail pembayaran agar
- * potongan platformFee tidak lebih kecil dari estimasi biaya Xendit (anti-boncos).
+ * Estimasi biaya Payout/Disbursement Xendit Indonesia:
+ * 1.00% (Min IDR 2.500) + Xendit Processing Fee (IDR 4.000) + PPN 11%.
+ */
+export function estimateXenditPayoutFee(amount: number, processingFeeIdr = 4000): number {
+  if (!Number.isFinite(amount) || amount <= 0) return 0;
+  const proc =
+    Number.isFinite(processingFeeIdr) && processingFeeIdr > 0 ? Math.round(processingFeeIdr) : 0;
+  const methodFee = Math.max(2500, Math.round(amount * 0.01));
+  return Math.round((methodFee + proc) * 1.11);
+}
+
+/**
+ * Menghitung batas nominal minimum per rail pembayaran agar setelah dipotong
+ * fee platform 5% dan biaya Xendit (yang ditanggung builder), netAmount builder tetap positif.
  */
 export function resolveMinPayableForRail(
   rail: "qris" | "va" | "ewallet" | "retail" | "card",
   feeRatePercent: number,
   fixedFeeIdr = 0,
-  processingFeeIdr = 0,
-  minCheckoutAmount = 15_000
+  processingFeeIdr = 4000,
+  minCheckoutAmount = 15_000,
+  passGatewayFeeToBuilder = true
 ): number {
   const safeFloor = Math.max(1000, Math.round(minCheckoutAmount));
   const channelSample =
@@ -77,25 +92,36 @@ export function resolveMinPayableForRail(
 
   const { platformFee: baseFee } = calculateMor(safeFloor, feeRatePercent, fixedFeeIdr);
   const baseGateway = estimateGatewayFee(safeFloor, channelSample, processingFeeIdr);
-  if (baseFee > baseGateway) return safeFloor;
+  if (passGatewayFeeToBuilder) {
+    if (safeFloor - baseFee - baseGateway > 0) return safeFloor;
+  } else if (baseFee > baseGateway) {
+    return safeFloor;
+  }
 
   const rate = Math.max(0.005, Math.min(0.5, feeRatePercent / 100));
+  const procWithPpn = Math.round(Math.max(0, processingFeeIdr) * 1.11);
   const fixedGatewayComponent =
-    rail === "va"
-      ? 4440 + Math.round(processingFeeIdr * 1.11)
-      : rail === "retail"
-        ? 5550 + Math.round(processingFeeIdr * 1.11)
-        : rail === "card"
-          ? 2000
-          : Math.round(processingFeeIdr * 1.11);
+    rail === "va" || rail === "retail"
+      ? Math.round(9000 * 1.11) + procWithPpn
+      : rail === "card"
+        ? Math.round(2000 * 1.11)
+        : procWithPpn;
   const gatewayVarRate =
     rail === "qris"
       ? 0.007 * 1.11
       : rail === "ewallet"
-        ? 0.015 * 1.11
+        ? 0.02 * 1.11
         : rail === "card"
           ? 0.029 * 1.11
           : 0;
+
+  if (passGatewayFeeToBuilder) {
+    const keepRate = 1 - rate - gatewayVarRate;
+    if (keepRate <= 0) return Math.max(safeFloor, 1_000_000);
+    const rawMin = (fixedFeeIdr + fixedGatewayComponent) / keepRate;
+    const rounded = Math.ceil((rawMin + 1000) / 1000) * 1000;
+    return Math.max(safeFloor, rounded);
+  }
 
   const netSlope = rate - gatewayVarRate;
   if (netSlope <= 0) return Math.max(safeFloor, 1_000_000);

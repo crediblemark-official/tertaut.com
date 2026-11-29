@@ -345,28 +345,32 @@ export async function handleGetBySlug({ params: { slug }, set }: SlugParamContex
           policy.feePercent,
           policy.fixedFeeIdr,
           policy.processingFeeIdr,
-          policy.minPaidCheckoutAmount
+          policy.minPaidCheckoutAmount,
+          policy.passGatewayFeeToBuilder
         ),
         va: resolveMinPayableForRail(
           "va",
           policy.feePercent,
           policy.fixedFeeIdr,
           policy.processingFeeIdr,
-          policy.minPaidCheckoutAmount
+          policy.minPaidCheckoutAmount,
+          policy.passGatewayFeeToBuilder
         ),
         ewallet: resolveMinPayableForRail(
           "ewallet",
           policy.feePercent,
           policy.fixedFeeIdr,
           policy.processingFeeIdr,
-          policy.minPaidCheckoutAmount
+          policy.minPaidCheckoutAmount,
+          policy.passGatewayFeeToBuilder
         ),
         retail: resolveMinPayableForRail(
           "retail",
           policy.feePercent,
           policy.fixedFeeIdr,
           policy.processingFeeIdr,
-          policy.minPaidCheckoutAmount
+          policy.minPaidCheckoutAmount,
+          policy.passGatewayFeeToBuilder
         ),
       };
     } catch {}

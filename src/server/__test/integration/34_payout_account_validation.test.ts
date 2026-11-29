@@ -149,14 +149,16 @@ describe("Payout Account Validation (Opsi B), Failed Retry & Auto-Payout", () =>
     });
 
     // 1. Payout pertama berstatus PROCESSING lalu gagal (FAILED)
-    const sendSpy = spyOn(xenditGateway, "createDisbursement").mockResolvedValueOnce({
-      id: `disb_fail_${runSuffix}`,
-      externalId: `ext_fail_${runSuffix}`,
-      amount: 95_000,
-      bankCode: "BCA",
-      accountHolderName: builder.name,
-      status: "PROCESSING",
-    });
+    const sendSpy = spyOn(xenditGateway, "createDisbursement").mockImplementationOnce(
+      async (p) => ({
+        id: `disb_fail_${runSuffix}`,
+        externalId: p.externalId,
+        amount: p.amount,
+        bankCode: p.bankCode,
+        accountHolderName: builder.name,
+        status: "PROCESSING",
+      })
+    );
     const first = await submitPayout({
       transactionIds: [txId],
       builderId: builder.id,
@@ -173,7 +175,7 @@ describe("Payout Account Validation (Opsi B), Failed Retry & Auto-Payout", () =>
 
     await applyPayoutResult(first.externalId, {
       id: first.id,
-      amount: 95_000,
+      amount: first.amount,
       status: "FAILED",
     });
 
@@ -181,14 +183,16 @@ describe("Payout Account Validation (Opsi B), Failed Retry & Auto-Payout", () =>
     expect(afterFail?.disbursementStatus).toBe("FAILED");
 
     // 2. Retry payout transaksi berstatus FAILED berhasil dicairkan kembali
-    const retrySpy = spyOn(xenditGateway, "createDisbursement").mockResolvedValueOnce({
-      id: `disb_ok_${runSuffix}`,
-      externalId: `ext_ok_${runSuffix}`,
-      amount: 95_000,
-      bankCode: "BCA",
-      accountHolderName: builder.name,
-      status: "COMPLETED",
-    });
+    const retrySpy = spyOn(xenditGateway, "createDisbursement").mockImplementationOnce(
+      async (p) => ({
+        id: `disb_ok_${runSuffix}`,
+        externalId: p.externalId,
+        amount: p.amount,
+        bankCode: p.bankCode,
+        accountHolderName: builder.name,
+        status: "COMPLETED",
+      })
+    );
     const retried = await submitPayout({
       transactionIds: [txId],
       builderId: builder.id,

@@ -517,17 +517,17 @@ describe("White-Label Full Custom UI & Xendit PaymentRequest v2", () => {
       disbursementStatus: "PENDING",
     });
 
-    const disbSpy = spyOn(xenditGateway, "createDisbursement").mockResolvedValue({
+    const disbSpy = spyOn(xenditGateway, "createDisbursement").mockImplementation(async (p) => ({
       id: `disb_${suffix}`,
-      externalId: `ext_${suffix}`,
-      amount: 95000,
+      externalId: p.externalId,
+      amount: p.amount,
       bankCode: "MANDIRI",
       accountHolderName: "Batch Builder",
       status: "ACCEPTED",
-    });
+    }));
     const batchRes: any = await handleBatchPayout();
     expect(batchRes.processedCount).toBeGreaterThanOrEqual(1);
-    expect(batchRes.totalDisbursed).toBeGreaterThanOrEqual(95000);
+    expect(batchRes.totalDisbursed).toBeGreaterThanOrEqual(85000);
     disbSpy.mockRestore();
 
     await db.delete(transactions).where(eq(transactions.appId, appId));

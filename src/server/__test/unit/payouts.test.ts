@@ -164,14 +164,14 @@ describe("Coverage: payouts router /trigger, /account & Xendit gateway", () => {
       paymentChannel: "QRIS",
     });
 
-    const spyDisb = spyOn(xenditGateway, "createDisbursement").mockResolvedValueOnce({
+    const spyDisb = spyOn(xenditGateway, "createDisbursement").mockImplementation(async (p) => ({
       id: `xendit_disb_${suffix()}`,
-      externalId: `ext_${suffix()}`,
-      amount: 95000,
+      externalId: p.externalId,
+      amount: p.amount,
       bankCode: "014",
       accountHolderName: "Payout Builder",
       status: "COMPLETED",
-    });
+    }));
 
     try {
       const res = await fetch("http://localhost:3001/api/v1/payouts/trigger", {

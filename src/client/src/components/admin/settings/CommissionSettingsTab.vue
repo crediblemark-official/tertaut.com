@@ -24,20 +24,37 @@ const feeCutAmount = computed(() => {
   return Math.round((simulationGMV * feePercent.value) / 100) + fixed;
 });
 const builderNetAmount = computed(() => Math.max(0, simulationGMV - feeCutAmount.value));
-const procFeeWithPpn = computed(() =>
-  Math.round(Math.max(0, Number(props.form.xendit_processing_fee_idr) || 0) * 1.11)
-);
+const procFeeRaw = computed(() => Math.max(0, Number(props.form.xendit_processing_fee_idr) || 0));
+const isBuilderPaysGateway = computed(() => props.form.pass_gateway_fee_to_builder !== "false");
 const channelMargins = computed(() => {
-  const qrisCost = Math.round(simulationGMV * 0.007 * 1.11) + procFeeWithPpn.value;
-  const vaCost = 4440 + procFeeWithPpn.value;
-  const retailCost = 5550 + procFeeWithPpn.value;
+  const proc = procFeeRaw.value;
+  const qrisCost = Math.round((simulationGMV * 0.007 + proc) * 1.11);
+  const vaCost = Math.round((9000 + proc) * 1.11);
+  const retailCost = Math.round((9000 + proc) * 1.11);
   return [
-    { name: "QRIS", cost: qrisCost, margin: feeCutAmount.value - qrisCost },
-    { name: "Virtual Account", cost: vaCost, margin: feeCutAmount.value - vaCost },
+    {
+      name: "QRIS",
+      cost: qrisCost,
+      margin: isBuilderPaysGateway.value ? feeCutAmount.value : feeCutAmount.value - qrisCost,
+      builderNet: isBuilderPaysGateway.value
+        ? Math.max(0, simulationGMV - feeCutAmount.value - qrisCost)
+        : builderNetAmount.value,
+    },
+    {
+      name: "Virtual Account",
+      cost: vaCost,
+      margin: isBuilderPaysGateway.value ? feeCutAmount.value : feeCutAmount.value - vaCost,
+      builderNet: isBuilderPaysGateway.value
+        ? Math.max(0, simulationGMV - feeCutAmount.value - vaCost)
+        : builderNetAmount.value,
+    },
     {
       name: "Retail (Alfamart/Indomaret)",
       cost: retailCost,
-      margin: feeCutAmount.value - retailCost,
+      margin: isBuilderPaysGateway.value ? feeCutAmount.value : feeCutAmount.value - retailCost,
+      builderNet: isBuilderPaysGateway.value
+        ? Math.max(0, simulationGMV - feeCutAmount.value - retailCost)
+        : builderNetAmount.value,
     },
   ];
 });
@@ -253,8 +270,21 @@ const channelMargins = computed(() => {
 
       <!-- Anti-Boncos Gateway Parameter Inputs & Margin Check -->
       <div
-        class="px-3.5 sm:px-4 md:px-6 py-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-jetblack/[0.015]"
+        class="px-3.5 sm:px-4 md:px-6 py-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-jetblack/[0.015]"
       >
+        <div>
+          <label class="text-[11px] font-bold text-jetblack block mb-1"
+            >Penanggung Biaya Xendit</label
+          >
+          <select
+            v-model="form.pass_gateway_fee_to_builder"
+            class="w-full h-8 px-2 rounded border border-jetblack/20 bg-white text-xs font-bold text-jetblack"
+          >
+            <option value="true">Builder (Tertaut 5% Bersih)</option>
+            <option value="false">Tertaut (Potong dari 5%)</option>
+          </select>
+          <span class="text-[10px] text-jetblack/50">Biaya gateway + payout Xendit</span>
+        </div>
         <div>
           <label class="text-[11px] font-bold text-jetblack block mb-1"
             >Fixed Fee Platform (Rp)</label
@@ -328,8 +358,9 @@ const channelMargins = computed(() => {
             </span>
           </div>
           <div class="text-[11px] text-jetblack/70 mt-1 font-mono">
-            Biaya Xendit: Rp {{ ch.cost.toLocaleString("id-ID") }} • Margin: Rp
-            {{ ch.margin.toLocaleString("id-ID") }}
+            Biaya Xendit: Rp {{ ch.cost.toLocaleString("id-ID") }} • Margin Tertaut: Rp
+            {{ ch.margin.toLocaleString("id-ID") }} • Net Builder: Rp
+            {{ ch.builderNet.toLocaleString("id-ID") }}
           </div>
         </div>
       </div>

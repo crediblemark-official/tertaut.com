@@ -13,10 +13,11 @@ import { xenditGateway } from "../../services/payments/gateways/xenditGateway";
 const DEFAULT_SETTINGS: Record<string, string> = {
   platform_fee_percent: "5",
   platform_fixed_fee_idr: "0",
-  xendit_processing_fee_idr: "0",
+  xendit_processing_fee_idr: "4000",
+  pass_gateway_fee_to_builder: "true",
   min_paid_checkout_amount: "15000",
   payout_fee_idr: "0",
-  payout_fee_waive_above_idr: "500000",
+  payout_fee_waive_above_idr: "0",
   min_payout_threshold: "50000",
   payout_hold_days: "0",
   auto_payout_enabled: "true",
@@ -216,6 +217,17 @@ export async function handleUpdatePlatformSettings({ body, set }: any) {
       return { success: false, error: "Ambang gratis biaya payout tidak boleh negatif." };
     }
     updates.payout_fee_waive_above_idr = String(Math.round(n));
+  }
+  if (updates.pass_gateway_fee_to_builder !== undefined) {
+    const val = String(updates.pass_gateway_fee_to_builder).toLowerCase().trim();
+    if (val !== "true" && val !== "false") {
+      set.status = 400;
+      return {
+        success: false,
+        error: "pass_gateway_fee_to_builder harus bernilai 'true' atau 'false'.",
+      };
+    }
+    updates.pass_gateway_fee_to_builder = val;
   }
 
   // Validasi threshold

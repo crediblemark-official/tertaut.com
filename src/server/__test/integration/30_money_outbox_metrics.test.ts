@@ -327,7 +327,6 @@ describe("Money lifecycle, durable outbox, and complete metrics", () => {
     const send = spyOn(xenditGateway, "createDisbursement").mockRejectedValue(new Error("timeout"));
     const inquiry = spyOn(xenditGateway, "queryDisbursement").mockResolvedValue({
       id: "provider-payout",
-      amount: tx.netAmount,
       status: "COMPLETED",
     });
     try {
