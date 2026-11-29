@@ -21,6 +21,31 @@ const BASE_PLATFORM_SETTINGS: Array<{ key: string; value: string; description: s
     description: "Potongan platform fee default (%)",
   },
   {
+    key: "platform_fixed_fee_idr",
+    value: "0",
+    description: "Potongan platform fee tetap per transaksi (Rp)",
+  },
+  {
+    key: "xendit_processing_fee_idr",
+    value: "0",
+    description: "Biaya pemrosesan tetap Xendit per transaksi sebelum PPN (Rp)",
+  },
+  {
+    key: "min_paid_checkout_amount",
+    value: "15000",
+    description: "Nominal minimum checkout berbayar (Rp) untuk mencegah micro-tx rugi",
+  },
+  {
+    key: "payout_fee_idr",
+    value: "0",
+    description: "Biaya transfer payout yang dibebankan per pencairan (Rp)",
+  },
+  {
+    key: "payout_fee_waive_above_idr",
+    value: "500000",
+    description: "Ambang nominal pencairan gratis biaya transfer payout (Rp)",
+  },
+  {
     key: "min_payout_threshold",
     value: "50000",
     description: "Batas minimum pencairan saldo builder (Rp)",

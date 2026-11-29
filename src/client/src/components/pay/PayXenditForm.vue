@@ -66,11 +66,19 @@ const isHosted = computed(() => {
 });
 
 const availableChannels = computed(() => props.product?.availableChannels);
+const channelMinAmounts = computed(
+  () => ((props.product as any)?.channelMinAmounts as Record<string, number> | undefined) || {}
+);
+const isRailEconomical = (rail: string) => {
+  if (props.product?.mode === "sandbox") return true;
+  const minAmt = channelMinAmounts.value[rail];
+  return typeof minAmt !== "number" || props.payableAmount <= 0 || props.payableAmount >= minAmt;
+};
 
 // 1. Ketersediaan QRIS
 const isQrisActive = computed(() => {
   if (!availableChannels.value) return true;
-  return availableChannels.value.qrisEnabled;
+  return availableChannels.value.qrisEnabled && isRailEconomical("qris");
 });
 
 // 2. Ketersediaan Bank Virtual Account
@@ -81,7 +89,7 @@ const activeBankList = computed(() => {
   const allowed = new Set(availableChannels.value.activeBanks);
   return BANKS.filter((b) => allowed.has(b.id));
 });
-const isVaActive = computed(() => activeBankList.value.length > 0);
+const isVaActive = computed(() => activeBankList.value.length > 0 && isRailEconomical("va"));
 
 // 3. Ketersediaan E-Wallet
 const activeEwalletList = computed(() => {
@@ -92,8 +100,8 @@ const activeEwalletList = computed(() => {
   return SUPPORTED_EWALLETS.filter((e) => allowed.has(e.id));
 });
 const isEwalletActive = computed(() => {
-  if (!availableChannels.value) return true;
-  return availableChannels.value.activeEwallets.length > 0;
+  if (!availableChannels.value) return isRailEconomical("ewallet");
+  return availableChannels.value.activeEwallets.length > 0 && isRailEconomical("ewallet");
 });
 
 // 4. Ketersediaan Retail Minimarket
@@ -105,8 +113,8 @@ const activeRetailList = computed(() => {
   return SUPPORTED_RETAILS.filter((r) => allowed.has(r.id));
 });
 const isRetailActive = computed(() => {
-  if (!availableChannels.value) return true;
-  return availableChannels.value.activeRetails.length > 0;
+  if (!availableChannels.value) return isRailEconomical("retail");
+  return availableChannels.value.activeRetails.length > 0 && isRailEconomical("retail");
 });
 
 // 5. Kartu Kredit / Debit (dinonaktifkan sampai tokenisasi client-side siap)

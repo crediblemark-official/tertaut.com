@@ -12,6 +12,11 @@ import { xenditGateway } from "../../services/payments/gateways/xenditGateway";
 
 const DEFAULT_SETTINGS: Record<string, string> = {
   platform_fee_percent: "5",
+  platform_fixed_fee_idr: "0",
+  xendit_processing_fee_idr: "0",
+  min_paid_checkout_amount: "15000",
+  payout_fee_idr: "0",
+  payout_fee_waive_above_idr: "500000",
   min_payout_threshold: "50000",
   payout_hold_days: "0",
   auto_payout_enabled: "true",
@@ -163,6 +168,54 @@ export async function handleUpdatePlatformSettings({ body, set }: any) {
       set.status = 400;
       return { success: false, error: "Fee platform harus berupa angka antara 0% hingga 50%." };
     }
+  }
+
+  // Validasi fixed fee, processing fee, min checkout, & payout fee
+  if (updates.platform_fixed_fee_idr !== undefined) {
+    const n = Number(updates.platform_fixed_fee_idr);
+    if (isNaN(n) || n < 0 || n > 25000) {
+      set.status = 400;
+      return { success: false, error: "Fixed fee platform harus antara Rp 0 hingga Rp 25.000." };
+    }
+    updates.platform_fixed_fee_idr = String(Math.round(n));
+  }
+  if (updates.xendit_processing_fee_idr !== undefined) {
+    const n = Number(updates.xendit_processing_fee_idr);
+    if (isNaN(n) || n < 0 || n > 10000) {
+      set.status = 400;
+      return {
+        success: false,
+        error: "Xendit processing fee harus antara Rp 0 hingga Rp 10.000.",
+      };
+    }
+    updates.xendit_processing_fee_idr = String(Math.round(n));
+  }
+  if (updates.min_paid_checkout_amount !== undefined) {
+    const n = Number(updates.min_paid_checkout_amount);
+    if (isNaN(n) || n < 5000 || n > 100000) {
+      set.status = 400;
+      return {
+        success: false,
+        error: "Minimum checkout berbayar harus antara Rp 5.000 hingga Rp 100.000.",
+      };
+    }
+    updates.min_paid_checkout_amount = String(Math.round(n));
+  }
+  if (updates.payout_fee_idr !== undefined) {
+    const n = Number(updates.payout_fee_idr);
+    if (isNaN(n) || n < 0 || n > 25000) {
+      set.status = 400;
+      return { success: false, error: "Biaya payout harus antara Rp 0 hingga Rp 25.000." };
+    }
+    updates.payout_fee_idr = String(Math.round(n));
+  }
+  if (updates.payout_fee_waive_above_idr !== undefined) {
+    const n = Number(updates.payout_fee_waive_above_idr);
+    if (isNaN(n) || n < 0) {
+      set.status = 400;
+      return { success: false, error: "Ambang gratis biaya payout tidak boleh negatif." };
+    }
+    updates.payout_fee_waive_above_idr = String(Math.round(n));
   }
 
   // Validasi threshold

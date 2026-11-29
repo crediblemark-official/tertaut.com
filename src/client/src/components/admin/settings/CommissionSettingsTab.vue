@@ -19,8 +19,28 @@ const feePercent = computed(() => {
   return isNaN(p) ? 5 : Math.max(0, Math.min(50, p));
 });
 
-const feeCutAmount = computed(() => Math.round((simulationGMV * feePercent.value) / 100));
-const builderNetAmount = computed(() => simulationGMV - feeCutAmount.value);
+const feeCutAmount = computed(() => {
+  const fixed = Math.max(0, Number(props.form.platform_fixed_fee_idr) || 0);
+  return Math.round((simulationGMV * feePercent.value) / 100) + fixed;
+});
+const builderNetAmount = computed(() => Math.max(0, simulationGMV - feeCutAmount.value));
+const procFeeWithPpn = computed(() =>
+  Math.round(Math.max(0, Number(props.form.xendit_processing_fee_idr) || 0) * 1.11)
+);
+const channelMargins = computed(() => {
+  const qrisCost = Math.round(simulationGMV * 0.007 * 1.11) + procFeeWithPpn.value;
+  const vaCost = 4440 + procFeeWithPpn.value;
+  const retailCost = 5550 + procFeeWithPpn.value;
+  return [
+    { name: "QRIS", cost: qrisCost, margin: feeCutAmount.value - qrisCost },
+    { name: "Virtual Account", cost: vaCost, margin: feeCutAmount.value - vaCost },
+    {
+      name: "Retail (Alfamart/Indomaret)",
+      cost: retailCost,
+      margin: feeCutAmount.value - retailCost,
+    },
+  ];
+});
 </script>
 
 <template>
@@ -228,6 +248,89 @@ const builderNetAmount = computed(() => simulationGMV - feeCutAmount.value);
             Rp {{ builderNetAmount.toLocaleString("id-ID") }}
           </div>
           <span class="text-[10px] text-jetblack/50 block">Masuk ke saldo builder siap payout</span>
+        </div>
+      </div>
+
+      <!-- Anti-Boncos Gateway Parameter Inputs & Margin Check -->
+      <div
+        class="px-3.5 sm:px-4 md:px-6 py-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-jetblack/[0.015]"
+      >
+        <div>
+          <label class="text-[11px] font-bold text-jetblack block mb-1"
+            >Fixed Fee Platform (Rp)</label
+          >
+          <input
+            v-model="form.platform_fixed_fee_idr"
+            type="number"
+            min="0"
+            max="25000"
+            class="w-full h-8 px-2.5 rounded border border-jetblack/20 bg-white text-xs font-mono font-bold text-jetblack"
+          />
+          <span class="text-[10px] text-jetblack/50">Opsional: Hybrid fee mis. Rp 2.500–4.500</span>
+        </div>
+        <div>
+          <label class="text-[11px] font-bold text-jetblack block mb-1"
+            >Xendit Processing Fee (Rp)</label
+          >
+          <input
+            v-model="form.xendit_processing_fee_idr"
+            type="number"
+            min="0"
+            max="10000"
+            class="w-full h-8 px-2.5 rounded border border-jetblack/20 bg-white text-xs font-mono font-bold text-jetblack"
+          />
+          <span class="text-[10px] text-jetblack/50">Isi 4000 jika akun Xendit kena fee 4rb</span>
+        </div>
+        <div>
+          <label class="text-[11px] font-bold text-jetblack block mb-1"
+            >Min. Checkout Berbayar (Rp)</label
+          >
+          <input
+            v-model="form.min_paid_checkout_amount"
+            type="number"
+            min="5000"
+            max="100000"
+            class="w-full h-8 px-2.5 rounded border border-jetblack/20 bg-white text-xs font-mono font-bold text-jetblack"
+          />
+          <span class="text-[10px] text-jetblack/50">Tolak micro-tx di bawah batas ini</span>
+        </div>
+        <div>
+          <label class="text-[11px] font-bold text-jetblack block mb-1"
+            >Biaya Transfer Payout (Rp)</label
+          >
+          <input
+            v-model="form.payout_fee_idr"
+            type="number"
+            min="0"
+            max="25000"
+            class="w-full h-8 px-2.5 rounded border border-jetblack/20 bg-white text-xs font-mono font-bold text-jetblack"
+          />
+          <span class="text-[10px] text-jetblack/50"
+            >Gratis jika tarik ≥ Rp
+            {{ Number(form.payout_fee_waive_above_idr || 500000).toLocaleString("id-ID") }}</span
+          >
+        </div>
+      </div>
+
+      <div class="px-3.5 sm:px-4 md:px-6 py-3 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <div
+          v-for="ch in channelMargins"
+          :key="ch.name"
+          :class="[
+            'p-2.5 rounded-lg border text-xs',
+            ch.margin > 0 ? 'bg-emerald-50/70 border-emerald-200' : 'bg-red-50 border-red-200',
+          ]"
+        >
+          <div class="flex items-center justify-between font-bold">
+            <span class="text-jetblack">{{ ch.name }}</span>
+            <span :class="ch.margin > 0 ? 'text-emerald-700' : 'text-red-700'">
+              {{ ch.margin > 0 ? "UNTUNG" : "BONCOS / DIBLOKIR" }}
+            </span>
+          </div>
+          <div class="text-[11px] text-jetblack/70 mt-1 font-mono">
+            Biaya Xendit: Rp {{ ch.cost.toLocaleString("id-ID") }} • Margin: Rp
+            {{ ch.margin.toLocaleString("id-ID") }}
+          </div>
         </div>
       </div>
     </section>

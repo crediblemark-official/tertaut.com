@@ -251,11 +251,11 @@ test("SaaS public checkout refuses underpayment; authenticated builder retains d
   });
   const valid: any = await handleCreateSession({
     request: authorized,
-    body: { appId: app.id, customerEmail: "buyer@example.invalid", amount: 1000 },
+    body: { appId: app.id, customerEmail: "buyer@example.invalid", amount: 20000 },
     set: {},
   });
   expect(valid.success).toBe(true);
-  expect(valid.amount).toBe(1000);
+  expect(valid.amount).toBe(20000);
 });
 test("missing recipient returns 400 before acquiring payout lock", async () => {
   const set: any = {};

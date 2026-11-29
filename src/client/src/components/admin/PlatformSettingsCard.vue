@@ -68,6 +68,11 @@ const saving = ref(false);
 
 const form = ref<PlatformSettingsFormData>({
   platform_fee_percent: "5",
+  platform_fixed_fee_idr: "0",
+  xendit_processing_fee_idr: "0",
+  min_paid_checkout_amount: "15000",
+  payout_fee_idr: "0",
+  payout_fee_waive_above_idr: "500000",
   min_payout_threshold: "50000",
   payout_hold_days: "0",
   auto_payout_enabled: "true",
@@ -88,6 +93,11 @@ async function loadSettings() {
     if (res.success && res.settings) {
       form.value = {
         platform_fee_percent: res.settings.platform_fee_percent || "5",
+        platform_fixed_fee_idr: res.settings.platform_fixed_fee_idr ?? "0",
+        xendit_processing_fee_idr: res.settings.xendit_processing_fee_idr ?? "0",
+        min_paid_checkout_amount: res.settings.min_paid_checkout_amount || "15000",
+        payout_fee_idr: res.settings.payout_fee_idr ?? "0",
+        payout_fee_waive_above_idr: res.settings.payout_fee_waive_above_idr || "500000",
         min_payout_threshold: res.settings.min_payout_threshold || "50000",
         payout_hold_days: res.settings.payout_hold_days ?? "0",
         auto_payout_enabled: res.settings.auto_payout_enabled ?? "true",

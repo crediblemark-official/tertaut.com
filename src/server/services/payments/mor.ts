@@ -3,8 +3,78 @@ import { db, type DBExecutor } from "../../db";
 import { morLedgerEntries, platformSettings } from "../../db/schema";
 
 export const DEFAULT_PLATFORM_FEE_PERCENT = 5;
+export const DEFAULT_PLATFORM_FIXED_FEE_IDR = 0;
+export const DEFAULT_XENDIT_PROCESSING_FEE_IDR = 0;
+export const DEFAULT_MIN_PAID_CHECKOUT_AMOUNT = 15_000;
 export const DEFAULT_MIN_PAYOUT_THRESHOLD = 50_000;
 export const DEFAULT_PAYOUT_HOLD_DAYS = 0;
+export const DEFAULT_PAYOUT_FEE_IDR = 0;
+export const DEFAULT_PAYOUT_FEE_WAIVE_ABOVE_IDR = 500_000;
+
+export interface MorPricingPolicy {
+  feePercent: number;
+  fixedFeeIdr: number;
+  processingFeeIdr: number;
+  minPaidCheckoutAmount: number;
+}
+
+/** Membaca kebijakan biaya MoR & tarif Xendit aktif dari platform_settings dalam 1 kueri. */
+export async function resolveMorPricingPolicy(): Promise<MorPricingPolicy> {
+  const policy: MorPricingPolicy = {
+    feePercent: DEFAULT_PLATFORM_FEE_PERCENT,
+    fixedFeeIdr: DEFAULT_PLATFORM_FIXED_FEE_IDR,
+    processingFeeIdr: DEFAULT_XENDIT_PROCESSING_FEE_IDR,
+    minPaidCheckoutAmount: DEFAULT_MIN_PAID_CHECKOUT_AMOUNT,
+  };
+  try {
+    const rows = await db
+      .select()
+      .from(platformSettings)
+      .where(
+        inArray(platformSettings.key, [
+          "platform_fee_percent",
+          "platform_fixed_fee_idr",
+          "xendit_processing_fee_idr",
+          "min_paid_checkout_amount",
+        ])
+      );
+    const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+    const feePct = Number(map.platform_fee_percent);
+    if (Number.isFinite(feePct) && feePct >= 0 && feePct <= 50) policy.feePercent = feePct;
+    const fixed = Number(map.platform_fixed_fee_idr);
+    if (Number.isFinite(fixed) && fixed >= 0 && fixed <= 25_000)
+      policy.fixedFeeIdr = Math.round(fixed);
+    const proc = Number(map.xendit_processing_fee_idr);
+    if (Number.isFinite(proc) && proc >= 0 && proc <= 10_000)
+      policy.processingFeeIdr = Math.round(proc);
+    const minCheckout = Number(map.min_paid_checkout_amount);
+    if (Number.isFinite(minCheckout) && minCheckout >= 5_000 && minCheckout <= 100_000) {
+      policy.minPaidCheckoutAmount = Math.round(minCheckout);
+    }
+  } catch {}
+  return policy;
+}
+
+/** Membaca konfigurasi biaya transfer payout & ambang bebas biaya dari platform_settings. */
+export async function resolvePayoutFeeConfig(): Promise<{
+  feeIdr: number;
+  waiveAboveIdr: number;
+}> {
+  let feeIdr = DEFAULT_PAYOUT_FEE_IDR;
+  let waiveAboveIdr = DEFAULT_PAYOUT_FEE_WAIVE_ABOVE_IDR;
+  try {
+    const rows = await db
+      .select()
+      .from(platformSettings)
+      .where(inArray(platformSettings.key, ["payout_fee_idr", "payout_fee_waive_above_idr"]));
+    const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+    const fee = Number(map.payout_fee_idr);
+    if (Number.isFinite(fee) && fee >= 0 && fee <= 25_000) feeIdr = Math.round(fee);
+    const waive = Number(map.payout_fee_waive_above_idr);
+    if (Number.isFinite(waive) && waive >= 0) waiveAboveIdr = Math.round(waive);
+  } catch {}
+  return { feeIdr, waiveAboveIdr };
+}
 
 /** Membaca persentase komisi MoR aktif dari platform_settings (fallback ke 5%). */
 export async function resolvePlatformFeePercent(): Promise<number> {
@@ -68,6 +138,7 @@ export type MorLedgerEntryType =
   | "PLATFORM_FEE"
   | "GATEWAY_FEE_EST"
   | "PAYOUT_DEBIT"
+  | "PAYOUT_FEE"
   | "PAYOUT_REVERSAL"
   | "PAYOUT_DEBT_OFFSET"
   | "REFUND_CLAWBACK"

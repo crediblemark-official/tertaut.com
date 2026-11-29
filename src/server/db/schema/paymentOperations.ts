@@ -55,6 +55,7 @@ export const morLedgerEntries = pgTable(
         "PLATFORM_FEE",
         "GATEWAY_FEE_EST",
         "PAYOUT_DEBIT",
+        "PAYOUT_FEE",
         "PAYOUT_REVERSAL",
         "PAYOUT_DEBT_OFFSET",
         "REFUND_CLAWBACK",

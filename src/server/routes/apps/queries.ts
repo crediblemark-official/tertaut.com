@@ -333,6 +333,45 @@ export async function handleGetBySlug({ params: { slug }, set }: SlugParamContex
     }
   } catch {}
 
+  let channelMinAmounts: Record<string, number> | undefined;
+  if (!isSandbox) {
+    try {
+      const { resolveMorPricingPolicy } = await import("../../services/payments/mor");
+      const { resolveMinPayableForRail } = await import("../../utils/payment");
+      const policy = await resolveMorPricingPolicy();
+      channelMinAmounts = {
+        qris: resolveMinPayableForRail(
+          "qris",
+          policy.feePercent,
+          policy.fixedFeeIdr,
+          policy.processingFeeIdr,
+          policy.minPaidCheckoutAmount
+        ),
+        va: resolveMinPayableForRail(
+          "va",
+          policy.feePercent,
+          policy.fixedFeeIdr,
+          policy.processingFeeIdr,
+          policy.minPaidCheckoutAmount
+        ),
+        ewallet: resolveMinPayableForRail(
+          "ewallet",
+          policy.feePercent,
+          policy.fixedFeeIdr,
+          policy.processingFeeIdr,
+          policy.minPaidCheckoutAmount
+        ),
+        retail: resolveMinPayableForRail(
+          "retail",
+          policy.feePercent,
+          policy.fixedFeeIdr,
+          policy.processingFeeIdr,
+          policy.minPaidCheckoutAmount
+        ),
+      };
+    } catch {}
+  }
+
   return {
     id: app.id,
     name: app.name,
@@ -341,6 +380,7 @@ export async function handleGetBySlug({ params: { slug }, set }: SlugParamContex
     checkoutMode: checkoutMode,
     activePaymentGateway: effectiveGateway,
     availableChannels,
+    channelMinAmounts,
     targetPrice: app.targetPrice,
     pricingType: app.pricingType,
     billingPeriod: app.billingPeriod,

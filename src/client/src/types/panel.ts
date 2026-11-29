@@ -78,6 +78,11 @@ export interface PanelTransactionItem {
 
 export interface PlatformSettingsFormData {
   platform_fee_percent: string;
+  platform_fixed_fee_idr: string;
+  xendit_processing_fee_idr: string;
+  min_paid_checkout_amount: string;
+  payout_fee_idr: string;
+  payout_fee_waive_above_idr: string;
   min_payout_threshold: string;
   payout_hold_days: string;
   auto_payout_enabled: string;

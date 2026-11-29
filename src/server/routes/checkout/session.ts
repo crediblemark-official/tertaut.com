@@ -21,8 +21,13 @@ import { config as checkoutConfig, resolveRequestOrigin } from "../../config";
 import { enforceRateLimitAsync } from "../../services/security/rateLimiter";
 import { handleFreeClaimCheckout, handleFreeTrialCheckout } from "./freeTrial";
 import { createPollTicket, verifyPollTicket } from "../../utils/pollTicket";
-import { estimateGatewayFee, resolveAppGrantDays } from "../../utils/payment";
-import { resolvePlatformFeePercent } from "../../services/payments/mor";
+import {
+  calculateMor,
+  estimateGatewayFee,
+  resolveAppGrantDays,
+  resolveMinPayableForRail,
+} from "../../utils/payment";
+import { resolveMorPricingPolicy } from "../../services/payments/mor";
 import { resolveCurrentBuilder } from "../apps/builder";
 import { randomBytes } from "crypto";
 import QRCode from "qrcode";
@@ -526,11 +531,24 @@ export async function handleCreateSession({ request, body, set = {} }: CreateSes
     const gatewayAdapter = getGatewayAdapter(effectiveGatewayId);
 
     // Hitung Merchant of Record fee (dari platform_settings) & net atas nominal yang dibayar
-    const activeFeePercent = await resolvePlatformFeePercent();
-    const { grossAmount, platformFee, netAmount } = gatewayAdapter.calculateMor(
-      payableAmount,
-      activeFeePercent
-    );
+    const morPolicy = await resolveMorPricingPolicy();
+    if (
+      !isSandboxApp &&
+      effectiveGatewayId === "xendit" &&
+      payableAmount < morPolicy.minPaidCheckoutAmount
+    ) {
+      set.status = 400;
+      return {
+        success: false,
+        error: `Nominal pembayaran minimum adalah ${formatIdr(morPolicy.minPaidCheckoutAmount)}.`,
+        errorCode: "AMOUNT_BELOW_MINIMUM",
+      };
+    }
+
+    const { grossAmount, platformFee, netAmount } =
+      morPolicy.fixedFeeIdr > 0
+        ? calculateMor(payableAmount, morPolicy.feePercent, morPolicy.fixedFeeIdr)
+        : gatewayAdapter.calculateMor(payableAmount, morPolicy.feePercent);
 
     const resolvedBank = (
       vaBank ||
@@ -538,6 +556,44 @@ export async function handleCreateSession({ request, body, set = {} }: CreateSes
       gatewayDescriptor(effectiveGatewayId)?.defaultVaBank ||
       "MANDIRI"
     ).toUpperCase();
+
+    // Guard Anti-Boncos sebelum klaim kupon / memanggil Xendit:
+    // Untuk transaksi live Xendit dengan rail spesifik, pastikan fee platform menutup estimasi biaya gateway.
+    if (
+      !isSandboxApp &&
+      effectiveGatewayId === "xendit" &&
+      !shouldDeferHostedSelection &&
+      selectedRail
+    ) {
+      const previewChannel = resolveSavedChannelLabel({
+        orderPaymentRail: selectedRail,
+        vaBank: resolvedBank,
+        selectedBank,
+        retailOutlet,
+        ewalletChannel,
+        qrChannelLabel: gatewayDescriptor(effectiveGatewayId)?.qrChannelLabel,
+      });
+      const previewGatewayFee = estimateGatewayFee(
+        grossAmount,
+        previewChannel,
+        morPolicy.processingFeeIdr
+      );
+      if (previewGatewayFee >= platformFee) {
+        const minForRail = resolveMinPayableForRail(
+          selectedRail as "qris" | "va" | "ewallet" | "retail" | "card",
+          morPolicy.feePercent,
+          morPolicy.fixedFeeIdr,
+          morPolicy.processingFeeIdr,
+          morPolicy.minPaidCheckoutAmount
+        );
+        set.status = 400;
+        return {
+          success: false,
+          error: `Metode pembayaran ${selectedRail.toUpperCase()} hanya tersedia untuk pembayaran minimal ${formatIdr(minForRail)}. Silakan gunakan QRIS atau metode lain.`,
+          errorCode: "CHANNEL_NOT_ECONOMICAL",
+        };
+      }
+    }
 
     // 3. Klaim kuota kupon ATOMIK SEBELUM membuat order di payment gateway (P0 Race Condition Fix).
     // Ini menutup race window: jika 2 buyer paralel memperebutkan 1 sisa kuota,
@@ -618,7 +674,7 @@ export async function handleCreateSession({ request, body, set = {} }: CreateSes
       const estimatedGatewayFee =
         effectiveGatewayId === "sandbox" || shouldDeferHostedSelection
           ? 0
-          : estimateGatewayFee(grossAmount, savedChannel);
+          : estimateGatewayFee(grossAmount, savedChannel, morPolicy.processingFeeIdr);
 
       // Simpan transaksi di database
       [newTx] = await db
@@ -888,22 +944,73 @@ export async function handleSelectCheckoutMethod({
     }
 
     const payableAmount = Math.max(0, listPrice - discountAmount);
-    const activeFeePercent = await resolvePlatformFeePercent();
-    const { grossAmount, platformFee, netAmount } = gatewayAdapter.calculateMor(
-      payableAmount,
-      activeFeePercent
-    );
+    const morPolicy = await resolveMorPricingPolicy();
+    if (
+      !isSandboxApp &&
+      effectiveGatewayId === "xendit" &&
+      payableAmount < morPolicy.minPaidCheckoutAmount
+    ) {
+      if (newlyRedeemedCouponId) {
+        await CouponService.rollback(newlyRedeemedCouponId, app.id).catch(() => {});
+      }
+      set.status = 400;
+      return {
+        success: false,
+        error: `Nominal pembayaran minimum adalah ${formatIdr(morPolicy.minPaidCheckoutAmount)}.`,
+        errorCode: "AMOUNT_BELOW_MINIMUM",
+      };
+    }
 
-    const requestOrigin = resolveRequestOrigin(request);
-    const finishPath = gatewayDescriptor(effectiveGatewayId)?.finishPath ?? "/checkout/success";
-    const finishRedirectUrl = `${requestOrigin}${finishPath}?externalId=${existingTx.xenditExternalId}&ticket=${encodeURIComponent(body.ticket)}`;
-    const hostedPayUrl = `${requestOrigin}/pay/${app.slug || app.id}?externalId=${existingTx.xenditExternalId}&ticket=${encodeURIComponent(body.ticket)}&email=${encodeURIComponent(existingTx.customerEmail)}&amount=${grossAmount}`;
+    const { grossAmount, platformFee, netAmount } =
+      morPolicy.fixedFeeIdr > 0
+        ? calculateMor(payableAmount, morPolicy.feePercent, morPolicy.fixedFeeIdr)
+        : gatewayAdapter.calculateMor(payableAmount, morPolicy.feePercent);
+
     const resolvedBank = (
       body.vaBank ||
       body.bank ||
       gatewayDescriptor(effectiveGatewayId)?.defaultVaBank ||
       "MANDIRI"
     ).toUpperCase();
+
+    if (!isSandboxApp && effectiveGatewayId === "xendit") {
+      const previewChannel = resolveSavedChannelLabel({
+        orderPaymentRail: selectedRail,
+        vaBank: resolvedBank,
+        selectedBank,
+        retailOutlet: body.retailOutlet,
+        ewalletChannel: body.ewalletChannel,
+        qrChannelLabel: gatewayDescriptor(effectiveGatewayId)?.qrChannelLabel,
+      });
+      const previewGatewayFee = estimateGatewayFee(
+        grossAmount,
+        previewChannel,
+        morPolicy.processingFeeIdr
+      );
+      if (previewGatewayFee >= platformFee) {
+        if (newlyRedeemedCouponId) {
+          await CouponService.rollback(newlyRedeemedCouponId, app.id).catch(() => {});
+        }
+        const minForRail = resolveMinPayableForRail(
+          selectedRail as "qris" | "va" | "ewallet" | "retail" | "card",
+          morPolicy.feePercent,
+          morPolicy.fixedFeeIdr,
+          morPolicy.processingFeeIdr,
+          morPolicy.minPaidCheckoutAmount
+        );
+        set.status = 400;
+        return {
+          success: false,
+          error: `Metode pembayaran ${selectedRail.toUpperCase()} hanya tersedia untuk pembayaran minimal ${formatIdr(minForRail)}. Silakan gunakan QRIS atau metode lain.`,
+          errorCode: "CHANNEL_NOT_ECONOMICAL",
+        };
+      }
+    }
+
+    const requestOrigin = resolveRequestOrigin(request);
+    const finishPath = gatewayDescriptor(effectiveGatewayId)?.finishPath ?? "/checkout/success";
+    const finishRedirectUrl = `${requestOrigin}${finishPath}?externalId=${existingTx.xenditExternalId}&ticket=${encodeURIComponent(body.ticket)}`;
+    const hostedPayUrl = `${requestOrigin}/pay/${app.slug || app.id}?externalId=${existingTx.xenditExternalId}&ticket=${encodeURIComponent(body.ticket)}&email=${encodeURIComponent(existingTx.customerEmail)}&amount=${grossAmount}`;
     const grantDays = existingTx.grantDays ?? resolveAppGrantDays(app, 365);
 
     // Jika transaksi sebelumnya sudah punya order di Xendit, gunakan externalId unik per attempt agar tidak ditolak gateway
@@ -946,7 +1053,9 @@ export async function handleSelectCheckoutMethod({
       qrChannelLabel: gatewayDescriptorForTx?.qrChannelLabel,
     });
     const estimatedGatewayFee =
-      effectiveGatewayId === "sandbox" ? 0 : estimateGatewayFee(grossAmount, savedChannel);
+      effectiveGatewayId === "sandbox"
+        ? 0
+        : estimateGatewayFee(grossAmount, savedChannel, morPolicy.processingFeeIdr);
     const invoiceUrl = orderResult.actionUrl || hostedPayUrl;
     const expiryDate = orderResult.expiryDate;
 

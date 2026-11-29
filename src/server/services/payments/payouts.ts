@@ -12,6 +12,7 @@ import {
   getBuilderLedgerDebt,
   isTransactionMatured,
   recordLedgerEntry,
+  resolvePayoutFeeConfig,
   resolvePayoutHoldDays,
 } from "./mor";
 
@@ -26,7 +27,10 @@ export async function submitPayout(input: {
 }) {
   if (input.gateway.id === "sandbox")
     throw new Error("Gateway sandbox tidak dapat mencairkan saldo live");
-  const holdDays = await resolvePayoutHoldDays();
+  const [holdDays, payoutFeeCfg] = await Promise.all([
+    resolvePayoutHoldDays(),
+    resolvePayoutFeeConfig(),
+  ]);
   const operation = await db.transaction(async (trx) => {
     const rows = await trx
       .select()
@@ -57,10 +61,16 @@ export async function submitPayout(input: {
     const grossNetAmount = rows.reduce((sum, row) => sum + row.netAmount, 0);
     const outstandingDebt = await getBuilderLedgerDebt(input.builderId, "live", trx);
     const debtOffset = Math.min(grossNetAmount, outstandingDebt);
-    const amount = grossNetAmount - debtOffset;
+    const afterDebt = grossNetAmount - debtOffset;
+    const payoutFee =
+      payoutFeeCfg.feeIdr > 0 &&
+      (payoutFeeCfg.waiveAboveIdr <= 0 || afterDebt < payoutFeeCfg.waiveAboveIdr)
+        ? payoutFeeCfg.feeIdr
+        : 0;
+    const amount = afterDebt - payoutFee;
     if (amount <= 0) {
       throw new PayoutConflictError(
-        `Saldo bersih (${grossNetAmount}) habis untuk menutup kewajiban clawback refund/dispute (${outstandingDebt}).`
+        `Saldo bersih (${grossNetAmount}) tidak cukup setelah dikurangi kewajiban clawback (${outstandingDebt}) dan biaya transfer (${payoutFee}).`
       );
     }
     const request = {
@@ -68,6 +78,7 @@ export async function submitPayout(input: {
       amount,
       grossNetAmount,
       debtOffset,
+      payoutFee,
       ...input.recipient,
       description: input.description,
     };
@@ -110,6 +121,20 @@ export async function submitPayout(input: {
       },
       trx
     );
+    if (payoutFee > 0) {
+      await recordLedgerEntry(
+        {
+          builderId: input.builderId,
+          operationId: id,
+          mode: "live",
+          entryType: "PAYOUT_FEE",
+          amount: -payoutFee,
+          idempotencyKey: `payout_fee:${id}`,
+          note: `Biaya transfer pencairan ${id}`,
+        },
+        trx
+      );
+    }
     if (debtOffset > 0) {
       await recordLedgerEntry(
         {
@@ -220,6 +245,21 @@ export async function applyPayoutResult(operationId: string, result: GatewayMone
           trx
         );
         const debtOffset = Number(reqMeta.debtOffset || 0);
+        const payoutFee = Number(reqMeta.payoutFee || 0);
+        if (payoutFee > 0) {
+          await recordLedgerEntry(
+            {
+              builderId: builderIdRow.builderId,
+              operationId: op.id,
+              mode: "live",
+              entryType: "PAYOUT_FEE",
+              amount: payoutFee,
+              idempotencyKey: `payout_fee_reversal:${op.id}`,
+              note: `Pemulihan biaya transfer karena payout ${op.id} gagal`,
+            },
+            trx
+          );
+        }
         if (debtOffset > 0) {
           await recordLedgerEntry(
             {

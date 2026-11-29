@@ -4,38 +4,104 @@ export interface MorCalculation {
   netAmount: number;
 }
 
-export function calculateMor(amount: number, feeRatePercent: number): MorCalculation {
+export function calculateMor(
+  amount: number,
+  feeRatePercent: number,
+  fixedFeeIdr = 0
+): MorCalculation {
   const safeRate = Number.isFinite(feeRatePercent) ? Math.min(50, Math.max(0, feeRatePercent)) : 5;
+  const safeFixed = Number.isFinite(fixedFeeIdr) && fixedFeeIdr > 0 ? Math.round(fixedFeeIdr) : 0;
   const feeRate = safeRate / 100;
-  const platformFee = Math.round(amount * feeRate);
-  const netAmount = amount - platformFee;
+  const platformFee = Math.min(amount, Math.round(amount * feeRate) + safeFixed);
+  const netAmount = Math.max(0, amount - platformFee);
   return { grossAmount: amount, platformFee, netAmount };
 }
 
 /**
  * Estimasi biaya payment gateway Xendit Indonesia (termasuk PPN 11% atas fee gateway)
- * untuk visibilitas margin MoR platform.
+ * untuk visibilitas margin MoR platform & proteksi anti-boncos.
  */
-export function estimateGatewayFee(amount: number, channel?: string | null): number {
+export function estimateGatewayFee(
+  amount: number,
+  channel?: string | null,
+  processingFeeIdr = 0
+): number {
   if (!Number.isFinite(amount) || amount <= 0) return 0;
   const ch = (channel || "").trim().toUpperCase();
   if (ch === "FREE" || ch === "FREE_TRIAL") return 0;
+  const safeProc =
+    Number.isFinite(processingFeeIdr) && processingFeeIdr > 0
+      ? Math.round(processingFeeIdr * 1.11)
+      : 0;
+
   if (ch === "QRIS" || ch.includes("QR")) {
-    return Math.round(amount * 0.007 * 1.11);
+    return Math.round(amount * 0.007 * 1.11) + safeProc;
   }
   if (ch.startsWith("VA_") || ch.endsWith("_VA") || KNOWN_VA_BANKS.has(ch)) {
-    return 4440; // ~Rp 4.000 + PPN 11%
+    return 4440 + safeProc; // ~Rp 4.000 + PPN 11% (+ processing fee bila ada)
   }
   if (KNOWN_RETAILS.has(ch)) {
-    return 5550; // ~Rp 5.000 + PPN 11%
+    return 5550 + safeProc; // ~Rp 5.000 + PPN 11% (+ processing fee bila ada)
   }
   if (ch === "CARD" || ch === "CREDIT_CARD") {
     return Math.round(amount * 0.029 * 1.11) + 2000;
   }
   if (KNOWN_EWALLETS.has(ch)) {
-    return Math.round(amount * 0.015 * 1.11);
+    return Math.round(amount * 0.015 * 1.11) + safeProc;
   }
-  return Math.round(amount * 0.015);
+  return Math.round(amount * 0.015) + safeProc;
+}
+
+/**
+ * Menghitung batas nominal minimum ekonomis per rail pembayaran agar
+ * potongan platformFee tidak lebih kecil dari estimasi biaya Xendit (anti-boncos).
+ */
+export function resolveMinPayableForRail(
+  rail: "qris" | "va" | "ewallet" | "retail" | "card",
+  feeRatePercent: number,
+  fixedFeeIdr = 0,
+  processingFeeIdr = 0,
+  minCheckoutAmount = 15_000
+): number {
+  const safeFloor = Math.max(1000, Math.round(minCheckoutAmount));
+  const channelSample =
+    rail === "va"
+      ? "VA_BCA"
+      : rail === "retail"
+        ? "ALFAMART"
+        : rail === "ewallet"
+          ? "OVO"
+          : rail === "card"
+            ? "CARD"
+            : "QRIS";
+
+  const { platformFee: baseFee } = calculateMor(safeFloor, feeRatePercent, fixedFeeIdr);
+  const baseGateway = estimateGatewayFee(safeFloor, channelSample, processingFeeIdr);
+  if (baseFee > baseGateway) return safeFloor;
+
+  const rate = Math.max(0.005, Math.min(0.5, feeRatePercent / 100));
+  const fixedGatewayComponent =
+    rail === "va"
+      ? 4440 + Math.round(processingFeeIdr * 1.11)
+      : rail === "retail"
+        ? 5550 + Math.round(processingFeeIdr * 1.11)
+        : rail === "card"
+          ? 2000
+          : Math.round(processingFeeIdr * 1.11);
+  const gatewayVarRate =
+    rail === "qris"
+      ? 0.007 * 1.11
+      : rail === "ewallet"
+        ? 0.015 * 1.11
+        : rail === "card"
+          ? 0.029 * 1.11
+          : 0;
+
+  const netSlope = rate - gatewayVarRate;
+  if (netSlope <= 0) return Math.max(safeFloor, 1_000_000);
+  const rawBreakEven = Math.max(0, fixedGatewayComponent - fixedFeeIdr) / netSlope;
+  const rounded = Math.ceil((rawBreakEven + 1000) / 1000) * 1000;
+  return Math.max(safeFloor, rounded);
 }
 
 const BILLING_PERIOD_DAYS: Record<string, number> = {
