@@ -80,6 +80,8 @@ export interface PlatformSettingsFormData {
   platform_fee_percent: string;
   min_payout_threshold: string;
   payout_hold_days: string;
+  auto_payout_enabled: string;
+  auto_payout_interval_hours: string;
   announcement_banner: string;
   announcement_type: string;
   active_payment_gateway: string;

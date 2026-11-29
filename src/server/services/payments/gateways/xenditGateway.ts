@@ -706,6 +706,60 @@ export class XenditGatewayAdapter implements PaymentGatewayAdapter {
       status: payout.status || "PENDING",
     };
   }
+
+  /**
+   * Verifikasi opsional pemilik rekening bank via Xendit Bank Account Data Services (Name Validator)
+   * jika env `XENDIT_NAME_VALIDATOR_ENABLED === "true"`.
+   */
+  async verifyPayoutRecipient(params: {
+    bankCode: string;
+    accountNumber: string;
+    accountHolderName: string;
+  }): Promise<{ verified: boolean; registeredName?: string; reason?: string }> {
+    if (process.env.XENDIT_NAME_VALIDATOR_ENABLED !== "true") {
+      return { verified: false, reason: "NAME_VALIDATOR_DISABLED" };
+    }
+    const channel = toXenditPayoutChannel(params.bankCode);
+    if (channel.isEWallet) {
+      return { verified: false, reason: "EWALLET_NOT_APPLICABLE" };
+    }
+    const { secretKey } = await this.getCredentials();
+    if (!secretKey) {
+      return { verified: false, reason: "MISSING_CREDENTIALS" };
+    }
+    const res = await fetch("https://api.xendit.co/bank_account_validator", {
+      method: "POST",
+      headers: {
+        Authorization: `Basic ${Buffer.from(`${secretKey}:`).toString("base64")}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        bank_code: params.bankCode.toUpperCase(),
+        account_number: params.accountNumber,
+      }),
+    });
+    if (!res.ok) {
+      const errBody = await res.json().catch(() => ({}));
+      return {
+        verified: false,
+        reason: errBody?.message || `HTTP_${res.status}`,
+      };
+    }
+    const data: any = await res.json().catch(() => ({}));
+    const registeredName = String(
+      data?.bank_account_holder_name || data?.account_holder_name || ""
+    ).trim();
+    if (!registeredName) {
+      return { verified: false, reason: "BANK_ACCOUNT_NOT_FOUND" };
+    }
+    const { isAccountHolderNameMatch } = await import("../payoutAccount");
+    const matched = isAccountHolderNameMatch(params.accountHolderName, registeredName);
+    return {
+      verified: matched,
+      registeredName,
+      reason: matched ? undefined : "ACCOUNT_HOLDER_NAME_MISMATCH",
+    };
+  }
 }
 
 export const xenditGateway = new XenditGatewayAdapter();

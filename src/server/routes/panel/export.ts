@@ -147,7 +147,9 @@ export async function handleExportBuilders({ set }: any) {
     const net = bTxs.reduce((sum, tx) => sum + tx.netAmount, 0);
     const pending = bTxs
       .filter(
-        (tx) => tx.disbursementStatus === "PENDING" && ["NONE", "FAILED"].includes(tx.refundStatus)
+        (tx) =>
+          (tx.disbursementStatus === "PENDING" || tx.disbursementStatus === "FAILED") &&
+          ["NONE", "FAILED"].includes(tx.refundStatus)
       )
       .reduce((sum, tx) => sum + tx.netAmount, 0);
 

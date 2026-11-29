@@ -56,7 +56,9 @@ export async function handlePanelBuilders() {
     const net = builderTxs.reduce((sum, tx) => sum + tx.netAmount, 0);
     const pending = builderTxs
       .filter(
-        (tx) => tx.disbursementStatus === "PENDING" && ["NONE", "FAILED"].includes(tx.refundStatus)
+        (tx) =>
+          (tx.disbursementStatus === "PENDING" || tx.disbursementStatus === "FAILED") &&
+          ["NONE", "FAILED"].includes(tx.refundStatus)
       )
       .reduce((sum, tx) => sum + tx.netAmount, 0);
 

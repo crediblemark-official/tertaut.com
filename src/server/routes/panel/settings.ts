@@ -14,6 +14,8 @@ const DEFAULT_SETTINGS: Record<string, string> = {
   platform_fee_percent: "5",
   min_payout_threshold: "50000",
   payout_hold_days: "0",
+  auto_payout_enabled: "true",
+  auto_payout_interval_hours: "24",
   announcement_banner: "",
   announcement_type: "info", // info | warning | alert
   payout_schedule_note: "Pencairan massal dieksekusi setiap hari Jumat pukul 17:00 WIB",
@@ -180,6 +182,29 @@ export async function handleUpdatePlatformSettings({ body, set }: any) {
       return { success: false, error: "Masa tahan settlement harus antara 0 hingga 30 hari." };
     }
     updates.payout_hold_days = String(Math.round(holdNum));
+  }
+
+  // Validasi auto_payout_enabled
+  if (updates.auto_payout_enabled !== undefined) {
+    const val = String(updates.auto_payout_enabled).toLowerCase().trim();
+    if (val !== "true" && val !== "false") {
+      set.status = 400;
+      return { success: false, error: "auto_payout_enabled harus bernilai 'true' atau 'false'." };
+    }
+    updates.auto_payout_enabled = val;
+  }
+
+  // Validasi auto_payout_interval_hours
+  if (updates.auto_payout_interval_hours !== undefined) {
+    const hours = Number(updates.auto_payout_interval_hours);
+    if (isNaN(hours) || hours < 1 || hours > 168) {
+      set.status = 400;
+      return {
+        success: false,
+        error: "Interval auto-payout harus antara 1 hingga 168 jam.",
+      };
+    }
+    updates.auto_payout_interval_hours = String(Math.round(hours));
   }
 
   const now = new Date();

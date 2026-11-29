@@ -109,6 +109,13 @@ export interface PaymentGatewayAdapter {
    */
   createDisbursement(params: GatewayDisbursementParams): Promise<GatewayDisbursementResponse>;
 
+  /** Opsional: verifikasi kesesuaian nomor rekening dan nama pemilik via gateway (Name Validator). */
+  verifyPayoutRecipient?(params: {
+    bankCode: string;
+    accountNumber: string;
+    accountHolderName: string;
+  }): Promise<{ verified: boolean; registeredName?: string; reason?: string }>;
+
   createRefund?(params: GatewayRefundParams): Promise<GatewayMoneyStatus>;
   queryRefund?(params: GatewayRefundParams & { id?: string }): Promise<GatewayMoneyStatus>;
   queryDisbursement?(params: { id?: string; externalId: string }): Promise<GatewayMoneyStatus>;

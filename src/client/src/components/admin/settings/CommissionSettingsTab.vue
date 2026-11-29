@@ -135,6 +135,43 @@ const builderNetAmount = computed(() => simulationGMV - feeCutAmount.value);
           </p>
         </div>
       </div>
+
+      <!-- Auto-Payout Berkala Controls -->
+      <div
+        class="px-3.5 sm:px-4 md:px-6 py-4 grid grid-cols-1 sm:grid-cols-2 gap-4 bg-jetblack/[0.015]"
+      >
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <div class="text-xs font-bold text-jetblack">Auto-Payout Berkala</div>
+            <p class="text-[11px] text-jetblack/60">
+              Cairkan saldo matang secara otomatis bila mencapai minimum &amp; rekening cocok
+              profil.
+            </p>
+          </div>
+          <select
+            v-model="form.auto_payout_enabled"
+            class="h-9 px-3 rounded-md border border-jetblack/20 bg-white text-xs font-bold text-jetblack focus:border-gold focus:outline-none"
+          >
+            <option value="true">Aktif</option>
+            <option value="false">Nonaktif</option>
+          </select>
+        </div>
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <div class="text-xs font-bold text-jetblack">Interval Auto-Payout (Jam)</div>
+            <p class="text-[11px] text-jetblack/60">
+              Jarak minimum antar eksekusi batch (1–168 jam).
+            </p>
+          </div>
+          <input
+            v-model="form.auto_payout_interval_hours"
+            type="number"
+            min="1"
+            max="168"
+            class="w-24 h-9 px-3 rounded-md border border-jetblack/20 bg-white text-xs font-mono font-bold text-jetblack focus:border-gold focus:outline-none"
+          />
+        </div>
+      </div>
     </section>
 
     <!-- SECTION 2: SIMULASI BAGI HASIL REALTIME -->

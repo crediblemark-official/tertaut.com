@@ -660,10 +660,16 @@ onMounted(() => {
           <input
             v-model="accountForm.accountHolderName"
             type="text"
-            placeholder="Sesuai buku tabungan"
+            :placeholder="
+              profileName ? `Harus sama dengan: ${profileName}` : 'Sesuai buku tabungan'
+            "
             required
             class="w-full h-9 px-3 rounded-lg bg-white border border-jetblack/15 hover:border-jetblack/30 focus:border-gold focus:ring-2 focus:ring-gold/20 text-xs font-bold text-jetblack outline-none transition"
           />
+          <p class="text-[10px] text-jetblack/55 mt-1">
+            Wajib sama persis dengan Nama Lengkap profil Anda
+            <span v-if="profileName" class="font-bold text-jetblack">({{ profileName }})</span>.
+          </p>
         </div>
       </div>
 

@@ -96,7 +96,7 @@ describe("Payouts, Disbursements, and Checkout Handlers", () => {
         disbursementAccount: {
           bankCode: "BCA",
           accountNumber: "1234567890",
-          accountHolderName: "Test Builder",
+          accountHolderName: testBuilder.name,
         },
       })
       .where(eq(builders.id, testBuilder.id));
@@ -217,8 +217,8 @@ describe("Payouts, Disbursements, and Checkout Handlers", () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         bankCode: "MANDIRI",
-        accountNumber: "987654321",
-        accountHolderName: "Fikri Payout",
+        accountNumber: "1234567890123",
+        accountHolderName: getAccountData.builderName || testBuilder.name,
         eWalletType: "DANA",
         phoneNumber: "08123456789",
       }),

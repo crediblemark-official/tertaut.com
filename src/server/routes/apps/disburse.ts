@@ -72,12 +72,13 @@ export async function handleDisburse({
 
   const recipient = resolveDisbursementAccount(builder);
 
-  // Production TANPA rekening tersimpan → tolak pencairan (jangan pakai data palsu)
+  // Production TANPA rekening valid & cocok profil → tolak pencairan
   if (!recipient) {
     set.status = 400;
     return {
-      error:
-        "Builder belum menyimpan rekening penerima disbursement. Lengkapi profil bank/e-wallet terlebih dahulu.",
+      error: builder?.disbursementAccount?.accountNumber
+        ? `Nama pemilik rekening pencairan harus diisi dan sama dengan nama profil builder ("${builder.name}").`
+        : "Builder belum menyimpan rekening penerima disbursement. Lengkapi profil bank/e-wallet terlebih dahulu.",
     };
   }
 

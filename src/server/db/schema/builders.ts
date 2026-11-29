@@ -19,6 +19,9 @@ export const builders = pgTable(
       accountHolderName?: string;
       eWalletType?: string;
       phoneNumber?: string;
+      isVerified?: boolean;
+      verifiedAccountName?: string;
+      verifiedAt?: string;
     }>(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),

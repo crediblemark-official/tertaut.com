@@ -47,7 +47,7 @@ describe("MoR Financial Hardening & Architecture Fixes", () => {
         disbursementAccount: {
           bankCode: "BCA",
           accountNumber: "1234567890",
-          accountHolderName: "MoR Builder",
+          accountHolderName: `MoR Builder ${runSuffix}`,
         },
       })
       .returning();

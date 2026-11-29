@@ -434,6 +434,14 @@ describe("White-Label Full Custom UI & Xendit PaymentRequest v2", () => {
   });
 
   it("validates e-wallet payout account format, counts PROCESSING batch payouts, and reports real DB telemetry", async () => {
+    const accRes = await elysiaApp.handle(
+      new Request("http://localhost:8081/api/v1/payouts/account", {
+        headers: { cookie: authCookie },
+      })
+    );
+    const accJson: any = await accRes.json();
+    const expectedHolderName = accJson?.builderName || "Tester";
+
     const badRes = await elysiaApp.handle(
       new Request("http://localhost:8081/api/v1/payouts/account", {
         method: "POST",
@@ -441,7 +449,7 @@ describe("White-Label Full Custom UI & Xendit PaymentRequest v2", () => {
         body: JSON.stringify({
           bankCode: "DANA",
           accountNumber: "12345",
-          accountHolderName: "Tester",
+          accountHolderName: expectedHolderName,
         }),
       })
     );
@@ -454,7 +462,7 @@ describe("White-Label Full Custom UI & Xendit PaymentRequest v2", () => {
         body: JSON.stringify({
           bankCode: "DANA",
           accountNumber: "081234567890",
-          accountHolderName: "Tester",
+          accountHolderName: expectedHolderName,
         }),
       })
     );

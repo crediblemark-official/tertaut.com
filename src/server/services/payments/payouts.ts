@@ -39,7 +39,7 @@ export async function submitPayout(input: {
           eq(transactions.mode, "live"),
           ne(transactions.paymentProvider, "sandbox"),
           inArray(transactions.refundStatus, ["NONE", "FAILED"]),
-          eq(transactions.disbursementStatus, "PENDING")
+          inArray(transactions.disbursementStatus, ["PENDING", "FAILED"])
         )
       )
       .orderBy(transactions.id)

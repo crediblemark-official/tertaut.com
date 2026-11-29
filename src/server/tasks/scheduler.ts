@@ -1,8 +1,12 @@
 import { reconcilePayouts } from "../services/payments/payouts";
 import { reconcileRefunds } from "../services/payments/refunds";
-import { and, eq, lt } from "drizzle-orm";
+import { and, eq, lt, inArray } from "drizzle-orm";
 import { db } from "../db";
 import { licenses, transactions } from "../db/schema";
+import { platformSettings } from "../db/schema/settings";
+import { config } from "../config";
+import { getActiveGateway, xenditGateway } from "../services/payments/gateways";
+import { handleBatchPayout } from "../routes/panel/payouts";
 import { AuditService } from "../services/security/audit";
 import { WebhookService } from "../services/notifications/webhooks";
 import { LicenseLeaseService } from "../services/licensing/licenseLease";
@@ -98,11 +102,94 @@ export async function dispatchWebhooks(): Promise<void> {
   }
 }
 
+/**
+ * Pencairan otomatis berkala (Auto-Payout) untuk saldo transaksi live yang
+ * telah melewati settlement hold, mencapai batas minimum, dan memiliki rekening valid.
+ */
+export async function runScheduledAutoPayout(options?: {
+  force?: boolean;
+}): Promise<{
+  skipped?: boolean;
+  reason?: string;
+  processedCount?: number;
+  totalDisbursed?: number;
+}> {
+  try {
+    if (config.isTest && !options?.force) {
+      return { skipped: true, reason: "TEST_ENV" };
+    }
+
+    const settingRows = await db
+      .select()
+      .from(platformSettings)
+      .where(
+        inArray(platformSettings.key, [
+          "auto_payout_enabled",
+          "auto_payout_interval_hours",
+          "last_auto_payout_at",
+        ])
+      );
+    const settingsMap = Object.fromEntries(settingRows.map((r) => [r.key, r.value]));
+
+    if (settingsMap.auto_payout_enabled === "false") {
+      return { skipped: true, reason: "AUTO_PAYOUT_DISABLED" };
+    }
+
+    const gateway = await getActiveGateway();
+    if (gateway.id === "sandbox") {
+      return { skipped: true, reason: "SANDBOX_GATEWAY" };
+    }
+    if (!options?.force && gateway.id === "xendit" && (await xenditGateway.isSandboxConfigured())) {
+      return { skipped: true, reason: "XENDIT_IN_SANDBOX_MODE" };
+    }
+
+    const intervalHours = Math.min(
+      168,
+      Math.max(1, Number(settingsMap.auto_payout_interval_hours || 24) || 24)
+    );
+    const lastRunMs = settingsMap.last_auto_payout_at
+      ? Date.parse(settingsMap.last_auto_payout_at)
+      : 0;
+    if (!options?.force && lastRunMs && Date.now() - lastRunMs < intervalHours * 3_600_000) {
+      return { skipped: true, reason: "COOLDOWN_NOT_ELAPSED" };
+    }
+
+    const result = await handleBatchPayout();
+    const now = new Date();
+    await db
+      .insert(platformSettings)
+      .values({
+        key: "last_auto_payout_at",
+        value: now.toISOString(),
+        description: "Timestamp eksekusi auto-payout berkala terakhir",
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: platformSettings.key,
+        set: { value: now.toISOString(), updatedAt: now },
+      });
+
+    if ((result.processedCount || 0) > 0) {
+      logger.info(
+        `[AutoPayout] ${result.processedCount} builder dicairkan (Rp ${result.totalDisbursed}).`
+      );
+    }
+    return {
+      skipped: false,
+      processedCount: result.processedCount,
+      totalDisbursed: result.totalDisbursed,
+    };
+  } catch (err: any) {
+    logger.error("[AutoPayout] failed", err);
+    return { skipped: true, reason: err?.message || "AUTO_PAYOUT_ERROR" };
+  }
+}
+
 export interface ScheduledTasksController {
   stop: () => void;
 }
 
-/** Menjalankan background recurring tasks (expiry lisensi, floating leases, outbox webhook) */
+/** Menjalankan background recurring tasks (expiry lisensi, floating leases, outbox webhook, auto-payout) */
 export function startScheduledTasks(): ScheduledTasksController {
   // Pemicu awal saat startup
   expireLicenses();
@@ -119,6 +206,7 @@ export function startScheduledTasks(): ScheduledTasksController {
   void reconcile();
   const moneyInterval = setInterval(reconcile, 60_000);
   const webhookInterval = setInterval(dispatchWebhooks, 60 * 1000); // 1 menit
+  const autoPayoutInterval = setInterval(() => void runScheduledAutoPayout(), 15 * 60 * 1000); // Cek tiap 15 menit
 
   return {
     stop: () => {
@@ -127,6 +215,7 @@ export function startScheduledTasks(): ScheduledTasksController {
       clearInterval(pendingTxInterval);
       clearInterval(webhookInterval);
       clearInterval(moneyInterval);
+      clearInterval(autoPayoutInterval);
     },
   };
 }

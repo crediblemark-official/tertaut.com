@@ -72,7 +72,7 @@ const balanceKPIs = computed(() => summaryKpis.value);
 // ── Disbursement groups (COMPLETED + PROCESSING) ──────────────────
 interface DisbursementGroup {
   disbursementId: string;
-  status: "COMPLETED" | "PROCESSING";
+  status: "COMPLETED" | "PROCESSING" | "FAILED";
   totalNet: number;
   latestDate: string | null;
 }
@@ -339,7 +339,13 @@ function formatDate(dateStr?: string | null): string {
         <td class="py-2.5 px-3">
           <StatusBadge
             :status="group.status"
-            :label="group.status === 'COMPLETED' ? 'Dicairkan' : 'Diproses'"
+            :label="
+              group.status === 'COMPLETED'
+                ? 'Dicairkan'
+                : group.status === 'FAILED'
+                  ? 'Gagal (Bisa Tarik Ulang)'
+                  : 'Diproses'
+            "
           />
         </td>
         <td

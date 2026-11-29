@@ -31,6 +31,16 @@ const BASE_PLATFORM_SETTINGS: Array<{ key: string; value: string; description: s
     description: "Masa tahan settlement sebelum saldo siap dicairkan (0-30 hari)",
   },
   {
+    key: "auto_payout_enabled",
+    value: "true",
+    description: "Aktifkan scheduler pencairan otomatis berkala (true/false)",
+  },
+  {
+    key: "auto_payout_interval_hours",
+    value: "24",
+    description: "Interval eksekusi auto-payout berkala dalam jam (1-168)",
+  },
+  {
     key: "announcement_banner",
     value: "",
     description: "Pengumuman global platform",

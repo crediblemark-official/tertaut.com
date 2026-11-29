@@ -498,6 +498,15 @@ describe("Coverage Booster2: payouts/router.ts via HTTP", () => {
   });
 
   it("POST /payouts/account: saves disbursement account", async () => {
+    const getRes = await app.handle(
+      new Request("http://localhost:3001/api/v1/payouts/account", {
+        method: "GET",
+        headers: { cookie: authCookie },
+      })
+    );
+    const getJson: any = await getRes.json().catch(() => ({}));
+    const expectedName = getJson?.builderName || "Test Builder";
+
     const res = await app.handle(
       new Request("http://localhost:3001/api/v1/payouts/account", {
         method: "POST",
@@ -505,7 +514,7 @@ describe("Coverage Booster2: payouts/router.ts via HTTP", () => {
         body: JSON.stringify({
           bankCode: "BCA",
           accountNumber: "1234567890",
-          accountHolderName: "Test Builder",
+          accountHolderName: expectedName,
         }),
       })
     );

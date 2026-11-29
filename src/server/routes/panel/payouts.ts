@@ -40,7 +40,7 @@ export async function handleBatchPayout() {
           inArray(transactions.refundStatus, ["NONE", "FAILED"]),
           eq(transactions.mode, "live"),
           ne(transactions.paymentProvider, "sandbox"),
-          eq(transactions.disbursementStatus, "PENDING"),
+          inArray(transactions.disbursementStatus, ["PENDING", "FAILED"]),
           inArray(transactions.appId, liveAppIds)
         ),
       })
@@ -87,14 +87,16 @@ export async function handleBatchPayout() {
     });
 
     const bankInfo = resolveDisbursementAccount(builder);
-    // Production TANPA rekening tersimpan → lewati builder ini (jangan pakai data palsu)
+    // Production TANPA rekening valid & cocok profil → lewati builder ini
     if (!bankInfo) {
       results.push({
         builderId,
         builderName: builder?.name,
         amount: totalNet,
         status: "SKIPPED",
-        error: "Builder belum menyimpan rekening penerima disbursement.",
+        error: builder?.disbursementAccount?.accountNumber
+          ? "Nama pemilik rekening tidak cocok dengan nama profil builder."
+          : "Builder belum menyimpan rekening penerima disbursement.",
       });
       continue;
     }

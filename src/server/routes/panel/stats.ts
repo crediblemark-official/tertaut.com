@@ -36,11 +36,11 @@ export async function handlePanelStats() {
         Number
       ),
       pendingAmount:
-        sql<number>`coalesce(sum(case when ${transactions.mode} = 'live' AND ${transactions.disbursementStatus} = 'PENDING' AND ${transactions.refundStatus} IN ('NONE', 'FAILED') then ${transactions.netAmount} else 0 end), 0)`.mapWith(
+        sql<number>`coalesce(sum(case when ${transactions.mode} = 'live' AND ${transactions.disbursementStatus} IN ('PENDING', 'FAILED') AND ${transactions.refundStatus} IN ('NONE', 'FAILED') then ${transactions.netAmount} else 0 end), 0)`.mapWith(
           Number
         ),
       pendingCount:
-        sql<number>`count(*) filter (where ${transactions.mode} = 'live' AND ${transactions.disbursementStatus} = 'PENDING' AND ${transactions.refundStatus} IN ('NONE', 'FAILED'))`.mapWith(
+        sql<number>`count(*) filter (where ${transactions.mode} = 'live' AND ${transactions.disbursementStatus} IN ('PENDING', 'FAILED') AND ${transactions.refundStatus} IN ('NONE', 'FAILED'))`.mapWith(
           Number
         ),
       completedAmount:

@@ -9,7 +9,10 @@ import { Elysia, t } from "elysia";
 import { db } from "../../db";
 import { transactions, builders, projects } from "../../db/schema";
 import { eq, and, inArray, ne } from "drizzle-orm";
-import { resolveDisbursementAccount } from "../../services/payments/payoutAccount";
+import {
+  resolveDisbursementAccount,
+  validateDisbursementAccountInput,
+} from "../../services/payments/payoutAccount";
 import { getActiveGateway } from "../../services/payments/gateways";
 import { authenticate, isAdminUser } from "../../middleware/auth";
 
@@ -88,7 +91,7 @@ export const payoutsRoutes = new Elysia({ prefix: "/payouts" })
               inArray(transactions.refundStatus, ["NONE", "FAILED"]),
               eq(transactions.mode, "live"),
               ne(transactions.paymentProvider, "sandbox"),
-              eq(transactions.disbursementStatus, "PENDING"),
+              inArray(transactions.disbursementStatus, ["PENDING", "FAILED"]),
               inArray(transactions.appId, liveAppIds)
             ),
             orderBy: (tx, { asc }) => [asc(tx.createdAt)],
@@ -154,13 +157,14 @@ export const payoutsRoutes = new Elysia({ prefix: "/payouts" })
       }
 
       const recipient = resolveDisbursementAccount(builder);
-      // Production TANPA rekening tersimpan → tolak pencairan (jangan pakai data palsu)
+      // Production TANPA rekening valid & cocok profil → tolak pencairan
       if (!recipient) {
         set.status = 400;
         return {
           success: false,
-          error:
-            "Builder belum menyimpan rekening penerima disbursement. Lengkapi profil bank/e-wallet terlebih dahulu.",
+          error: builder.disbursementAccount?.accountNumber
+            ? `Nama pemilik rekening pencairan harus diisi dan sama dengan nama profil builder ("${builder.name}"). Perbarui rekening di Profil Builder terlebih dahulu.`
+            : "Builder belum menyimpan rekening penerima disbursement. Lengkapi profil bank/e-wallet terlebih dahulu.",
         };
       }
 
@@ -343,7 +347,7 @@ export const payoutsRoutes = new Elysia({ prefix: "/payouts" })
         string,
         {
           disbursementId: string;
-          status: "COMPLETED" | "PROCESSING";
+          status: "COMPLETED" | "PROCESSING" | "FAILED";
           totalNet: number;
           latestDate: string | null;
         }
@@ -355,7 +359,11 @@ export const payoutsRoutes = new Elysia({ prefix: "/payouts" })
         const isLiveEligible =
           mode === "sandbox" || (tx.paymentProvider !== "sandbox" && liveAppIdSet.has(tx.appId));
 
-        if (tx.disbursementStatus === "PENDING" && refundClear && isLiveEligible) {
+        if (
+          (tx.disbursementStatus === "PENDING" || tx.disbursementStatus === "FAILED") &&
+          refundClear &&
+          isLiveEligible
+        ) {
           if (mode === "sandbox" || isTransactionMatured(tx, holdDays)) {
             maturedBalance += tx.netAmount || 0;
             availableCount += 1;
@@ -371,7 +379,9 @@ export const payoutsRoutes = new Elysia({ prefix: "/payouts" })
 
         const batchRef = tx.disbursementId || tx.disbursementExternalId;
         if (
-          (tx.disbursementStatus === "COMPLETED" || tx.disbursementStatus === "PROCESSING") &&
+          (tx.disbursementStatus === "COMPLETED" ||
+            tx.disbursementStatus === "PROCESSING" ||
+            tx.disbursementStatus === "FAILED") &&
           batchRef
         ) {
           if (!groupMap.has(batchRef)) {
@@ -451,67 +461,50 @@ export const payoutsRoutes = new Elysia({ prefix: "/payouts" })
         return { success: false, error: "Profil builder belum terdaftar." };
       }
 
-      const { bankCode, accountNumber, accountHolderName, eWalletType, phoneNumber } = body;
-
-      const SUPPORTED_PAYOUT_CHANNELS = new Set([
-        "BCA",
-        "BNI",
-        "BRI",
-        "MANDIRI",
-        "PERMATA",
-        "BSI",
-        "CIMB",
-        "BNC",
-        "MEGA",
-        "BJB",
-        "BTPN",
-        "BTPN_SYARIAH",
-        "MANDIRI_SYR",
-        "MANDIRI_TASPEN",
-        "SAHABAT_SAMPOERNA",
-        "DANA",
-        "GOPAY",
-        "OVO",
-        "LINKAJA",
-        "SHOPEEPAY",
-      ]);
-      const EWALLET_CHANNELS = new Set(["DANA", "GOPAY", "OVO", "LINKAJA", "SHOPEEPAY"]);
-
-      const normalizedCode = bankCode ? bankCode.trim().toUpperCase().replace(/^ID_/, "") : "";
-      if (normalizedCode && !SUPPORTED_PAYOUT_CHANNELS.has(normalizedCode)) {
+      const validation = validateDisbursementAccountInput({
+        ...body,
+        builderName: builder.name,
+      });
+      if (!validation.ok) {
         set.status = 400;
-        return {
-          success: false,
-          error: `Kanal pencairan "${bankCode}" belum didukung.`,
-        };
+        return { success: false, error: validation.error };
       }
 
-      let normalizedAccount = accountNumber ? accountNumber.trim() : undefined;
-      if (normalizedCode && EWALLET_CHANNELS.has(normalizedCode)) {
-        const rawDigits = (normalizedAccount || phoneNumber || "").replace(/[^0-9]/g, "");
-        const formatted = rawDigits.startsWith("08")
-          ? `62${rawDigits.slice(1)}`
-          : rawDigits.startsWith("8")
-            ? `62${rawDigits}`
-            : rawDigits;
-        if (!/^628\d{7,12}$/.test(formatted)) {
-          set.status = 400;
-          return {
-            success: false,
-            error: `Pencairan ke ${normalizedCode} wajib menggunakan nomor HP valid (contoh: 6281234567890 atau 081234567890).`,
-          };
+      let isVerified = false;
+      let verifiedAccountName: string | undefined;
+      let verifiedAt: string | undefined;
+
+      if (process.env.XENDIT_NAME_VALIDATOR_ENABLED === "true") {
+        const gateway = await getActiveGateway();
+        if (gateway.verifyPayoutRecipient) {
+          const check = await gateway.verifyPayoutRecipient({
+            bankCode: validation.account.bankCode,
+            accountNumber: validation.account.accountNumber,
+            accountHolderName: validation.account.accountHolderName,
+          });
+          if (
+            check.reason === "ACCOUNT_HOLDER_NAME_MISMATCH" ||
+            check.reason === "BANK_ACCOUNT_NOT_FOUND"
+          ) {
+            set.status = 400;
+            return {
+              success: false,
+              error: check.registeredName
+                ? `Nama pemilik rekening di bank (${check.registeredName}) tidak cocok dengan nama yang dimasukkan (${validation.account.accountHolderName}).`
+                : "Nomor rekening bank tidak ditemukan atau tidak valid.",
+            };
+          }
+          if (check.verified) {
+            isVerified = true;
+            verifiedAccountName = check.registeredName || validation.account.accountHolderName;
+            verifiedAt = new Date().toISOString();
+          }
         }
-        normalizedAccount = formatted;
       }
 
       const updatedAccount = {
-        bankCode: normalizedCode || undefined,
-        accountNumber: normalizedAccount,
-        accountHolderName: accountHolderName?.trim() || undefined,
-        eWalletType:
-          eWalletType || (EWALLET_CHANNELS.has(normalizedCode) ? normalizedCode : undefined),
-        phoneNumber:
-          phoneNumber || (EWALLET_CHANNELS.has(normalizedCode) ? normalizedAccount : undefined),
+        ...validation.account,
+        ...(isVerified ? { isVerified, verifiedAccountName, verifiedAt } : {}),
       };
 
       await db

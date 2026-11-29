@@ -189,13 +189,17 @@ describe("Coverage: payouts router /trigger, /account & Xendit gateway", () => {
   });
 
   it("GET & POST /payouts/account: update dan get rekening", async () => {
+    const initialGetRes = await fetch("http://localhost:3001/api/v1/payouts/account");
+    const initialData = (await initialGetRes.json()) as any;
+    const expectedName = initialData?.builderName || "Payout Builder";
+
     const postRes = await fetch("http://localhost:3001/api/v1/payouts/account", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         bankCode: "MANDIRI",
-        accountNumber: "987654321",
-        accountHolderName: "Updated Name",
+        accountNumber: "1234567890123",
+        accountHolderName: expectedName,
       }),
     });
     expect(postRes.status).toBe(200);
