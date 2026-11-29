@@ -107,3 +107,32 @@ export async function getPaymentChannels(
 ): Promise<PaymentChannelsResult> {
   return executor.requestJson<PaymentChannelsResult>("/api/v1/checkout/channels");
 }
+
+export async function simulateSandboxPayment(
+  executor: RequestExecutor,
+  transactionId: string,
+  ticket: string,
+  options?: { scenario?: "PAID" | "FAILED" | "EXPIRED"; failureReason?: string }
+): Promise<{
+  success: boolean;
+  paymentStatus: "PAID" | "PENDING" | "EXPIRED" | "FAILED";
+  licenseKey?: string | null;
+  failureReason?: string;
+  message?: string;
+}> {
+  if (!transactionId || !ticket) {
+    throw new Error(
+      "[Tertaut SDK] transactionId and ticket are required to simulate sandbox payment."
+    );
+  }
+  return executor.requestJson("/api/v1/sandbox/simulate-payment", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      transactionId,
+      ticket,
+      ...(options?.scenario ? { scenario: options.scenario } : {}),
+      ...(options?.failureReason ? { failureReason: options.failureReason } : {}),
+    }),
+  });
+}

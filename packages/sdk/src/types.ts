@@ -118,6 +118,8 @@ export interface CheckoutStatusResult {
   /** Data pengiriman digital (file download, private note, apiAccess) saat status PAID. */
   delivery?: CheckoutDeliveryPayload;
   checkoutUrl?: string;
+  mode?: "sandbox" | "live";
+  needsMethodSelection?: boolean;
   paidAt?: string | null;
   message?: string;
 }
@@ -128,6 +130,9 @@ export interface CheckoutResult {
   transactionId: string;
   success?: boolean;
   message?: string;
+  mode?: "sandbox" | "live";
+  checkoutFlow?: "hosted" | "custom";
+  needsMethodSelection?: boolean;
   /** Ticket HMAC berumur 45 menit — wajib disimpan untuk polling status & invoice. */
   ticket?: string;
   hostedPayUrl?: string;

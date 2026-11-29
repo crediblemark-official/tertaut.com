@@ -9,6 +9,7 @@ import {
   getPaymentStatus,
   validateCoupon,
   getPaymentChannels,
+  simulateSandboxPayment,
 } from "./modules/checkout";
 import { LicensingModule } from "./modules/licensing";
 import { S2SModule } from "./modules/s2s";
@@ -185,6 +186,17 @@ export class Tertaut {
    */
   public async getPaymentChannels(): Promise<PaymentChannelsResult> {
     return getPaymentChannels(this.executor());
+  }
+
+  /**
+   * Simulasikan hasil pembayaran (PAID, FAILED, atau EXPIRED) untuk transaksi Sandbox.
+   */
+  public async simulateSandboxPayment(
+    transactionId: string,
+    ticket: string,
+    options?: { scenario?: "PAID" | "FAILED" | "EXPIRED"; failureReason?: string }
+  ) {
+    return simulateSandboxPayment(this.executor(), transactionId, ticket, options);
   }
 }
 

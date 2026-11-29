@@ -33,13 +33,23 @@ const tertaut = new Tertaut({
   appId: "${props.currentAppId}",
 });
 
-// 1. Buat sesi Hosted Checkout MoR (browser/klien)
-const { checkoutUrl, transactionId } = await tertaut.checkout({
+// 1A. Hosted Checkout Tertaut (arah pembeli ke /pay/:slug)
+const { checkoutUrl, transactionId, ticket, mode } = await tertaut.checkout({
   amount: ${props.currentAppPrice},
   customerEmail: "pelanggan@domain.com",
   redirectUrl: "https://namasaas.com/dashboard?billing=success",
-  autoRedirect: true, // Otomatis alihkan browser ke halaman pembayaran
+  autoRedirect: true, // Otomatis alihkan browser ke halaman pembayaran Tertaut
 });
+
+// 1B. Custom UI Checkout (kirim paymentRail, tampilkan QR/VA di UI Anda)
+// const headless = await tertaut.checkout({
+//   amount: ${props.currentAppPrice},
+//   customerEmail: "pelanggan@domain.com",
+//   paymentRail: "qris",
+//   autoRedirect: false,
+// });
+// Jika app memakai API key Sandbox (tt_test_...), simulasi status via:
+// await tertaut.simulateSandboxPayment(headless.transactionId, headless.ticket!, { scenario: "PAID" });
 
 // 2. Aktivasi & Binding Lisensi Perangkat
 const res = await tertaut.licensing.activate({

@@ -379,6 +379,9 @@ export const api = {
     checkoutUrl?: string;
     hostedPayUrl?: string;
     actionUrl?: string;
+    mode?: "sandbox" | "live";
+    checkoutFlow?: "hosted" | "custom";
+    needsMethodSelection?: boolean;
     scenario?: "API" | "REDIRECT";
     paymentRail?: "qris" | "va" | "ewallet" | "card" | "retail";
     paymentCode?: string;
@@ -397,6 +400,65 @@ export const api = {
     return parseJson(res);
   },
 
+  async selectCheckoutMethod(
+    txId: string,
+    data: {
+      ticket: string;
+      preferredPaymentChannel?: string;
+      paymentRail?: "qris" | "va" | "ewallet" | "card" | "retail";
+      vaBank?: string;
+      ewalletChannel?: string;
+      ewalletPhone?: string;
+      retailOutlet?: string;
+      couponCode?: string;
+      customerName?: string;
+    }
+  ): Promise<{
+    success: boolean;
+    isFree?: boolean;
+    isTrial?: boolean;
+    transactionId?: string;
+    ticket?: string;
+    licenseKey?: string;
+    delivery?: {
+      licenseKeyEnabled?: boolean;
+      fileDownload?: { title?: string; fileUrl?: string; fileName?: string };
+      privateNote?: { title?: string; note?: string };
+      apiAccess?: {
+        enabled?: boolean;
+        endpointUrl?: string;
+        instruction?: string;
+        apiKey?: string;
+      };
+      redirectUrl?: string;
+    };
+    mode?: "sandbox" | "live";
+    checkoutFlow?: "hosted" | "custom";
+    needsMethodSelection?: boolean;
+    checkoutUrl?: string;
+    hostedPayUrl?: string;
+    actionUrl?: string;
+    scenario?: "API" | "REDIRECT";
+    paymentRail?: "qris" | "va" | "ewallet" | "card" | "retail";
+    paymentCode?: string;
+    qrDataUrl?: string;
+    vaBank?: string;
+    retailOutlet?: string;
+    amount?: number;
+    message?: string;
+    error?: string;
+  }> {
+    const res = await apiFetch(
+      `/api/v1/checkout/session/${encodeURIComponent(txId)}/select-method`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      }
+    );
+    return parseJson(res);
+  },
+
   async getPaymentStatus(
     txId: string,
     ticket?: string
@@ -404,6 +466,8 @@ export const api = {
     success: boolean;
     transactionId: string;
     appId?: string;
+    mode?: "sandbox" | "live";
+    needsMethodSelection?: boolean;
     paymentStatus: "PENDING" | "PAID" | "EXPIRED" | "FAILED";
     amount: number;
     channel?: string;
@@ -439,10 +503,15 @@ export const api = {
 
   async simulatePayment(
     transactionId: string,
-    ticket: string
+    ticket: string,
+    options?: {
+      scenario?: "PAID" | "FAILED" | "EXPIRED";
+      failureReason?: string;
+    }
   ): Promise<{
     success: boolean;
     paymentStatus: "PAID" | "PENDING" | "EXPIRED" | "FAILED";
+    failureReason?: string;
     licenseKey?: string | null;
     delivery?: {
       licenseKeyEnabled?: boolean;
@@ -462,7 +531,12 @@ export const api = {
     const res = await apiFetch("/api/v1/sandbox/simulate-payment", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ transactionId, ticket }),
+      body: JSON.stringify({
+        transactionId,
+        ticket,
+        ...(options?.scenario ? { scenario: options.scenario } : {}),
+        ...(options?.failureReason ? { failureReason: options.failureReason } : {}),
+      }),
     });
     return parseJson(res);
   },
@@ -537,9 +611,13 @@ export const api = {
   async getPayoutSummary(): Promise<{
     success: boolean;
     minThreshold: number;
+    holdDays?: number;
     kpis: {
       availableBalance: number;
       availableCount: number;
+      heldBalance?: number;
+      heldCount?: number;
+      debtBalance?: number;
       processingBalance: number;
       totalPaidOut: number;
       totalFeeMoR: number;

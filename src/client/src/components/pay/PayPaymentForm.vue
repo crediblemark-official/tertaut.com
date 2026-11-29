@@ -101,6 +101,7 @@ const emit = defineEmits<{
     },
   ];
   resetOrder: [];
+  paymentFailed: [reason?: string];
   paymentSuccess: [
     result: {
       licenseKey?: string;
@@ -151,14 +152,15 @@ const isFreeProduct = computed(
     (props.payableAmount || props.product?.targetPrice || 0) <= 0
 );
 
-async function handleSimulatePayment() {
+async function handleSimulatePayment(scenario: "PAID" | "FAILED" | "EXPIRED" = "PAID") {
   if (!props.activeOrder?.transactionId) return;
   isSimulatingPaid.value = true;
   simulateError.value = "";
   try {
     const res = await api.simulatePayment(
       props.activeOrder.transactionId,
-      props.activeOrder.ticket || ""
+      props.activeOrder.ticket || "",
+      { scenario }
     );
     if (res.success && res.paymentStatus === "PAID") {
       emit("paymentSuccess", {
@@ -166,6 +168,14 @@ async function handleSimulatePayment() {
         delivery: res.delivery,
         message: res.message || "Simulasi pembayaran sandbox berhasil diverifikasi.",
       });
+    } else if (res.success && (res.paymentStatus === "FAILED" || res.paymentStatus === "EXPIRED")) {
+      emit(
+        "paymentFailed",
+        res.message ||
+          (res.paymentStatus === "EXPIRED"
+            ? "Sesi pembayaran sandbox disimulasikan kedaluwarsa (EXPIRED)."
+            : "Sesi pembayaran sandbox disimulasikan gagal (FAILED).")
+      );
     } else {
       simulateError.value = res.error || res.message || "Simulasi pembayaran gagal";
     }
@@ -383,32 +393,6 @@ function copyToClipboard(text: string, isLicense = false) {
               Dapat di-scan dengan GoPay, OVO, DANA, BCA, Mandiri, BRI, dll.
             </p>
           </div>
-
-          <!-- Sandbox guidance QRIS -->
-          <div v-if="product.mode === 'sandbox'" class="pt-1.5 space-y-2">
-            <button
-              type="button"
-              :disabled="isSimulatingPaid"
-              @click="handleSimulatePayment"
-              class="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white font-bold text-xs shadow-xs transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-            >
-              <Zap class="w-4 h-4" />
-              <span>{{
-                isSimulatingPaid ? "Memproses Simulasi..." : "Simulasi Bayar Lunas (Sandbox)"
-              }}</span>
-            </button>
-            <p v-if="simulateError" class="text-[11px] text-red-600 font-medium text-center">
-              {{ simulateError }}
-            </p>
-            <div
-              class="p-2.5 bg-amber-50 rounded-xl border border-amber-200/80 text-[11px] text-amber-800 flex items-center gap-2"
-            >
-              <FlaskConical class="w-3.5 h-3.5 text-amber-600 shrink-0" />
-              <span
-                >Mode Sandbox: Transaksi simulasi internal Tertaut tanpa melibatkan uang riil.</span
-              >
-            </div>
-          </div>
         </div>
 
         <!-- 2B. Virtual Account Display -->
@@ -466,33 +450,6 @@ function copyToClipboard(text: string, isLicense = false) {
               <span class="font-extrabold text-slate-900">
                 {{ formatRupiah(activeOrder.amount || payableAmount) }}
               </span>
-            </div>
-          </div>
-
-          <!-- Sandbox guidance VA -->
-          <div v-if="product.mode === 'sandbox'" class="pt-1.5 space-y-2">
-            <button
-              type="button"
-              :disabled="isSimulatingPaid"
-              @click="handleSimulatePayment"
-              class="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white font-bold text-xs shadow-xs transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-            >
-              <Zap class="w-4 h-4" />
-              <span>{{
-                isSimulatingPaid ? "Memproses Simulasi..." : "Simulasi Bayar Lunas (Sandbox)"
-              }}</span>
-            </button>
-            <p v-if="simulateError" class="text-[11px] text-red-600 font-medium text-center">
-              {{ simulateError }}
-            </p>
-            <div
-              class="p-2.5 bg-amber-50 rounded-xl border border-amber-200/80 text-[11px] text-amber-800 flex items-center gap-2"
-            >
-              <FlaskConical class="w-3.5 h-3.5 text-amber-600 shrink-0" />
-              <span
-                >Mode Sandbox: Simulasi transfer VA internal Tertaut tanpa melibatkan uang
-                riil.</span
-              >
             </div>
           </div>
         </div>
@@ -554,32 +511,6 @@ function copyToClipboard(text: string, isLicense = false) {
               </span>
             </div>
           </div>
-
-          <!-- Sandbox guidance Retail -->
-          <div v-if="product.mode === 'sandbox'" class="pt-1.5 space-y-2">
-            <button
-              type="button"
-              :disabled="isSimulatingPaid"
-              @click="handleSimulatePayment"
-              class="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white font-bold text-xs shadow-xs transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-            >
-              <Zap class="w-4 h-4" />
-              <span>{{
-                isSimulatingPaid ? "Memproses Simulasi..." : "Simulasi Bayar Lunas (Sandbox)"
-              }}</span>
-            </button>
-            <p v-if="simulateError" class="text-[11px] text-red-600 font-medium text-center">
-              {{ simulateError }}
-            </p>
-            <div
-              class="p-2.5 bg-amber-50 rounded-xl border border-amber-200/80 text-[11px] text-amber-800 flex items-center gap-2"
-            >
-              <FlaskConical class="w-3.5 h-3.5 text-amber-600 shrink-0" />
-              <span
-                >Mode Sandbox: Simulasi kasir minimarket Tertaut tanpa melibatkan uang riil.</span
-              >
-            </div>
-          </div>
         </div>
 
         <!-- 2D. E-Wallet Display -->
@@ -632,33 +563,48 @@ function copyToClipboard(text: string, isLicense = false) {
               >
             </a>
           </div>
+        </div>
+      </div>
 
-          <!-- Sandbox guidance E-Wallet -->
-          <div v-if="product.mode === 'sandbox'" class="pt-1.5 space-y-2">
-            <button
-              type="button"
-              :disabled="isSimulatingPaid"
-              @click="handleSimulatePayment"
-              class="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white font-bold text-xs shadow-xs transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-            >
-              <Zap class="w-4 h-4" />
-              <span>{{
-                isSimulatingPaid ? "Memproses Simulasi..." : "Simulasi Bayar Lunas (Sandbox)"
-              }}</span>
-            </button>
-            <p v-if="simulateError" class="text-[11px] text-red-600 font-medium text-center">
-              {{ simulateError }}
-            </p>
-            <div
-              class="p-2.5 bg-amber-50 rounded-xl border border-amber-200/80 text-[11px] text-amber-800 flex items-center gap-2"
-            >
-              <FlaskConical class="w-3.5 h-3.5 text-amber-600 shrink-0" />
-              <span
-                >Mode Sandbox: Simulasi notifikasi e-wallet Tertaut tanpa melibatkan uang
-                riil.</span
-              >
-            </div>
-          </div>
+      <!-- Sandbox Simulator Controls (Terpadu untuk seluruh kanal Sandbox) -->
+      <div v-if="product.mode === 'sandbox'" class="mt-3 pt-1.5 space-y-2">
+        <button
+          type="button"
+          :disabled="isSimulatingPaid"
+          @click="handleSimulatePayment('PAID')"
+          class="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white font-bold text-xs shadow-xs transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+        >
+          <Zap class="w-4 h-4" />
+          <span>{{
+            isSimulatingPaid ? "Memproses Simulasi..." : "Simulasi Bayar Lunas (Sandbox)"
+          }}</span>
+        </button>
+        <div class="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            :disabled="isSimulatingPaid"
+            @click="handleSimulatePayment('FAILED')"
+            class="py-2 px-2.5 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 font-semibold text-[11px] transition cursor-pointer disabled:opacity-50"
+          >
+            Simulasi Gagal
+          </button>
+          <button
+            type="button"
+            :disabled="isSimulatingPaid"
+            @click="handleSimulatePayment('EXPIRED')"
+            class="py-2 px-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-semibold text-[11px] transition cursor-pointer disabled:opacity-50"
+          >
+            Simulasi Kedaluwarsa
+          </button>
+        </div>
+        <p v-if="simulateError" class="text-[11px] text-red-600 font-medium text-center">
+          {{ simulateError }}
+        </p>
+        <div
+          class="p-2.5 bg-amber-50 rounded-xl border border-amber-200/80 text-[11px] text-amber-800 flex items-center gap-2"
+        >
+          <FlaskConical class="w-3.5 h-3.5 text-amber-600 shrink-0" />
+          <span>Mode Sandbox: Transaksi simulasi internal Tertaut tanpa melibatkan uang riil.</span>
         </div>
       </div>
 

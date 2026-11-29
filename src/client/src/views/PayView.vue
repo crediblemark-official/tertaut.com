@@ -129,6 +129,9 @@ const paidResult = ref<{
 } | null>(null);
 let pollTimer: any = null;
 
+// Sesi Hosted Checkout tertunda (menunggu pembeli memilih metode pembayaran di /pay/:slug)
+const pendingHostedSessionId = ref<string | null>(null);
+
 // Poll ticket (BUG-5): bukti kepemilikan transaksi untuk polling status publik.
 // Diterima dari respons createCheckoutSession atau dari redirect finish (?ticket=...).
 let currentTicket = "";
@@ -197,12 +200,22 @@ function onPaymentSuccess(result: {
   delivery?: NonNullable<typeof paidResult.value>["delivery"];
 }) {
   stopPolling();
+  pendingHostedSessionId.value = null;
   isPaid.value = true;
   paidResult.value = result;
 }
 
+function onPaymentFailed(reason?: string) {
+  stopPolling();
+  activeCustomOrder.value = null;
+  pendingHostedSessionId.value = null;
+  errorMessage.value =
+    reason || "Sesi pembayaran ini disimulasikan gagal atau kedaluwarsa. Silakan coba lagi.";
+}
+
 function resetCheckoutOrder() {
   activeCustomOrder.value = null;
+  pendingHostedSessionId.value = null;
   isPaid.value = false;
   paidResult.value = null;
   stopPolling();
@@ -326,37 +339,46 @@ async function loadCheckoutData() {
             message: "Pembayaran berhasil diverifikasi.",
           };
         } else if (statusRes.paymentStatus === "PENDING") {
-          const chLower = (statusRes.channel || "").toLowerCase();
-          const restoredRail =
-            statusRes.paymentRail ||
-            (chLower.includes("va")
-              ? "va"
-              : ["alfamart", "indomaret", "retail"].some((r) => chLower.includes(r))
-                ? "retail"
-                : ["ovo", "dana", "shopeepay", "linkaja", "gopay", "astrapay", "ewallet"].some(
-                      (e) => chLower.includes(e)
-                    )
-                  ? "ewallet"
-                  : "qris");
-          activeCustomOrder.value = {
-            transactionId: statusRes.transactionId || externalIdParam,
-            paymentRail: restoredRail,
-            paymentCode: statusRes.paymentCode,
-            qrDataUrl: statusRes.qrDataUrl,
-            actionUrl: statusRes.actionUrl,
-            vaBank:
-              statusRes.vaBank ||
-              (restoredRail === "va" ? statusRes.channel?.replace(/^VA_/i, "") : undefined),
-            ewalletChannel:
-              statusRes.ewalletChannel ||
-              (restoredRail === "ewallet" ? statusRes.channel : undefined),
-            retailOutlet:
-              statusRes.retailOutlet || (restoredRail === "retail" ? statusRes.channel : undefined),
-            amount: statusRes.amount || payableAmount.value,
-            checkoutUrl: statusRes.checkoutUrl,
-            ticket: currentTicket,
-          };
-          startPolling(statusRes.transactionId || externalIdParam, restoredRail === "qris");
+          const hasPaymentInstructions = Boolean(
+            statusRes.paymentCode || statusRes.qrDataUrl || statusRes.actionUrl
+          );
+          if (statusRes.needsMethodSelection || !hasPaymentInstructions) {
+            // Sesi Hosted Checkout tertunda (TERTAUT_PAY): biarkan pembeli memilih metode bayar & kupon di halaman ini
+            pendingHostedSessionId.value = statusRes.transactionId || externalIdParam;
+          } else {
+            const chLower = (statusRes.channel || "").toLowerCase();
+            const restoredRail =
+              statusRes.paymentRail ||
+              (chLower.includes("va")
+                ? "va"
+                : ["alfamart", "indomaret", "retail"].some((r) => chLower.includes(r))
+                  ? "retail"
+                  : ["ovo", "dana", "shopeepay", "linkaja", "gopay", "astrapay", "ewallet"].some(
+                        (e) => chLower.includes(e)
+                      )
+                    ? "ewallet"
+                    : "qris");
+            activeCustomOrder.value = {
+              transactionId: statusRes.transactionId || externalIdParam,
+              paymentRail: restoredRail,
+              paymentCode: statusRes.paymentCode,
+              qrDataUrl: statusRes.qrDataUrl,
+              actionUrl: statusRes.actionUrl,
+              vaBank:
+                statusRes.vaBank ||
+                (restoredRail === "va" ? statusRes.channel?.replace(/^VA_/i, "") : undefined),
+              ewalletChannel:
+                statusRes.ewalletChannel ||
+                (restoredRail === "ewallet" ? statusRes.channel : undefined),
+              retailOutlet:
+                statusRes.retailOutlet ||
+                (restoredRail === "retail" ? statusRes.channel : undefined),
+              amount: statusRes.amount || payableAmount.value,
+              checkoutUrl: statusRes.checkoutUrl,
+              ticket: currentTicket,
+            };
+            startPolling(statusRes.transactionId || externalIdParam, restoredRail === "qris");
+          }
         } else if (statusRes.paymentStatus === "EXPIRED" || statusRes.paymentStatus === "FAILED") {
           errorMessage.value =
             "Sesi pembayaran ini telah kedaluwarsa atau gagal. Silakan buat transaksi baru.";
@@ -472,22 +494,34 @@ async function handlePay(payload?: {
   const retail = payload?.retailOutlet || selectedRetail.value;
 
   try {
-    const data = await api.createCheckoutSession({
-      appId: product.value.id,
-      paymentGateway: product.value.activePaymentGateway || "xendit",
-      demoMode: isDemoMode.value,
-      customerEmail: emailInput.value,
-      amount: product.value.targetPrice,
-      preferredPaymentChannel: rail,
-      paymentRail: rail,
-      vaBank: bank,
-      ewalletChannel: ewallet,
-      ewalletPhone,
-      retailOutlet: retail,
-      startTrial: payload?.startTrial,
-      redirectUrl: product.value.redirectUrl || `${window.location.origin}/dashboard`,
-      couponCode: appliedCoupon.value?.code || couponInput.value.trim() || undefined,
-    });
+    const couponToApply = appliedCoupon.value?.code || couponInput.value.trim() || undefined;
+    const data = pendingHostedSessionId.value
+      ? await api.selectCheckoutMethod(pendingHostedSessionId.value, {
+          ticket: currentTicket,
+          preferredPaymentChannel: rail,
+          paymentRail: rail,
+          vaBank: bank,
+          ewalletChannel: ewallet,
+          ewalletPhone,
+          retailOutlet: retail,
+          couponCode: couponToApply,
+        })
+      : await api.createCheckoutSession({
+          appId: product.value.id,
+          paymentGateway: product.value.activePaymentGateway || "xendit",
+          demoMode: isDemoMode.value,
+          customerEmail: emailInput.value,
+          amount: product.value.targetPrice,
+          preferredPaymentChannel: rail,
+          paymentRail: rail,
+          vaBank: bank,
+          ewalletChannel: ewallet,
+          ewalletPhone,
+          retailOutlet: retail,
+          startTrial: payload?.startTrial,
+          redirectUrl: product.value.redirectUrl || `${window.location.origin}/dashboard`,
+          couponCode: couponToApply,
+        });
 
     if (!data.success) {
       const rawErr = (data as any).error;
@@ -501,6 +535,8 @@ async function handlePay(payload?: {
               : "Gagal menyiapkan sesi checkout";
       return;
     }
+
+    pendingHostedSessionId.value = null;
 
     const activeExtId =
       (data as any).externalId || (data as any).data?.externalId || data.transactionId;
@@ -845,6 +881,7 @@ onUnmounted(() => {
               @update:selected-retail="selectedRetail = $event"
               @reset-order="resetCheckoutOrder"
               @payment-success="onPaymentSuccess"
+              @payment-failed="onPaymentFailed"
               @pay="handlePay"
             />
           </div>
