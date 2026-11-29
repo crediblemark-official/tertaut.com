@@ -1,5 +1,5 @@
 import { db } from "../../db";
-import { licenses } from "../../db/schema";
+import { licenses, transactions } from "../../db/schema";
 import { eq } from "drizzle-orm";
 import { requestRefund, RefundRequestError } from "../../services/payments/refunds";
 
@@ -7,9 +7,17 @@ export async function handleRefundTransaction({ params, body, set }: any) {
   try {
     const op = await requestRefund(params.txId, body?.reason || "Permintaan refund oleh admin");
     const completed = op.status === "COMPLETED";
-    const license = completed
-      ? await db.query.licenses.findFirst({ where: eq(licenses.transactionId, params.txId) })
-      : null;
+    let license: typeof licenses.$inferSelect | undefined = undefined;
+    if (completed) {
+      const txRow = await db.query.transactions.findFirst({
+        where: eq(transactions.id, params.txId),
+      });
+      license = await db.query.licenses.findFirst({
+        where: txRow?.licenseId
+          ? eq(licenses.id, txRow.licenseId)
+          : eq(licenses.transactionId, params.txId),
+      });
+    }
     set.status = completed ? 200 : op.status === "FAILED" ? 502 : 202;
     return {
       success: op.status !== "FAILED",

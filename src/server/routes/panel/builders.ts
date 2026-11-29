@@ -1,6 +1,6 @@
 import { db } from "../../db";
 import { transactions, builders, apps } from "../../db/schema";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 /**
  * Direktori Builder & Rekening Pencairan
@@ -31,7 +31,7 @@ export async function handlePanelBuilders() {
         refundStatus: transactions.refundStatus,
       })
       .from(transactions)
-      .where(eq(transactions.paymentStatus, "PAID")),
+      .where(and(eq(transactions.paymentStatus, "PAID"), eq(transactions.mode, "live"))),
   ]);
 
   const appsByBuilder = new Map<string, typeof allApps>();

@@ -8,6 +8,12 @@ import type {
   GatewayMoneyStatus,
 } from "./gateways/types";
 import { normalizeMoneyStatus } from "./moneyStatus";
+import {
+  getBuilderLedgerDebt,
+  isTransactionMatured,
+  recordLedgerEntry,
+  resolvePayoutHoldDays,
+} from "./mor";
 
 export class PayoutConflictError extends Error {}
 
@@ -20,6 +26,7 @@ export async function submitPayout(input: {
 }) {
   if (input.gateway.id === "sandbox")
     throw new Error("Gateway sandbox tidak dapat mencairkan saldo live");
+  const holdDays = await resolvePayoutHoldDays();
   const operation = await db.transaction(async (trx) => {
     const rows = await trx
       .select()
@@ -41,9 +48,29 @@ export async function submitPayout(input: {
       throw new PayoutConflictError(
         "Pencairan sedang diproses atau transaksi tidak memenuhi syarat"
       );
+    if (holdDays > 0 && rows.some((row) => !isTransactionMatured(row, holdDays))) {
+      throw new PayoutConflictError(
+        `Sebagian transaksi masih dalam masa tahan settlement (${holdDays} hari).`
+      );
+    }
     const id = `disb_${crypto.randomUUID()}`;
-    const amount = rows.reduce((sum, row) => sum + row.netAmount, 0);
-    const request = { externalId: id, amount, ...input.recipient, description: input.description };
+    const grossNetAmount = rows.reduce((sum, row) => sum + row.netAmount, 0);
+    const outstandingDebt = await getBuilderLedgerDebt(input.builderId, "live", trx);
+    const debtOffset = Math.min(grossNetAmount, outstandingDebt);
+    const amount = grossNetAmount - debtOffset;
+    if (amount <= 0) {
+      throw new PayoutConflictError(
+        `Saldo bersih (${grossNetAmount}) habis untuk menutup kewajiban clawback refund/dispute (${outstandingDebt}).`
+      );
+    }
+    const request = {
+      externalId: id,
+      amount,
+      grossNetAmount,
+      debtOffset,
+      ...input.recipient,
+      description: input.description,
+    };
     const [op] = await trx
       .insert(paymentOperations)
       .values({
@@ -71,6 +98,32 @@ export async function submitPayout(input: {
           rows.map((r) => r.id)
         )
       );
+    await recordLedgerEntry(
+      {
+        builderId: input.builderId,
+        operationId: id,
+        mode: "live",
+        entryType: "PAYOUT_DEBIT",
+        amount: -amount,
+        idempotencyKey: `payout_debit:${id}`,
+        note: `Pencairan ${rows.length} transaksi (grossNet=${grossNetAmount}, debtOffset=${debtOffset})`,
+      },
+      trx
+    );
+    if (debtOffset > 0) {
+      await recordLedgerEntry(
+        {
+          builderId: input.builderId,
+          operationId: id,
+          mode: "live",
+          entryType: "PAYOUT_DEBT_OFFSET",
+          amount: debtOffset,
+          idempotencyKey: `payout_debt_offset:${id}`,
+          note: `Kompensasi saldo minus dari pencairan ${id}`,
+        },
+        trx
+      );
+    }
     return op!;
   });
   try {
@@ -147,6 +200,42 @@ export async function applyPayoutResult(operationId: string, result: GatewayMone
           eq(transactions.disbursementStatus, "PROCESSING")
         )
       );
+    if (result.status === "FAILED") {
+      const reqMeta = (op.request || {}) as Record<string, unknown>;
+      const builderIdRow = await trx.query.transactions.findFirst({
+        where: eq(transactions.payoutOperationId, op.id),
+        columns: { builderId: true },
+      });
+      if (builderIdRow?.builderId) {
+        await recordLedgerEntry(
+          {
+            builderId: builderIdRow.builderId,
+            operationId: op.id,
+            mode: "live",
+            entryType: "PAYOUT_REVERSAL",
+            amount: op.amount,
+            idempotencyKey: `payout_reversal:${op.id}`,
+            note: `Reversal payout gagal ${op.id}`,
+          },
+          trx
+        );
+        const debtOffset = Number(reqMeta.debtOffset || 0);
+        if (debtOffset > 0) {
+          await recordLedgerEntry(
+            {
+              builderId: builderIdRow.builderId,
+              operationId: op.id,
+              mode: "live",
+              entryType: "PAYOUT_DEBT_OFFSET",
+              amount: -debtOffset,
+              idempotencyKey: `payout_debt_restore:${op.id}`,
+              note: `Pemulihan kewajiban saldo minus karena payout ${op.id} gagal`,
+            },
+            trx
+          );
+        }
+      }
+    }
   });
 }
 

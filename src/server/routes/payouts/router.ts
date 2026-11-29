@@ -1,28 +1,17 @@
 import { submitPayout, PayoutConflictError } from "../../services/payments/payouts";
+import {
+  getBuilderLedgerDebt,
+  isTransactionMatured,
+  resolveMinPayoutThreshold,
+  resolvePayoutHoldDays,
+} from "../../services/payments/mor";
 import { Elysia, t } from "elysia";
 import { db } from "../../db";
-import { transactions, builders, projects, platformSettings } from "../../db/schema";
+import { transactions, builders, projects } from "../../db/schema";
 import { eq, and, inArray, ne } from "drizzle-orm";
 import { resolveDisbursementAccount } from "../../services/payments/payoutAccount";
 import { getActiveGateway } from "../../services/payments/gateways";
-import { config } from "../../config";
 import { authenticate, isAdminUser } from "../../middleware/auth";
-
-/** FR-4.2 Default minimum disbursement threshold Rp 50.000 */
-const DEFAULT_MIN_THRESHOLD = 50000;
-
-async function resolveMinPayoutThreshold(): Promise<number> {
-  try {
-    const row = await db.query.platformSettings.findFirst({
-      where: eq(platformSettings.key, "min_payout_threshold"),
-    });
-    const parsed = Number(row?.value);
-    if (Number.isFinite(parsed) && parsed >= 10000) {
-      return Math.round(parsed);
-    }
-  } catch {}
-  return DEFAULT_MIN_THRESHOLD;
-}
 
 const formatIdr = (value: number) =>
   new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR" }).format(value);
@@ -90,8 +79,8 @@ export const payoutsRoutes = new Elysia({ prefix: "/payouts" })
       const liveAppIds = liveAppRows.map((a) => a.id);
 
       // Ambil HANYA transaksi milik builder ini yang sudah lunas (PAID)
-      // dan belum dicairkan (PENDING), dibatasi ke aplikasi live.
-      const eligibleTxs = liveAppIds.length
+      // dan belum dicairkan (PENDING), dibatasi ke aplikasi live & sudah matang (settlement hold).
+      const allEligibleTxs = liveAppIds.length
         ? await db.query.transactions.findMany({
             where: and(
               eq(transactions.builderId, builder.id),
@@ -106,19 +95,32 @@ export const payoutsRoutes = new Elysia({ prefix: "/payouts" })
           })
         : [];
 
-      const totalPendingNet = eligibleTxs.reduce((sum, tx) => sum + tx.netAmount, 0);
+      const [minThreshold, holdDays, debtBalance] = await Promise.all([
+        resolveMinPayoutThreshold(),
+        resolvePayoutHoldDays(),
+        getBuilderLedgerDebt(builder.id, "live"),
+      ]);
+
+      const eligibleTxs = allEligibleTxs.filter((tx) => isTransactionMatured(tx, holdDays));
+      const maturedGrossNet = eligibleTxs.reduce((sum, tx) => sum + tx.netAmount, 0);
+      const totalPendingNet = Math.max(0, maturedGrossNet - debtBalance);
 
       if (totalPendingNet <= 0) {
         set.status = 400;
+        const heldCount = allEligibleTxs.length - eligibleTxs.length;
         return {
           success: false,
-          error: "Tidak ada saldo bersih yang siap dicairkan.",
+          error:
+            debtBalance > 0 && maturedGrossNet > 0
+              ? `Saldo matang (${formatIdr(maturedGrossNet)}) masih tertutup kewajiban clawback refund/dispute (${formatIdr(debtBalance)}).`
+              : heldCount > 0
+                ? `Saldo masih dalam masa tahan settlement (${holdDays} hari) sebelum dapat dicairkan.`
+                : "Tidak ada saldo bersih yang siap dicairkan.",
           currentPendingNet: 0,
         };
       }
 
       // Validasi ambang minimum terhadap nilai yang benar-benar akan dicairkan.
-      const minThreshold = await resolveMinPayoutThreshold();
       const requestedAmount = amount ?? totalPendingNet;
       if (requestedAmount < minThreshold) {
         set.status = 400;
@@ -129,22 +131,24 @@ export const payoutsRoutes = new Elysia({ prefix: "/payouts" })
         };
       }
 
-      // Pilih transaksi secara FIFO. Satu transaksi tidak pernah dipotong sebagian,
-      // sehingga total disbursement selalu sama dengan jumlah net transaksi terpilih.
+      // Pilih transaksi secara FIFO. Jika ada kewajiban debtBalance, jumlah transaksi terpilih
+      // harus menutup (debtBalance + target net pencairan).
       const cap = Math.min(requestedAmount, totalPendingNet);
       const selectedTxs: typeof eligibleTxs = [];
-      let payoutTotal = 0;
+      let selectedGrossNet = 0;
       for (const tx of eligibleTxs) {
-        if (payoutTotal + tx.netAmount > cap) break;
+        const nextGrossNet = selectedGrossNet + tx.netAmount;
+        if (selectedTxs.length > 0 && Math.max(0, nextGrossNet - debtBalance) > cap) break;
         selectedTxs.push(tx);
-        payoutTotal += tx.netAmount;
+        selectedGrossNet = nextGrossNet;
       }
 
-      if (selectedTxs.length === 0) {
+      const payoutTotal = Math.max(0, selectedGrossNet - debtBalance);
+      if (selectedTxs.length === 0 || payoutTotal < minThreshold) {
         set.status = 400;
         return {
           success: false,
-          error: `Jumlah ${formatIdr(cap)} lebih kecil dari transaksi tertua yang belum dicairkan (${formatIdr(eligibleTxs[0].netAmount)}).`,
+          error: `Jumlah ${formatIdr(cap)} lebih kecil dari transaksi tertua yang belum dicairkan (${formatIdr(eligibleTxs[0]?.netAmount ?? 0)}).`,
           currentPendingNet: totalPendingNet,
         };
       }
@@ -264,7 +268,10 @@ export const payoutsRoutes = new Elysia({ prefix: "/payouts" })
       }
 
       const mode = query?.mode === "sandbox" ? "sandbox" : "live";
-      const minThreshold = await resolveMinPayoutThreshold();
+      const [minThreshold, holdDays] = await Promise.all([
+        resolveMinPayoutThreshold(),
+        resolvePayoutHoldDays(),
+      ]);
 
       const builder =
         (await db.query.builders.findFirst({
@@ -278,9 +285,13 @@ export const payoutsRoutes = new Elysia({ prefix: "/payouts" })
         return {
           success: true,
           minThreshold,
+          holdDays,
           kpis: {
             availableBalance: 0,
             availableCount: 0,
+            heldBalance: 0,
+            heldCount: 0,
+            debtBalance: 0,
             processingBalance: 0,
             totalPaidOut: 0,
             totalFeeMoR: 0,
@@ -289,7 +300,7 @@ export const payoutsRoutes = new Elysia({ prefix: "/payouts" })
         };
       }
 
-      const [paidTxs, liveApps] = await Promise.all([
+      const [paidTxs, liveApps, debtBalance] = await Promise.all([
         db
           .select({
             id: transactions.id,
@@ -315,12 +326,15 @@ export const payoutsRoutes = new Elysia({ prefix: "/payouts" })
         mode === "live"
           ? db.select({ id: projects.id }).from(projects).where(eq(projects.mode, "live"))
           : Promise.resolve([]),
+        getBuilderLedgerDebt(builder.id, mode),
       ]);
 
       const liveAppIdSet = new Set(liveApps.map((a) => a.id));
 
-      let availableBalance = 0;
+      let maturedBalance = 0;
       let availableCount = 0;
+      let heldBalance = 0;
+      let heldCount = 0;
       let processingBalance = 0;
       let totalPaidOut = 0;
       let totalFeeMoR = 0;
@@ -342,8 +356,13 @@ export const payoutsRoutes = new Elysia({ prefix: "/payouts" })
           mode === "sandbox" || (tx.paymentProvider !== "sandbox" && liveAppIdSet.has(tx.appId));
 
         if (tx.disbursementStatus === "PENDING" && refundClear && isLiveEligible) {
-          availableBalance += tx.netAmount || 0;
-          availableCount += 1;
+          if (mode === "sandbox" || isTransactionMatured(tx, holdDays)) {
+            maturedBalance += tx.netAmount || 0;
+            availableCount += 1;
+          } else {
+            heldBalance += tx.netAmount || 0;
+            heldCount += 1;
+          }
         } else if (tx.disbursementStatus === "PROCESSING") {
           processingBalance += tx.netAmount || 0;
         } else if (tx.disbursementStatus === "COMPLETED") {
@@ -378,12 +397,18 @@ export const payoutsRoutes = new Elysia({ prefix: "/payouts" })
         return b.latestDate.localeCompare(a.latestDate);
       });
 
+      const availableBalance = Math.max(0, maturedBalance - debtBalance);
+
       return {
         success: true,
         minThreshold,
+        holdDays,
         kpis: {
           availableBalance,
           availableCount,
+          heldBalance,
+          heldCount,
+          debtBalance,
           processingBalance,
           totalPaidOut,
           totalFeeMoR,

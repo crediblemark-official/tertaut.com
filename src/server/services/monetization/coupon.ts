@@ -99,8 +99,29 @@ export class CouponService {
   /**
    * Kembalikan kuota kupon (misal saat transaksi kedaluwarsa atau pembayaran dibatalkan/gagal).
    */
-  static async rollback(codeOrId: string): Promise<void> {
+  static async rollback(codeOrId: string, appId?: string): Promise<void> {
     if (!codeOrId) return;
+    const normalized = codeOrId.trim().toUpperCase();
+    // Jika appId diberikan, cari kupon spesifik aplikasi terlebih dahulu lalu fallback global
+    if (appId) {
+      const target =
+        (await db.query.coupons.findFirst({
+          where: and(eq(coupons.code, normalized), eq(coupons.appId, appId)),
+        })) ||
+        (await db.query.coupons.findFirst({
+          where: and(eq(coupons.code, normalized), isNull(coupons.appId)),
+        }));
+      if (target && target.redemptionCount > 0) {
+        await db
+          .update(coupons)
+          .set({
+            redemptionCount: sql`GREATEST(0, ${coupons.redemptionCount} - 1)`,
+            updatedAt: new Date(),
+          })
+          .where(and(eq(coupons.id, target.id), sql`${coupons.redemptionCount} > 0`));
+        return;
+      }
+    }
     await db
       .update(coupons)
       .set({
@@ -109,7 +130,7 @@ export class CouponService {
       })
       .where(
         and(
-          sql`(${coupons.id} = ${codeOrId} OR ${coupons.code} = ${codeOrId.trim().toUpperCase()})`,
+          sql`(${coupons.id} = ${codeOrId} OR ${coupons.code} = ${normalized})`,
           sql`${coupons.redemptionCount} > 0`
         )
       );

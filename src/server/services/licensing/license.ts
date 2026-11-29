@@ -254,6 +254,7 @@ export class LicenseService {
     licenseId: string;
     expiresAt: Date;
     apiKey?: string;
+    isRenewal: boolean;
   }> {
     const expiresAt = new Date(now.getTime() + grantDays * 24 * 60 * 60 * 1000);
     const maxSeats = app?.deliveryConfig?.licenseKey?.maxSeats ?? 3;
@@ -262,6 +263,7 @@ export class LicenseService {
 
     // A6: Untuk produk subscription, perpanjang lisensi pelanggan yang sudah ada
     // (selain REVOKED) agar pembelian ulang memperpanjang masa aktif daripada menduplikasi key.
+    // Penting: JANGAN timpa existingSub.transactionId agar histori transaksi lama tetap utuh.
     if (app?.pricingType === "subscription") {
       const normalizedEmail = customerEmail.trim().toLowerCase();
       const candidateRows = await trx.query.licenses.findMany({
@@ -295,7 +297,6 @@ export class LicenseService {
         await trx
           .update(licenses)
           .set({
-            transactionId,
             status: "ACTIVE",
             expiresAt: extendedExpiresAt,
             offlineJwtGraceToken: refreshedToken,
@@ -308,6 +309,7 @@ export class LicenseService {
           licenseId: existingSub.id,
           expiresAt: extendedExpiresAt,
           apiKey: existingSub.apiKey || undefined,
+          isRenewal: true,
         };
       }
     }
@@ -353,6 +355,7 @@ export class LicenseService {
       licenseId,
       expiresAt,
       apiKey: generatedApiKey,
+      isRenewal: false,
     };
   }
 

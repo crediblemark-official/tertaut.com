@@ -13,6 +13,7 @@ import { xenditGateway } from "../../services/payments/gateways/xenditGateway";
 const DEFAULT_SETTINGS: Record<string, string> = {
   platform_fee_percent: "5",
   min_payout_threshold: "50000",
+  payout_hold_days: "0",
   announcement_banner: "",
   announcement_type: "info", // info | warning | alert
   payout_schedule_note: "Pencairan massal dieksekusi setiap hari Jumat pukul 17:00 WIB",
@@ -169,6 +170,16 @@ export async function handleUpdatePlatformSettings({ body, set }: any) {
       set.status = 400;
       return { success: false, error: "Batas minimum payout minimal Rp 10.000." };
     }
+  }
+
+  // Validasi masa tahan settlement (payout_hold_days)
+  if (updates.payout_hold_days !== undefined) {
+    const holdNum = Number(updates.payout_hold_days);
+    if (isNaN(holdNum) || holdNum < 0 || holdNum > 30) {
+      set.status = 400;
+      return { success: false, error: "Masa tahan settlement harus antara 0 hingga 30 hari." };
+    }
+    updates.payout_hold_days = String(Math.round(holdNum));
   }
 
   const now = new Date();

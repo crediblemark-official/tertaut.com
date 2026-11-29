@@ -1,6 +1,6 @@
 import { db } from "../../db";
 import { transactions, builders, apps, licenses } from "../../db/schema";
-import { eq, inArray, desc } from "drizzle-orm";
+import { and, eq, inArray, desc } from "drizzle-orm";
 
 function escapeCsvField(val: unknown): string {
   if (val === null || val === undefined) return "";
@@ -109,7 +109,7 @@ export async function handleExportBuilders({ set }: any) {
         refundStatus: transactions.refundStatus,
       })
       .from(transactions)
-      .where(eq(transactions.paymentStatus, "PAID")),
+      .where(and(eq(transactions.paymentStatus, "PAID"), eq(transactions.mode, "live"))),
   ]);
 
   const appsCountByBuilder = new Map<string, number>();

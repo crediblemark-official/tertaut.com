@@ -1,4 +1,10 @@
 import { submitPayout } from "../../services/payments/payouts";
+import {
+  getBuilderLedgerDebt,
+  isTransactionMatured,
+  resolveMinPayoutThreshold,
+  resolvePayoutHoldDays,
+} from "../../services/payments/mor";
 import { db } from "../../db";
 import { transactions, builders, apps } from "../../db/schema";
 import { eq, and, inArray, desc, sql, ne } from "drizzle-orm";
@@ -53,9 +59,15 @@ export async function handleBatchPayout() {
     };
   }
 
-  // Kelompokkan per builder
+  // Kelompokkan per builder (hanya transaksi yang sudah melewati settlement hold)
+  const [minThreshold, holdDays] = await Promise.all([
+    resolveMinPayoutThreshold(),
+    resolvePayoutHoldDays(),
+  ]);
+
   const builderTxsMap = new Map<string, typeof eligibleTxs>();
   for (const tx of eligibleTxs) {
+    if (!isTransactionMatured(tx, holdDays)) continue;
     const list = builderTxsMap.get(tx.builderId) || [];
     list.push(tx);
     builderTxsMap.set(tx.builderId, list);
@@ -65,9 +77,10 @@ export async function handleBatchPayout() {
   let totalDisbursedAmount = 0;
 
   for (const [builderId, txs] of builderTxsMap.entries()) {
-    const totalNet = txs.reduce((sum, t) => sum + t.netAmount, 0);
-    // Minimum threshold Rp 50.000
-    if (totalNet < 50000) continue;
+    const grossNet = txs.reduce((sum, t) => sum + t.netAmount, 0);
+    const debt = await getBuilderLedgerDebt(builderId, "live");
+    const totalNet = Math.max(0, grossNet - debt);
+    if (totalNet < minThreshold) continue;
 
     const builder = await db.query.builders.findFirst({
       where: eq(builders.id, builderId),

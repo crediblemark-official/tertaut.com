@@ -6,11 +6,12 @@ import {
   revokedTokens,
   licenseEvents,
 } from "../../db/schema";
-import { and, eq, inArray, lte } from "drizzle-orm";
+import { and, eq, inArray, lte, ne } from "drizzle-orm";
 import { normalizeGatewayId } from "./gateways/registry";
 import { getPaymentGateway } from "./gateways";
 import { LicenseTokenService } from "../licensing/licenseToken";
 import { WebhookService } from "../notifications/webhooks";
+import { recordLedgerEntry } from "./mor";
 import type { GatewayMoneyStatus, GatewayRefundParams } from "./gateways/types";
 
 export class RefundRequestError extends Error {
@@ -44,9 +45,9 @@ export async function requestRefund(transactionId: string, reason: string) {
       .for("update");
     if (locked.paymentStatus !== "PAID")
       throw new RefundRequestError("Hanya transaksi PAID yang dapat di-refund", 400);
-    if (["PROCESSING", "COMPLETED"].includes(locked.disbursementStatus))
+    if (locked.disbursementStatus === "PROCESSING")
       throw new RefundRequestError(
-        "Dana sudah/sedang dicairkan. Rekonsiliasi pencairan sebelum melakukan refund.",
+        "Dana sedang dalam proses pencairan. Tunggu rekonsiliasi pencairan selesai sebelum refund.",
         409
       );
     if (locked.refundOperationId) {
@@ -137,18 +138,84 @@ export async function applyRefundResult(operationId: string, result: GatewayMone
       .set({
         refundStatus: result.status,
         ...(result.status === "COMPLETED"
-          ? { paymentStatus: "REFUNDED" as const, disbursementStatus: "CANCELLED" as const }
+          ? {
+              paymentStatus: "REFUNDED" as const,
+              ...(tx.disbursementStatus !== "COMPLETED"
+                ? { disbursementStatus: "CANCELLED" as const }
+                : {}),
+            }
           : {}),
         updatedAt: new Date(),
       })
       .where(eq(transactions.id, tx.id));
     if (result.status !== "COMPLETED") return;
+
+    // Jika dana sudah sempat dicairkan ke builder, catat clawback (saldo minus) untuk dipotong dari payout berikutnya.
+    if (tx.disbursementStatus === "COMPLETED" && tx.netAmount > 0) {
+      await recordLedgerEntry(
+        {
+          builderId: tx.builderId,
+          transactionId: tx.id,
+          operationId: op.id,
+          mode: tx.mode,
+          entryType: "REFUND_CLAWBACK",
+          amount: -tx.netAmount,
+          idempotencyKey: `refund_clawback:${tx.id}`,
+          note: `Clawback refund pasca-pencairan (${op.request.reason || "refund"})`,
+        },
+        trx
+      );
+    }
+
     const [license] = await trx
       .select()
       .from(licenses)
-      .where(eq(licenses.transactionId, tx.id))
+      .where(tx.licenseId ? eq(licenses.id, tx.licenseId) : eq(licenses.transactionId, tx.id))
       .for("update");
     if (!license || license.status === "REVOKED") return;
+
+    // Jika lisensi ini adalah subscription yang punya transaksi PAID lain yang belum di-refund,
+    // pangkas masa aktif sebesar grantDays transaksi yang di-refund; revoke penuh bila tidak ada sisa.
+    if (tx.licenseId) {
+      const otherPaid = await trx
+        .select({ id: transactions.id })
+        .from(transactions)
+        .where(
+          and(
+            eq(transactions.licenseId, license.id),
+            eq(transactions.paymentStatus, "PAID"),
+            ne(transactions.id, tx.id)
+          )
+        )
+        .limit(1);
+      if (otherPaid.length > 0 && license.expiresAt && tx.grantDays && tx.grantDays > 0) {
+        const reducedExpiry = new Date(
+          license.expiresAt.getTime() - tx.grantDays * 24 * 60 * 60 * 1000
+        );
+        if (reducedExpiry.getTime() > Date.now()) {
+          await trx
+            .update(licenses)
+            .set({ expiresAt: reducedExpiry, updatedAt: new Date() })
+            .where(eq(licenses.id, license.id));
+          await trx.insert(licenseEvents).values({
+            id: `evt_${crypto.randomUUID()}`,
+            licenseId: license.id,
+            appId: license.appId,
+            licenseKey: license.licenseKey,
+            actorType: "SYSTEM",
+            event: "license.refund_adjusted",
+            payload: {
+              transactionId: tx.id,
+              refundId: op.id,
+              reducedDays: tx.grantDays,
+              newExpiresAt: reducedExpiry.toISOString(),
+            },
+          });
+          return;
+        }
+      }
+    }
+
     await trx
       .update(licenses)
       .set({ status: "REVOKED", updatedAt: new Date() })

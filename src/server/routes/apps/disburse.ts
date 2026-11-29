@@ -1,4 +1,10 @@
 import { submitPayout, PayoutConflictError } from "../../services/payments/payouts";
+import {
+  getBuilderLedgerDebt,
+  isTransactionMatured,
+  resolveMinPayoutThreshold,
+  resolvePayoutHoldDays,
+} from "../../services/payments/mor";
 import { db } from "../../db";
 import { apps, transactions, builders } from "../../db/schema";
 import { eq, and, ne } from "drizzle-orm";
@@ -72,6 +78,29 @@ export async function handleDisburse({
     return {
       error:
         "Builder belum menyimpan rekening penerima disbursement. Lengkapi profil bank/e-wallet terlebih dahulu.",
+    };
+  }
+
+  const [minThreshold, holdDays, debt] = await Promise.all([
+    resolveMinPayoutThreshold(),
+    resolvePayoutHoldDays(),
+    getBuilderLedgerDebt(tx.builderId, "live"),
+  ]);
+
+  if (!isTransactionMatured(tx, holdDays)) {
+    set.status = 400;
+    return {
+      error: `Transaksi masih dalam masa tahan settlement (${holdDays} hari) untuk perlindungan refund/dispute.`,
+    };
+  }
+
+  if (tx.netAmount - debt < minThreshold) {
+    set.status = 400;
+    return {
+      error:
+        debt > 0
+          ? `Nominal bersih transaksi setelah kewajiban saldo minus (Rp ${debt.toLocaleString("id-ID")}) kurang dari batas minimum pencairan (Rp ${minThreshold.toLocaleString("id-ID")}). Gunakan pencairan akumulasi di menu Saldo.`
+          : `Nominal bersih transaksi (Rp ${tx.netAmount.toLocaleString("id-ID")}) di bawah batas minimum pencairan (Rp ${minThreshold.toLocaleString("id-ID")}). Gunakan pencairan akumulasi di menu Saldo.`,
     };
   }
 

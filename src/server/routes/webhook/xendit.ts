@@ -1,6 +1,9 @@
 import { applyPayoutCallback } from "../../services/payments/payouts";
+import { recordLedgerEntry } from "../../services/payments/mor";
+import { LicenseTokenService } from "../../services/licensing/licenseToken";
+import { WebhookService } from "../../services/notifications/webhooks";
 import { db } from "../../db";
-import { transactions, licenses } from "../../db/schema";
+import { transactions, licenses, revokedTokens, licenseEvents } from "../../db/schema";
 import { eq, and, inArray, or, isNull } from "drizzle-orm";
 import { XenditService } from "../../services/payments/xendit";
 import { enforceRateLimitAsync } from "../../services/security/rateLimiter";
@@ -183,6 +186,106 @@ export async function handleXenditInvoiceWebhook({ request, headers, body, set }
 
   if (terminalStatus) {
     await markPendingTransactionTerminal(tx.id, terminalStatus);
+  }
+
+  // Tangani event dispute / chargeback pasca-pembayaran
+  const isDisputeEvent =
+    normalizedStatus === "DISPUTED" ||
+    normalizedStatus === "CHARGEBACK" ||
+    body?.event === "payment.dispute" ||
+    body?.event === "dispute.created" ||
+    body?.event === "chargeback.created";
+
+  if (isDisputeEvent && tx.paymentStatus === "PAID") {
+    await db.transaction(async (trx) => {
+      const [locked] = await trx
+        .select()
+        .from(transactions)
+        .where(eq(transactions.id, tx.id))
+        .for("update");
+      if (!locked || locked.paymentStatus !== "PAID") return;
+
+      await trx
+        .update(transactions)
+        .set({
+          paymentStatus: "DISPUTED",
+          ...(locked.disbursementStatus === "PENDING"
+            ? { disbursementStatus: "CANCELLED" as const }
+            : {}),
+          updatedAt: new Date(),
+        })
+        .where(eq(transactions.id, locked.id));
+
+      if (locked.disbursementStatus === "COMPLETED" && locked.netAmount > 0) {
+        await recordLedgerEntry(
+          {
+            builderId: locked.builderId,
+            transactionId: locked.id,
+            mode: locked.mode,
+            entryType: "DISPUTE_CLAWBACK",
+            amount: -locked.netAmount,
+            idempotencyKey: `dispute_clawback:${locked.id}`,
+            note: `Clawback chargeback/dispute Xendit untuk transaksi ${locked.id}`,
+          },
+          trx
+        );
+      }
+
+      const [license] = await trx
+        .select()
+        .from(licenses)
+        .where(
+          locked.licenseId
+            ? eq(licenses.id, locked.licenseId)
+            : eq(licenses.transactionId, locked.id)
+        )
+        .for("update");
+
+      if (license && license.status !== "REVOKED") {
+        await trx
+          .update(licenses)
+          .set({ status: "REVOKED", updatedAt: new Date() })
+          .where(eq(licenses.id, license.id));
+
+        if (license.offlineJwtGraceToken) {
+          const decoded = await LicenseTokenService.verify(license.offlineJwtGraceToken);
+          if (decoded.valid && decoded.claims) {
+            await trx
+              .insert(revokedTokens)
+              .values({
+                jti: decoded.claims.jti,
+                licenseId: license.id,
+                licenseKey: license.licenseKey,
+                reason: "DISPUTE_CHARGEBACK",
+                expiresAt: new Date(decoded.claims.exp * 1000),
+              })
+              .onConflictDoNothing();
+          }
+        }
+
+        await trx.insert(licenseEvents).values({
+          id: `evt_${crypto.randomUUID()}`,
+          licenseId: license.id,
+          appId: license.appId,
+          licenseKey: license.licenseKey,
+          actorType: "SYSTEM",
+          event: "license.revoked",
+          payload: { transactionId: locked.id, reason: "DISPUTE_CHARGEBACK" },
+        });
+
+        await WebhookService.emit(
+          "license.revoked",
+          {
+            license: { ...license, status: "REVOKED" },
+            actorType: "SYSTEM",
+            payload: { reason: "DISPUTE_CHARGEBACK", transactionId: locked.id },
+          },
+          trx
+        );
+      }
+    });
+
+    return { received: true, status: "DISPUTED" };
   }
 
   return { received: true, status: terminalStatus || normalizedStatus };

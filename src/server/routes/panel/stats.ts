@@ -23,6 +23,10 @@ export async function handlePanelStats() {
         sql<number>`coalesce(sum(case when ${transactions.mode} = 'live' then ${transactions.netAmount} else 0 end), 0)`.mapWith(
           Number
         ),
+      estimatedGatewayFee:
+        sql<number>`coalesce(sum(case when ${transactions.mode} = 'live' then ${transactions.estimatedGatewayFee} else 0 end), 0)`.mapWith(
+          Number
+        ),
       totalTx: sql<number>`count(*) filter (where ${transactions.mode} = 'live')`.mapWith(Number),
       sandboxGMV:
         sql<number>`coalesce(sum(case when ${transactions.mode} = 'sandbox' then ${transactions.grossAmount} else 0 end), 0)`.mapWith(
@@ -55,6 +59,8 @@ export async function handlePanelStats() {
 
   const totalGMV = totals?.totalGMV ?? 0;
   const totalPlatformFeeCollected = totals?.totalFee ?? 0;
+  const estimatedGatewayFee = totals?.estimatedGatewayFee ?? 0;
+  const netPlatformMargin = totalPlatformFeeCollected - estimatedGatewayFee;
   const totalNetBuilderEarnings = totals?.totalNet ?? 0;
   const totalPaidCount = totals?.totalTx ?? 0;
   const sandboxGMV = totals?.sandboxGMV ?? 0;
@@ -85,6 +91,8 @@ export async function handlePanelStats() {
   const responseData = {
     totalGMV,
     platformFeeRevenue: totalPlatformFeeCollected,
+    estimatedGatewayFee,
+    netPlatformMargin,
     netBuilderShare: totalNetBuilderEarnings,
     totalTransactions: totalPaidCount,
     paidTransactions: totalPaidCount,
