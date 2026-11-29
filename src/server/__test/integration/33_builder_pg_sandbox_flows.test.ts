@@ -298,6 +298,68 @@ describe("Builder PG-Like MoR Checkout & Sandbox Flows", () => {
     expect(txAfter?.paymentStatus).toBe("EXPIRED");
   });
 
+  it("Hosted Checkout dengan kupon pra-terpasang: status mengembalikan listPrice & kupon, dan select-method removeCoupon mengembalikan nominal penuh", async () => {
+    const beforeCoupon = await db.query.coupons.findFirst({ where: eq(coupons.id, coupon.id) });
+    const baseCount = beforeCoupon?.redemptionCount ?? 0;
+
+    const createRes = await app.handle(
+      new Request("http://localhost:8081/api/v1/checkout/session", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${builder.secretApiKey}`,
+        },
+        body: JSON.stringify({
+          appId: sandboxApp.id,
+          customerEmail: `hosted_cpn_${runSuffix}@buyer.invalid`,
+          couponCode: coupon.code,
+        }),
+      })
+    );
+    expect(createRes.status).toBe(200);
+    const created: any = await createRes.json();
+    expect(created.amount).toBe(80_000);
+    expect(created.listPrice).toBe(100_000);
+
+    const statusRes = await app.handle(
+      new Request(
+        `http://localhost:8081/api/v1/checkout/status/${created.transactionId}?ticket=${encodeURIComponent(created.ticket)}`
+      )
+    );
+    expect(statusRes.status).toBe(200);
+    const statusJson: any = await statusRes.json();
+    expect(statusJson.amount).toBe(80_000);
+    expect(statusJson.listPrice).toBe(100_000);
+    expect(statusJson.discountAmount).toBe(20_000);
+    expect(statusJson.discountPercent).toBe(20);
+    expect(statusJson.couponCode).toBe(coupon.code);
+
+    // Pembeli menghapus kupon sebelum memilih VA di /pay/:slug
+    const selectRes = await app.handle(
+      new Request(
+        `http://localhost:8081/api/v1/checkout/session/${created.transactionId}/select-method`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            ticket: created.ticket,
+            paymentRail: "va",
+            vaBank: "MANDIRI",
+            removeCoupon: true,
+          }),
+        }
+      )
+    );
+    expect(selectRes.status).toBe(200);
+    const selected: any = await selectRes.json();
+    expect(selected.amount).toBe(100_000);
+    expect(selected.discountAmount).toBe(0);
+    expect(selected.couponCode).toBeUndefined();
+
+    const afterCoupon = await db.query.coupons.findFirst({ where: eq(coupons.id, coupon.id) });
+    expect(afterCoupon?.redemptionCount).toBe(baseCount);
+  });
+
   it("Guard Live vs Sandbox: menolak aplikasi live memakai Xendit Sandbox di produksi", async () => {
     const spy = spyOn(xenditGateway, "isSandboxConfigured").mockResolvedValueOnce(true);
     try {

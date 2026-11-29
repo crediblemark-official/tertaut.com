@@ -30,6 +30,7 @@ const props = defineProps<{
   product: ProductData;
   emailInput: string;
   activeOrder?: any;
+  isSessionLocked?: boolean;
   isPaid?: boolean;
   appliedCoupon: AppliedCoupon | null;
   couponInput: string;
@@ -38,6 +39,10 @@ const props = defineProps<{
   payableAmount: number;
   isMobileOrderExpanded: boolean;
 }>();
+
+const isEmailLocked = computed(() =>
+  Boolean((props.activeOrder || props.isSessionLocked) && !props.isPaid && props.emailInput)
+);
 
 const emit = defineEmits<{
   "update:emailInput": [value: string];
@@ -105,7 +110,7 @@ const couponInputValue = computed({
             Email Penerima Lisensi Digital <span class="text-amber-500">*</span>
           </label>
           <span
-            v-if="!!activeOrder && !isPaid && !!emailInputValue"
+            v-if="isEmailLocked"
             class="text-[10px] font-semibold text-slate-500 flex items-center gap-1"
           >
             <Lock class="w-3 h-3 text-slate-400" /> Terkunci untuk sesi ini
@@ -117,7 +122,7 @@ const couponInputValue = computed({
             v-model="emailInputValue"
             type="email"
             required
-            :disabled="(!!activeOrder && !!emailInputValue) || isPaid"
+            :disabled="isEmailLocked || isPaid"
             placeholder="nama@email.com"
             class="auth-input w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3 text-xs sm:text-sm font-semibold text-slate-950 placeholder-slate-400 outline-none transition focus:border-slate-800 focus:ring-1 focus:ring-slate-800 disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed"
             @keyup.enter="emit('pay')"
@@ -129,6 +134,10 @@ const couponInputValue = computed({
             ganti email atau metode? Klik
             <span class="font-semibold text-slate-800">Ganti Metode / Batal</span> pada panel
             pembayaran.
+          </template>
+          <template v-else-if="isEmailLocked">
+            Email pembeli terkunci sesuai sesi Hosted Checkout agar kunci lisensi dikirim ke akun
+            yang benar.
           </template>
           <template v-else>
             Kunci lisensi resmi dan petunjuk aktivasi otomatis dikirimkan ke alamat email ini
@@ -280,7 +289,7 @@ const couponInputValue = computed({
           Email Penerima Lisensi Digital <span class="text-amber-500">*</span>
         </label>
         <span
-          v-if="!!activeOrder && !isPaid && !!emailInputValue"
+          v-if="isEmailLocked"
           class="text-[10px] font-semibold text-slate-500 flex items-center gap-1"
         >
           <Lock class="w-3 h-3 text-slate-400" /> Terkunci untuk sesi ini
@@ -292,7 +301,7 @@ const couponInputValue = computed({
           v-model="emailInputValue"
           type="email"
           required
-          :disabled="(!!activeOrder && !!emailInputValue) || isPaid"
+          :disabled="isEmailLocked || isPaid"
           placeholder="nama@email.com"
           class="auth-input w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3 text-xs sm:text-sm font-semibold text-slate-950 placeholder-slate-400 outline-none transition focus:border-slate-800 focus:ring-1 focus:ring-slate-800 disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed"
           @keyup.enter="emit('pay')"
@@ -304,6 +313,10 @@ const couponInputValue = computed({
           email atau metode? Klik
           <span class="font-semibold text-slate-800">Ganti Metode / Batal</span> pada panel
           pembayaran.
+        </template>
+        <template v-else-if="isEmailLocked">
+          Email pembeli terkunci sesuai sesi Hosted Checkout agar kunci lisensi dikirim ke akun yang
+          benar.
         </template>
         <template v-else>
           Kunci lisensi resmi dan petunjuk aktivasi otomatis dikirimkan ke alamat email ini setelah

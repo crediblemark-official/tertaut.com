@@ -735,6 +735,7 @@ export interface SelectMethodContext {
     ewalletPhone?: string;
     retailOutlet?: string;
     couponCode?: string;
+    removeCoupon?: boolean;
     customerName?: string;
   };
   set?: { status?: number | string; headers?: any; [key: string]: any };
@@ -842,8 +843,15 @@ export async function handleSelectCheckoutMethod({
     let discountPercent = 0;
     let newlyRedeemedCouponId: string | null = null;
     const previousCouponCode = existingTx.couponCode;
+    const isRemovingCoupon = Boolean(
+      previousCouponCode && (body.removeCoupon === true || body.couponCode === "")
+    );
 
-    if (body.couponCode) {
+    if (isRemovingCoupon) {
+      appliedCouponCode = null;
+      discountAmount = 0;
+      discountPercent = 0;
+    } else if (body.couponCode) {
       const normalizedReqCoupon = body.couponCode.trim().toUpperCase();
       if (normalizedReqCoupon !== (previousCouponCode || "").toUpperCase()) {
         const couponResult = await CouponService.validate(normalizedReqCoupon, app.id, listPrice);
@@ -928,10 +936,6 @@ export async function handleSelectCheckoutMethod({
       throw err;
     }
 
-    if (newlyRedeemedCouponId && previousCouponCode) {
-      await CouponService.rollback(previousCouponCode, app.id).catch(() => {});
-    }
-
     const gatewayDescriptorForTx = gatewayDescriptor(effectiveGatewayId);
     const savedChannel = resolveSavedChannelLabel({
       orderPaymentRail: orderResult.paymentRail,
@@ -975,6 +979,10 @@ export async function handleSelectCheckoutMethod({
       }
       set.status = 409;
       return { success: false, error: "Transaksi tidak lagi berstatus PENDING." };
+    }
+
+    if (previousCouponCode && (newlyRedeemedCouponId || isRemovingCoupon)) {
+      await CouponService.rollback(previousCouponCode, app.id).catch(() => {});
     }
 
     const resolvedMode = isSandboxApp ? "sandbox" : "live";

@@ -200,6 +200,9 @@ export async function handleGetPaymentStatus({
     !paymentCode &&
     !qrDataUrl &&
     !railInfo.actionUrl;
+  const listPrice = tx.grossAmount + (tx.discountAmount || 0);
+  const discountPercent =
+    tx.discountAmount && listPrice > 0 ? Math.round((tx.discountAmount / listPrice) * 100) : 0;
 
   return {
     ...base,
@@ -209,6 +212,10 @@ export async function handleGetPaymentStatus({
     customerEmail: tx.customerEmail,
     externalId: tx.xenditExternalId,
     amount: tx.grossAmount,
+    listPrice,
+    discountAmount: tx.discountAmount || 0,
+    discountPercent,
+    couponCode: tx.couponCode || undefined,
     channel: normalizedChannel,
     paymentRail: needsMethodSelection ? undefined : railInfo.paymentRail,
     vaBank: needsMethodSelection ? undefined : railInfo.vaBank,

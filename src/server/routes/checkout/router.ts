@@ -119,6 +119,7 @@ export const checkoutRoutes = new Elysia({ prefix: "/checkout" })
       ewalletPhone: t.Optional(t.String()),
       retailOutlet: t.Optional(t.String()),
       couponCode: t.Optional(t.String({ maxLength: 64 })),
+      removeCoupon: t.Optional(t.Boolean()),
       customerName: t.Optional(t.String()),
     }),
     detail: {

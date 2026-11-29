@@ -131,6 +131,7 @@ let pollTimer: any = null;
 
 // Sesi Hosted Checkout tertunda (menunggu pembeli memilih metode pembayaran di /pay/:slug)
 const pendingHostedSessionId = ref<string | null>(null);
+const couponExplicitlyRemoved = ref(false);
 
 // Poll ticket (BUG-5): bukti kepemilikan transaksi untuk polling status publik.
 // Diterima dari respons createCheckoutSession atau dari redirect finish (?ticket=...).
@@ -216,6 +217,7 @@ function onPaymentFailed(reason?: string) {
 function resetCheckoutOrder() {
   activeCustomOrder.value = null;
   pendingHostedSessionId.value = null;
+  couponExplicitlyRemoved.value = false;
   isPaid.value = false;
   paidResult.value = null;
   stopPolling();
@@ -315,18 +317,30 @@ async function loadCheckoutData() {
 
     setProductData(loadedApp);
 
-    if (statusRes?.amount && product.value) {
-      product.value.targetPrice = statusRes.amount;
+    if ((statusRes?.listPrice || statusRes?.amount) && product.value) {
+      product.value.targetPrice = statusRes.listPrice || statusRes.amount;
     }
     if (statusRes?.customerEmail) {
       emailInput.value = statusRes.customerEmail;
+    }
+    if (statusRes?.couponCode && (statusRes.discountAmount ?? 0) > 0) {
+      const basePrice = statusRes.listPrice || statusRes.amount || product.value?.targetPrice || 0;
+      appliedCoupon.value = {
+        code: statusRes.couponCode,
+        discountPercent:
+          statusRes.discountPercent ||
+          (basePrice > 0 ? Math.round((statusRes.discountAmount / basePrice) * 100) : 0),
+        discountAmount: statusRes.discountAmount,
+      };
+      couponInput.value = statusRes.couponCode;
+      couponExplicitlyRemoved.value = false;
     }
 
     // Cek jika halaman dibuka dengan parameter externalId (misal dari redirect finish / link transaksi)
     if (externalIdParam && statusRes) {
       if (statusRes.success) {
-        if (statusRes.amount && product.value) {
-          product.value.targetPrice = statusRes.amount;
+        if ((statusRes.listPrice || statusRes.amount) && product.value) {
+          product.value.targetPrice = statusRes.listPrice || statusRes.amount;
         }
         if (statusRes.customerEmail) {
           emailInput.value = statusRes.customerEmail;
@@ -396,6 +410,7 @@ async function applyCoupon() {
   if (!product.value || !couponInput.value.trim()) return;
   couponError.value = "";
   appliedCoupon.value = null;
+  couponExplicitlyRemoved.value = false;
 
   try {
     const data = await api.previewCoupon({
@@ -505,6 +520,7 @@ async function handlePay(payload?: {
           ewalletPhone,
           retailOutlet: retail,
           couponCode: couponToApply,
+          removeCoupon: couponExplicitlyRemoved.value && !couponToApply,
         })
       : await api.createCheckoutSession({
           appId: product.value.id,
@@ -836,6 +852,7 @@ onUnmounted(() => {
           :product="product"
           :email-input="emailInput"
           :active-order="activeCustomOrder"
+          :is-session-locked="Boolean(pendingHostedSessionId)"
           :is-paid="isPaid"
           :applied-coupon="appliedCoupon"
           :coupon-input="couponInput"
@@ -850,6 +867,7 @@ onUnmounted(() => {
           @remove-coupon="
             appliedCoupon = null;
             couponInput = '';
+            couponExplicitlyRemoved = true;
           "
           @pay="handlePay"
         />

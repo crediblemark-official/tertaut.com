@@ -106,6 +106,10 @@ export interface CheckoutStatusResult {
   appId?: string;
   externalId?: string;
   amount?: number;
+  listPrice?: number;
+  discountAmount?: number;
+  discountPercent?: number;
+  couponCode?: string;
   qrDataUrl?: string;
   paymentCode?: string;
   channel?: string;

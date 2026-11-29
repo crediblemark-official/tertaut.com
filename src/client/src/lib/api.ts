@@ -411,6 +411,7 @@ export const api = {
       ewalletPhone?: string;
       retailOutlet?: string;
       couponCode?: string;
+      removeCoupon?: boolean;
       customerName?: string;
     }
   ): Promise<{
@@ -470,6 +471,10 @@ export const api = {
     needsMethodSelection?: boolean;
     paymentStatus: "PENDING" | "PAID" | "EXPIRED" | "FAILED";
     amount: number;
+    listPrice?: number;
+    discountAmount?: number;
+    discountPercent?: number;
+    couponCode?: string;
     channel?: string;
     paymentRail?: "qris" | "va" | "ewallet" | "card" | "retail";
     vaBank?: string;
@@ -624,7 +629,7 @@ export const api = {
     };
     disbursementGroups: Array<{
       disbursementId: string;
-      status: "COMPLETED" | "PROCESSING";
+      status: "COMPLETED" | "PROCESSING" | "FAILED";
       totalNet: number;
       latestDate: string | null;
     }>;
