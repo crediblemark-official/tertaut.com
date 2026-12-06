@@ -5,7 +5,7 @@ use axum::{
     http::HeaderMap,
     routing::{delete, get, post},
 };
-use better_auth::integrations::axum::AxumIntegration;
+use better_auth::integrations::axum::{AxumIntegration, CurrentSession};
 use chrono::{Duration, Utc};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -16,12 +16,14 @@ use tower_http::services::{ServeDir, ServeFile};
 use uuid::Uuid;
 
 use crate::{
+    auth::AppAuthSchema,
     error::AppError,
     services::{
         audit::{list_audit_logs, record_audit_log},
         billing_connectors::{
             BillingProvider, process_provider_webhook, verify_hmac_sha256_hex,
         },
+        email::send_portal_magic_link,
         licensing::{
             ActivateRequest, CreateProductRequest, FloatingHeartbeatRequest, IssueLicenseRequest,
             activate_license, airgap_exchange, create_product, ensure_product_signing_key,
@@ -69,6 +71,9 @@ pub fn build_router(state: AppState) -> Router {
         .route("/v1/reseller/orgs", get(handle_list_resellers).post(handle_create_reseller))
         // Custom Domains
         .route("/v1/domains", get(handle_list_domains).post(handle_register_domain))
+        // Dual-Track Billing Connectors & Package Proxy Config
+        .route("/v1/billing-connectors", get(handle_list_billing_connectors).post(handle_upsert_billing_connector))
+        .route("/v1/proxy-upstreams", get(handle_list_proxy_upstreams).post(handle_upsert_proxy_upstream))
         // Dual-Track Billing Webhooks (Mayar, Xendit, Midtrans, Stripe, Polar, Paddle, Creem)
         .route("/v1/webhooks/{provider}/{app_id}", post(handle_billing_webhook))
         // 1-Click Migrator (Lemon Squeezy, Polar, Keygen)
@@ -178,20 +183,25 @@ async fn handle_portal_magic_link(
     let raw_token = Uuid::new_v4().simple().to_string();
     let hash = hex::encode(Sha256::digest(raw_token.as_bytes()));
     let expires_at = Utc::now() + Duration::minutes(30);
+    let email = req.email.trim().to_ascii_lowercase();
 
     sqlx::query(
         "INSERT INTO portal_magic_links (token_hash, email, app_id, expires_at) VALUES ($1, $2, $3, $4)",
     )
     .bind(&hash)
-    .bind(req.email.trim().to_ascii_lowercase())
+    .bind(&email)
     .bind(&req.app_id)
     .bind(expires_at)
     .execute(&state.db)
     .await?;
 
-    // In production, dispatch via transactional email service; return masked confirmation
+    let email_dispatched = send_portal_magic_link(&state.http, &state.config, &email, &raw_token)
+        .await
+        .unwrap_or(false);
+
     Ok(Json(json!({
         "sent": true,
+        "emailDispatched": email_dispatched,
         "expiresAt": expires_at,
         "devToken": if cfg!(debug_assertions) { Some(raw_token) } else { None }
     })))
@@ -299,10 +309,20 @@ struct CreateResellerReq {
     plan_tier: Option<String>,
 }
 
-async fn handle_list_resellers(State(state): State<AppState>) -> Result<Json<Value>, AppError> {
+fn builder_uuid_from_session(session: &CurrentSession<AppAuthSchema>) -> Uuid {
+    let uid = session.user.id.as_str().unwrap_or("anonymous");
+    Uuid::parse_str(uid).unwrap_or_else(|_| Uuid::new_v5(&Uuid::NAMESPACE_OID, uid.as_bytes()))
+}
+
+async fn handle_list_resellers(
+    session: CurrentSession<AppAuthSchema>,
+    State(state): State<AppState>,
+) -> Result<Json<Value>, AppError> {
+    let builder_id = builder_uuid_from_session(&session);
     let rows = sqlx::query(
-        "SELECT id, parent_builder_id, name, contact_email, tier_level, allocated_seats, used_seats, active, created_at FROM reseller_orgs ORDER BY created_at DESC LIMIT 100",
+        "SELECT id, parent_builder_id, name, contact_email, tier_level, allocated_seats, used_seats, active, created_at FROM reseller_orgs WHERE parent_builder_id = $1 ORDER BY created_at DESC LIMIT 100",
     )
+    .bind(builder_id)
     .fetch_all(&state.db)
     .await?;
 
@@ -325,17 +345,19 @@ async fn handle_list_resellers(State(state): State<AppState>) -> Result<Json<Val
 }
 
 async fn handle_create_reseller(
+    session: CurrentSession<AppAuthSchema>,
     State(state): State<AppState>,
     Json(req): Json<CreateResellerReq>,
 ) -> Result<Json<Value>, AppError> {
     let tier = PlanTier::from_str_or_default(req.plan_tier.as_deref());
     enforce_feature_tier(tier, "reseller_portal")?;
+    let builder_id = builder_uuid_from_session(&session);
     let id = format!("rsl_{}", Uuid::now_v7());
     sqlx::query(
         "INSERT INTO reseller_orgs (id, parent_builder_id, name, contact_email, tier_level, allocated_seats) VALUES ($1, $2, $3, $4, $5, $6)",
     )
     .bind(&id)
-    .bind(req.parent_builder_id)
+    .bind(builder_id)
     .bind(req.name.trim())
     .bind(req.contact_email.trim())
     .bind(req.tier_level.unwrap_or(1))
@@ -355,10 +377,15 @@ struct RegisterDomainReq {
     plan_tier: Option<String>,
 }
 
-async fn handle_list_domains(State(state): State<AppState>) -> Result<Json<Value>, AppError> {
+async fn handle_list_domains(
+    session: CurrentSession<AppAuthSchema>,
+    State(state): State<AppState>,
+) -> Result<Json<Value>, AppError> {
+    let builder_id = builder_uuid_from_session(&session);
     let rows = sqlx::query(
-        "SELECT id, builder_id, app_id, domain, verification_token, verified, created_at FROM custom_domains ORDER BY created_at DESC LIMIT 100",
+        "SELECT id, builder_id, app_id, domain, verification_token, verified, created_at FROM custom_domains WHERE builder_id = $1 ORDER BY created_at DESC LIMIT 100",
     )
+    .bind(builder_id)
     .fetch_all(&state.db)
     .await?;
     let list: Vec<Value> = rows
@@ -376,18 +403,20 @@ async fn handle_list_domains(State(state): State<AppState>) -> Result<Json<Value
 }
 
 async fn handle_register_domain(
+    session: CurrentSession<AppAuthSchema>,
     State(state): State<AppState>,
     Json(req): Json<RegisterDomainReq>,
 ) -> Result<Json<Value>, AppError> {
     let tier = PlanTier::from_str_or_default(req.plan_tier.as_deref());
     enforce_feature_tier(tier, "custom_domain")?;
+    let builder_id = builder_uuid_from_session(&session);
     let id = format!("dom_{}", Uuid::now_v7());
     let token = format!("tertaut-verify={}", Uuid::new_v4().simple());
     sqlx::query(
         "INSERT INTO custom_domains (id, builder_id, app_id, domain, verification_token) VALUES ($1, $2, $3, $4, $5)",
     )
     .bind(&id)
-    .bind(req.builder_id)
+    .bind(builder_id)
     .bind(&req.app_id)
     .bind(req.domain.trim().to_ascii_lowercase())
     .bind(&token)
@@ -460,6 +489,7 @@ async fn handle_billing_webhook(
 }
 
 async fn handle_migrator_import(
+    _session: CurrentSession<AppAuthSchema>,
     State(state): State<AppState>,
     Json(req): Json<ImportLicensesRequest>,
 ) -> Result<Json<Value>, AppError> {
@@ -483,6 +513,7 @@ struct AuditQuery {
 }
 
 async fn handle_audit_logs(
+    _session: CurrentSession<AppAuthSchema>,
     State(state): State<AppState>,
     Query(q): Query<AuditQuery>,
 ) -> Result<Json<Value>, AppError> {
@@ -490,15 +521,20 @@ async fn handle_audit_logs(
     Ok(Json(json!({ "logs": logs })))
 }
 
-async fn handle_list_products(State(state): State<AppState>) -> Result<Json<Value>, AppError> {
+async fn handle_list_products(
+    _session: CurrentSession<AppAuthSchema>,
+    State(state): State<AppState>,
+) -> Result<Json<Value>, AppError> {
     let products = list_products(&state.db).await?;
     Ok(Json(json!({ "products": products })))
 }
 
 async fn handle_create_product(
+    session: CurrentSession<AppAuthSchema>,
     State(state): State<AppState>,
-    Json(req): Json<CreateProductRequest>,
+    Json(mut req): Json<CreateProductRequest>,
 ) -> Result<Json<Value>, AppError> {
+    req.builder_id = builder_uuid_from_session(&session);
     let product = create_product(&state.db, req).await?;
     Ok(Json(product))
 }
@@ -510,6 +546,7 @@ struct LicenseListQuery {
 }
 
 async fn handle_list_licenses(
+    _session: CurrentSession<AppAuthSchema>,
     State(state): State<AppState>,
     Query(q): Query<LicenseListQuery>,
 ) -> Result<Json<Value>, AppError> {
@@ -518,6 +555,7 @@ async fn handle_list_licenses(
 }
 
 async fn handle_issue_license(
+    _session: CurrentSession<AppAuthSchema>,
     State(state): State<AppState>,
     Json(req): Json<IssueLicenseRequest>,
 ) -> Result<Json<Value>, AppError> {
@@ -526,9 +564,151 @@ async fn handle_issue_license(
 }
 
 async fn handle_revoke_license(
+    _session: CurrentSession<AppAuthSchema>,
     State(state): State<AppState>,
     Path(license_id): Path<String>,
 ) -> Result<Json<Value>, AppError> {
     revoke_license(&state.db, &license_id).await?;
     Ok(Json(json!({ "revoked": true, "licenseId": license_id })))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct UpsertBillingConnectorReq {
+    provider: String,
+    webhook_secret: String,
+    api_key: Option<String>,
+    enabled: Option<bool>,
+}
+
+async fn handle_list_billing_connectors(
+    session: CurrentSession<AppAuthSchema>,
+    State(state): State<AppState>,
+) -> Result<Json<Value>, AppError> {
+    let builder_id = builder_uuid_from_session(&session);
+    let rows = sqlx::query(
+        "SELECT id, provider, track, enabled, updated_at FROM billing_connectors WHERE builder_id = $1 ORDER BY provider ASC",
+    )
+    .bind(builder_id)
+    .fetch_all(&state.db)
+    .await?;
+    let connectors: Vec<Value> = rows
+        .into_iter()
+        .map(|r| {
+            json!({
+                "id": r.get::<String, _>("id"),
+                "provider": r.get::<String, _>("provider"),
+                "track": r.get::<String, _>("track"),
+                "enabled": r.get::<bool, _>("enabled"),
+                "updatedAt": r.get::<chrono::DateTime<chrono::Utc>, _>("updated_at"),
+            })
+        })
+        .collect();
+    Ok(Json(json!({ "connectors": connectors })))
+}
+
+async fn handle_upsert_billing_connector(
+    session: CurrentSession<AppAuthSchema>,
+    State(state): State<AppState>,
+    Json(req): Json<UpsertBillingConnectorReq>,
+) -> Result<Json<Value>, AppError> {
+    let provider = BillingProvider::parse(&req.provider)?;
+    let builder_id = builder_uuid_from_session(&session);
+    let id = format!("bcn_{}", Uuid::now_v7());
+    sqlx::query(
+        r#"
+        INSERT INTO billing_connectors (id, builder_id, provider, track, webhook_secret, api_key, enabled)
+        VALUES ($1, $2, $3, $4, $5, $6, $7)
+        ON CONFLICT (builder_id, provider) DO UPDATE
+        SET webhook_secret = EXCLUDED.webhook_secret,
+            api_key = EXCLUDED.api_key,
+            enabled = EXCLUDED.enabled,
+            updated_at = NOW()
+        "#,
+    )
+    .bind(&id)
+    .bind(builder_id)
+    .bind(provider.as_str())
+    .bind(provider.track())
+    .bind(req.webhook_secret.trim())
+    .bind(req.api_key.as_deref().unwrap_or("").trim())
+    .bind(req.enabled.unwrap_or(true))
+    .execute(&state.db)
+    .await?;
+
+    Ok(Json(json!({
+        "saved": true,
+        "provider": provider.as_str(),
+        "track": provider.track()
+    })))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct UpsertProxyUpstreamReq {
+    app_id: String,
+    ecosystem: String,
+    upstream_url: String,
+    upstream_token: Option<String>,
+    required_feature: Option<String>,
+    enabled: Option<bool>,
+}
+
+async fn handle_list_proxy_upstreams(
+    _session: CurrentSession<AppAuthSchema>,
+    State(state): State<AppState>,
+) -> Result<Json<Value>, AppError> {
+    let rows = sqlx::query(
+        "SELECT id, app_id, ecosystem, upstream_url, required_feature, enabled, created_at FROM package_proxy_upstreams ORDER BY created_at DESC LIMIT 100",
+    )
+    .fetch_all(&state.db)
+    .await?;
+    let upstreams: Vec<Value> = rows
+        .into_iter()
+        .map(|r| {
+            json!({
+                "id": r.get::<String, _>("id"),
+                "appId": r.get::<String, _>("app_id"),
+                "ecosystem": r.get::<String, _>("ecosystem"),
+                "upstreamUrl": r.get::<String, _>("upstream_url"),
+                "requiredFeature": r.get::<Option<String>, _>("required_feature"),
+                "enabled": r.get::<bool, _>("enabled"),
+            })
+        })
+        .collect();
+    Ok(Json(json!({ "upstreams": upstreams })))
+}
+
+async fn handle_upsert_proxy_upstream(
+    _session: CurrentSession<AppAuthSchema>,
+    State(state): State<AppState>,
+    Json(req): Json<UpsertProxyUpstreamReq>,
+) -> Result<Json<Value>, AppError> {
+    let eco = req.ecosystem.trim().to_ascii_lowercase();
+    if !matches!(eco.as_str(), "npm" | "composer" | "cargo" | "docker" | "github") {
+        return Err(AppError::BadRequest(format!("unsupported ecosystem: {eco}")));
+    }
+    let id = format!("pxy_{}", Uuid::now_v7());
+    sqlx::query(
+        r#"
+        INSERT INTO package_proxy_upstreams (id, app_id, ecosystem, upstream_url, upstream_token, required_feature, enabled)
+        VALUES ($1, $2, $3, $4, $5, $6, $7)
+        ON CONFLICT (app_id, ecosystem) DO UPDATE
+        SET upstream_url = EXCLUDED.upstream_url,
+            upstream_token = EXCLUDED.upstream_token,
+            required_feature = EXCLUDED.required_feature,
+            enabled = EXCLUDED.enabled
+        "#,
+    )
+    .bind(&id)
+    .bind(req.app_id.trim())
+    .bind(&eco)
+    .bind(req.upstream_url.trim())
+    .bind(req.upstream_token.as_deref().unwrap_or("").trim())
+    .bind(&req.required_feature)
+    .bind(req.enabled.unwrap_or(true))
+    .execute(&state.db)
+    .await?;
+
+    Ok(Json(json!({ "saved": true, "appId": req.app_id, "ecosystem": eco })))
 }

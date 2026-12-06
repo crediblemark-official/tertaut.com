@@ -7,6 +7,9 @@ pub struct Config {
     pub better_auth_secret: String,
     pub better_auth_url: String,
     pub web_dist_dir: String,
+    pub resend_api_key: Option<String>,
+    pub mail_from: String,
+    pub email_reply_to: Option<String>,
 }
 
 impl Config {
@@ -26,6 +29,10 @@ impl Config {
             better_auth_url: env::var("BETTER_AUTH_URL")
                 .unwrap_or_else(|_| "http://localhost:3000".into()),
             web_dist_dir: env::var("WEB_DIST_DIR").unwrap_or_else(|_| "dist".into()),
+            resend_api_key: env::var("RESEND_API_KEY").ok().filter(|s| !s.trim().is_empty()),
+            mail_from: env::var("MAIL_FROM")
+                .unwrap_or_else(|_| "Tertaut <no-reply@mail.tertaut.com>".into()),
+            email_reply_to: env::var("EMAIL_REPLY_TO").ok().filter(|s| !s.trim().is_empty()),
         }
     }
 }

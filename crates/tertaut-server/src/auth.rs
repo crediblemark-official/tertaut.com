@@ -3,7 +3,7 @@ use std::sync::Arc;
 use better_auth::{
     AuthConfig, AuthSchema, BetterAuth,
     __private_core::BaseUrl,
-    plugins::EmailPasswordPlugin,
+    plugins::{EmailPasswordPlugin, SessionManagementPlugin},
     seaorm::{
         AuthEntity, Database, SeaOrmStore,
         sea_orm::{self, entity::prelude::*},
@@ -132,7 +132,8 @@ pub async fn init_auth(config: &Config) -> anyhow::Result<Arc<TertautAuth>> {
 
     let auth = BetterAuth::<AppAuthSchema>::new(auth_cfg)
         .store(store)
-        .plugin(EmailPasswordPlugin::new())
+        .plugin(EmailPasswordPlugin::new().enable_signup(true))
+        .plugin(SessionManagementPlugin::new())
         .build()
         .await?;
 

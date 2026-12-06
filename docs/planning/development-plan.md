@@ -35,9 +35,9 @@ Dokumen ini menjadi acuan teknis tunggal agar pengembangan **Tertaut** tetap sel
 
 ### Prioritas 1 — Production Hardening & Integration Testing
 
+- [x] **Auth Middleware di Endpoint Vendor:** Extractor `CurrentSession<AppAuthSchema>` dari `better-auth.rs` terpasang pada `/v1/products`, `/v1/licenses`, `/v1/licenses/{id}/revoke`, `/v1/migrator/import`, `/v1/reseller/orgs`, `/v1/domains`, `/v1/audit-logs`, `/v1/billing-connectors`, dan `/v1/proxy-upstreams`.
+- [x] **Transactional Email (Resend):** Pengiriman token Magic-Link Customer Portal terhubung ke Resend API (`RESEND_API_KEY`, `MAIL_FROM`, `EMAIL_REPLY_TO`).
 - [ ] **PostgreSQL Integration Test Suite:** Jalankan `tertaut-server` terhadap database uji (`sqlx::test` / CI Postgres) untuk memverifikasi seluruh alur `/v1/licenses/activate`, `/v1/webhooks/*`, `/v1/migrator/import`, dan `/v1/portal/*`.
-- [ ] **Auth Middleware di Endpoint Vendor:** Pasang extractor session `better-auth.rs` pada endpoint sensitif (`/v1/products`, `/v1/licenses`, `/v1/migrator/import`, `/v1/reseller/orgs`, `/v1/domains`, `/v1/audit-logs`) agar terisolasi per `builder_id`.
-- [ ] **Transactional Email (Resend):** Hubungkan pengiriman token Magic-Link Customer Portal dan notifikasi penerbitan lisensi ke Resend API (`RESEND_API_KEY`).
 
 ### Prioritas 2 — Kelengkapan Dashboard & Portal
 
