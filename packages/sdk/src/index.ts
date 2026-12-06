@@ -30,6 +30,13 @@ import type {
 
 export * from "./types";
 export * from "./errors";
+export { verifyEd25519LeaseOffline } from "./modules/offlineEd25519";
+export type {
+  SignedLicenseLease,
+  LicenseLeasePayload,
+  OfflineVerifyOptions,
+  OfflineVerifyResult,
+} from "./modules/offlineEd25519";
 
 export class Tertaut {
   public apiKey: string;

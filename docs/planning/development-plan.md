@@ -41,14 +41,14 @@ Dokumen ini menjadi acuan teknis tunggal agar pengembangan **Tertaut** tetap sel
 
 ### Prioritas 2 — Kelengkapan Dashboard & Portal
 
-- [ ] **UI Manajemen Produk & Billing Connectors:** Form di `DashboardView.vue` untuk membuat produk baru, mengatur `billing_connectors` (webhook secret & track lokal/global), dan konfigurasi `package_proxy_upstreams`.
-- [ ] **Verifikasi DNS Custom Domain:** Worker/endpoint cek TXT record DNS + routing portal white-label berdasarkan `Host` header.
-- [ ] **Local-First Usage Metering Analytics:** Grafik pemakaian token AI / kuota per lisensi di dashboard.
+- [x] **UI Manajemen Produk & Billing Connectors:** Form di `DashboardView.vue` untuk membuat produk baru, mengatur `billing_connectors` (webhook secret & track lokal/global), konfigurasi `package_proxy_upstreams`, serta menambah reseller & custom domain.
+- [x] **Verifikasi DNS Custom Domain:** Endpoint `POST /v1/domains/{domain_id}/verify` (Cloudflare DoH TXT check) + tombol verifikasi di dashboard.
+- [x] **Local-First Usage Metering Analytics:** Endpoint `GET /v1/metering/summary` + ringkasan metrik pemakaian di dashboard.
 
 ### Prioritas 3 — Ekosistem SDK Multi-Bahasa & GTM
 
 - [ ] **Tauri Plugin (`tauri-plugin-tertaut`) & Publish `tertaut-sdk` ke `crates.io`.**
-- [ ] **Update `@tertaut/sdk` (TypeScript/Node.js):** Tambahkan verifikasi Ed25519 offline (`@noble/ed25519` atau WebCrypto) agar selaras dengan `tertaut-core`.
+- [x] **Update `@tertaut/sdk` (TypeScript/Node.js):** Menambahkan `verifyEd25519LeaseOffline` berbasis WebCrypto (`crypto.subtle`) tanpa dependensi eksternal di `packages/sdk/src/modules/offlineEd25519.ts`.
 - [ ] **SDK Lanjutan sesuai Blueprint:** C#/.NET, Swift (macOS/iOS), Go, Python, Kotlin/Java (Android B2B/POS), dan C++/JUCE (VST3/AU).
 - [ ] **Boilerplate Open-Source:** Template "Tauri + Vue + Tertaut + Stripe/Mayar" untuk penetrasi komunitas.
 - [ ] **Enterprise Compliance:** SAML SSO / SCIM dan Helm Chart untuk self-hosted Kubernetes.

@@ -63,6 +63,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/v1/licenses/floating/heartbeat", post(handle_floating_heartbeat))
         .route("/v1/licenses/airgap/exchange", post(handle_airgap_exchange))
         .route("/v1/metering/sync", post(handle_metering_sync))
+        .route("/v1/metering/summary", get(handle_metering_summary))
         // White-Label Self-Serve Customer Portal
         .route("/v1/portal/magic-link", post(handle_portal_magic_link))
         .route("/v1/portal/verify", post(handle_portal_verify))
@@ -71,6 +72,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/v1/reseller/orgs", get(handle_list_resellers).post(handle_create_reseller))
         // Custom Domains
         .route("/v1/domains", get(handle_list_domains).post(handle_register_domain))
+        .route("/v1/domains/{domain_id}/verify", post(handle_verify_domain))
         // Dual-Track Billing Connectors & Package Proxy Config
         .route("/v1/billing-connectors", get(handle_list_billing_connectors).post(handle_upsert_billing_connector))
         .route("/v1/proxy-upstreams", get(handle_list_proxy_upstreams).post(handle_upsert_proxy_upstream))
@@ -301,7 +303,6 @@ async fn handle_portal_unlink(
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct CreateResellerReq {
-    parent_builder_id: Uuid,
     name: String,
     contact_email: String,
     tier_level: Option<i32>,
@@ -371,7 +372,6 @@ async fn handle_create_reseller(
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct RegisterDomainReq {
-    builder_id: Uuid,
     app_id: Option<String>,
     domain: String,
     plan_tier: Option<String>,
@@ -711,4 +711,121 @@ async fn handle_upsert_proxy_upstream(
     .await?;
 
     Ok(Json(json!({ "saved": true, "appId": req.app_id, "ecosystem": eco })))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct MeteringSummaryQuery {
+    app_id: Option<String>,
+}
+
+async fn handle_metering_summary(
+    _session: CurrentSession<AppAuthSchema>,
+    State(state): State<AppState>,
+    Query(q): Query<MeteringSummaryQuery>,
+) -> Result<Json<Value>, AppError> {
+    let rows = if let Some(aid) = q.app_id {
+        sqlx::query(
+            r#"
+            SELECT metric_key, SUM(delta)::BIGINT AS total_usage, COUNT(*)::BIGINT AS event_count
+            FROM usage_metering_records
+            WHERE app_id = $1
+            GROUP BY metric_key
+            ORDER BY total_usage DESC
+            "#,
+        )
+        .bind(aid)
+        .fetch_all(&state.db)
+        .await?
+    } else {
+        sqlx::query(
+            r#"
+            SELECT metric_key, SUM(delta)::BIGINT AS total_usage, COUNT(*)::BIGINT AS event_count
+            FROM usage_metering_records
+            GROUP BY metric_key
+            ORDER BY total_usage DESC
+            "#,
+        )
+        .fetch_all(&state.db)
+        .await?
+    };
+
+    let metrics: Vec<Value> = rows
+        .into_iter()
+        .map(|r| {
+            json!({
+                "metricKey": r.get::<String, _>("metric_key"),
+                "totalUsage": r.get::<i64, _>("total_usage"),
+                "eventCount": r.get::<i64, _>("event_count"),
+            })
+        })
+        .collect();
+
+    Ok(Json(json!({ "metrics": metrics })))
+}
+
+async fn handle_verify_domain(
+    session: CurrentSession<AppAuthSchema>,
+    State(state): State<AppState>,
+    Path(domain_id): Path<String>,
+) -> Result<Json<Value>, AppError> {
+    let builder_id = builder_uuid_from_session(&session);
+    let row = sqlx::query(
+        "SELECT domain, verification_token, verified FROM custom_domains WHERE id = $1 AND builder_id = $2 LIMIT 1",
+    )
+    .bind(&domain_id)
+    .bind(builder_id)
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or_else(|| AppError::NotFound("custom domain not found".into()))?;
+
+    let domain: String = row.get("domain");
+    let expected_token: String = row.get("verification_token");
+    if row.get::<bool, _>("verified") {
+        return Ok(Json(json!({ "verified": true, "domain": domain })));
+    }
+
+    let doh_url = format!(
+        "https://cloudflare-dns.com/dns-query?name={domain}&type=TXT"
+    );
+    let doh_resp = state
+        .http
+        .get(&doh_url)
+        .header("accept", "application/dns-json")
+        .send()
+        .await
+        .map_err(|e| AppError::Internal(anyhow::anyhow!("DNS lookup failed: {e}")))?;
+
+    let dns_json: Value = doh_resp
+        .json()
+        .await
+        .map_err(|e| AppError::Internal(anyhow::anyhow!("DNS JSON parse failed: {e}")))?;
+
+    let matched = dns_json
+        .get("Answer")
+        .and_then(|v| v.as_array())
+        .map(|arr| {
+            arr.iter().any(|ans| {
+                ans.get("data")
+                    .and_then(|d| d.as_str())
+                    .map(|s| s.contains(&expected_token))
+                    .unwrap_or(false)
+            })
+        })
+        .unwrap_or(false);
+
+    if !matched {
+        return Ok(Json(json!({
+            "verified": false,
+            "domain": domain,
+            "expectedTxt": expected_token
+        })));
+    }
+
+    sqlx::query("UPDATE custom_domains SET verified = TRUE WHERE id = $1")
+        .bind(&domain_id)
+        .execute(&state.db)
+        .await?;
+
+    Ok(Json(json!({ "verified": true, "domain": domain })))
 }

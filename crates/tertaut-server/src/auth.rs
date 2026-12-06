@@ -5,8 +5,8 @@ use better_auth::{
     __private_core::BaseUrl,
     plugins::{EmailPasswordPlugin, SessionManagementPlugin},
     seaorm::{
-        AuthEntity, Database, SeaOrmStore,
-        sea_orm::{self, entity::prelude::*},
+        AuthEntity, Database, DatabaseConnection, SeaOrmStore,
+        sea_orm::{self, ConnectionTrait, Schema, entity::prelude::*},
     },
 };
 
@@ -128,6 +128,7 @@ pub async fn init_auth(config: &Config) -> anyhow::Result<Arc<TertautAuth>> {
     auth_cfg.base_path = "/api/auth".to_string();
 
     let db = Database::connect(&config.database_url).await?;
+    ensure_auth_tables(&db).await?;
     let store = SeaOrmStore::<AppAuthSchema>::new(auth_cfg.clone(), db);
 
     let auth = BetterAuth::<AppAuthSchema>::new(auth_cfg)
@@ -138,4 +139,17 @@ pub async fn init_auth(config: &Config) -> anyhow::Result<Arc<TertautAuth>> {
         .await?;
 
     Ok(Arc::new(auth))
+}
+
+async fn ensure_auth_tables(db: &DatabaseConnection) -> Result<(), sea_orm::DbErr> {
+    let schema = Schema::new(db.get_database_backend());
+    for stmt in [
+        schema.create_table_from_entity(user::Entity).if_not_exists().to_owned(),
+        schema.create_table_from_entity(session::Entity).if_not_exists().to_owned(),
+        schema.create_table_from_entity(account::Entity).if_not_exists().to_owned(),
+        schema.create_table_from_entity(verification::Entity).if_not_exists().to_owned(),
+    ] {
+        let _ = db.execute(&stmt).await?;
+    }
+    Ok(())
 }
