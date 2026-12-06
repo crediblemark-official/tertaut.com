@@ -7,8 +7,8 @@ on:
     branches: [main, master]
 
 jobs:
-  typecheck-and-build:
-    name: Typecheck & Build Validation
+  web-and-docs:
+    name: Web Typecheck & Build
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -22,62 +22,35 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Code Formatting Check (Prettier)
-        run: bun run lint
-
-      - name: Typecheck (Server & Client)
-        run: bun run typecheck
+      - name: Build Web (Astro + Vue)
+        run: bun run build:web
 
       - name: Build Docs
         run: bun run build:docs
 
-  test:
-    name: Integration & Unit Tests
+  rust-workspace:
+    name: Rust Build & Unit Tests
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgrespassword
-          POSTGRES_DB: tertaut_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-
-    env:
-      DATABASE_URL: postgresql://postgres:postgrespassword@localhost:5432/tertaut_test
-      JWT_SECRET: super_secret_jwt_key_at_least_32_characters_tertaut_dev
-      BETTER_AUTH_SECRET: super_secret_better_auth_key_at_least_32_chars
-      VAULT_ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
-
-      # Test menggunakan Xendit dengan transport yang di-mock.
-      ACTIVE_PAYMENT_GATEWAY: xendit
-      TERTAUT_TEST_GATEWAY: xendit
-      NODE_ENV: test
-      PORT: 8081
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+      - name: Install system build deps (ICU for better-auth.rs)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libicu-dev pkg-config
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo
+        uses: actions/cache@v4
         with:
-          bun-version: latest
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            target/
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
 
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      - name: Push Database Schema
-        run: bun run db:push --force
-
-      - name: Seed Database
-        run: bun run db:seed
-
-      - name: Run Test Suite with Coverage
-        run: bun run test:coverage
+      - name: Run Rust Workspace Tests
+        run: cargo test --workspace

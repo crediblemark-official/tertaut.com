@@ -1,0 +1,245 @@
+use std::path::Path;
+
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+use tertaut_core::{
+    HardwareSignals, HwidFingerprint, LeaseFormat, OfflineVerifyContext, SignedLicenseLease,
+    TertautCoreError, UsageMeterBatch, UsageMeterEvent, VerifiedLease, compute_hwid_fingerprint,
+    verify_lease_offline, verifying_key_from_b64,
+};
+use thiserror::Error;
+use uuid::Uuid;
+
+pub use tertaut_core;
+
+#[derive(Debug, Error)]
+pub enum TertautSdkError {
+    #[error("core licensing error: {0}")]
+    Core(#[from] TertautCoreError),
+
+    #[error("io error: {0}")]
+    Io(#[from] std::io::Error),
+
+    #[error("json error: {0}")]
+    Json(#[from] serde_json::Error),
+
+    #[cfg(feature = "online")]
+    #[error("http error: {0}")]
+    Http(#[from] reqwest::Error),
+
+    #[error("server rejected request: {0}")]
+    ServerRejected(String),
+}
+
+#[derive(Debug, Clone)]
+pub struct TertautConfig {
+    pub server_url: String,
+    pub product_id: String,
+    pub public_key_b64: String,
+}
+
+#[derive(Clone)]
+pub struct TertautClient {
+    config: TertautConfig,
+    #[cfg(feature = "online")]
+    http: reqwest::Client,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ActivateReq<'a> {
+    license_key: &'a str,
+    hwid_hash: Option<&'a str>,
+    domain: Option<&'a str>,
+    device_name: Option<&'a str>,
+    format: LeaseFormat,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ActivateResult {
+    pub valid: bool,
+    pub license_id: String,
+    pub public_key_b64: String,
+    pub signed_lease: SignedLicenseLease,
+}
+
+impl TertautClient {
+    pub fn new(config: TertautConfig) -> Self {
+        Self {
+            config,
+            #[cfg(feature = "online")]
+            http: reqwest::Client::new(),
+        }
+    }
+
+    pub fn fingerprint_device(&self, signals: &HardwareSignals) -> HwidFingerprint {
+        compute_hwid_fingerprint(signals, &self.config.product_id)
+    }
+
+    /// Zero-network Ed25519 offline verification (< 1 ms).
+    pub fn verify_offline(
+        &self,
+        lease: &SignedLicenseLease,
+        current_hwid: Option<String>,
+        current_domain: Option<String>,
+    ) -> Result<VerifiedLease, TertautSdkError> {
+        let vk = verifying_key_from_b64(&self.config.public_key_b64)?;
+        let verified = verify_lease_offline(
+            &vk,
+            lease,
+            &OfflineVerifyContext {
+                now: Utc::now(),
+                current_hwid,
+                current_domain,
+                last_known_clock: None,
+                app_build_date: None,
+            },
+        )?;
+        Ok(verified)
+    }
+
+    pub fn save_lease_file(
+        &self,
+        path: impl AsRef<Path>,
+        lease: &SignedLicenseLease,
+    ) -> Result<(), TertautSdkError> {
+        let json = serde_json::to_vec_pretty(lease)?;
+        std::fs::write(path, json)?;
+        Ok(())
+    }
+
+    pub fn load_lease_file(
+        &self,
+        path: impl AsRef<Path>,
+    ) -> Result<SignedLicenseLease, TertautSdkError> {
+        let bytes = std::fs::read(path)?;
+        Ok(serde_json::from_slice(&bytes)?)
+    }
+
+    #[cfg(feature = "online")]
+    pub async fn activate(
+        &self,
+        license_key: &str,
+        hwid_hash: Option<&str>,
+        device_name: Option<&str>,
+    ) -> Result<ActivateResult, TertautSdkError> {
+        let url = format!(
+            "{}/v1/licenses/activate",
+            self.config.server_url.trim_end_matches('/')
+        );
+        let resp = self
+            .http
+            .post(url)
+            .json(&ActivateReq {
+                license_key,
+                hwid_hash,
+                domain: None,
+                device_name,
+                format: LeaseFormat::MessagePack,
+            })
+            .send()
+            .await?;
+
+        if !resp.status().is_success() {
+            let status = resp.status();
+            let text = resp.text().await.unwrap_or_default();
+            return Err(TertautSdkError::ServerRejected(format!("{status}: {text}")));
+        }
+
+        Ok(resp.json::<ActivateResult>().await?)
+    }
+
+    #[cfg(feature = "online")]
+    pub async fn sync_metering(
+        &self,
+        events: Vec<UsageMeterEvent>,
+    ) -> Result<(), TertautSdkError> {
+        let url = format!(
+            "{}/v1/metering/sync",
+            self.config.server_url.trim_end_matches('/')
+        );
+        let batch = UsageMeterBatch {
+            events,
+            client_timestamp: Utc::now(),
+        };
+        let resp = self.http.post(url).json(&batch).send().await?;
+        if !resp.status().is_success() {
+            let status = resp.status();
+            let text = resp.text().await.unwrap_or_default();
+            return Err(TertautSdkError::ServerRejected(format!("{status}: {text}")));
+        }
+        Ok(())
+    }
+
+    pub fn new_meter_event(
+        license_id: Uuid,
+        hwid: Option<String>,
+        metric_key: impl Into<String>,
+        delta: i64,
+        recorded_at: DateTime<Utc>,
+    ) -> UsageMeterEvent {
+        UsageMeterEvent {
+            event_id: Uuid::now_v7(),
+            license_id,
+            hwid,
+            metric_key: metric_key.into(),
+            delta,
+            recorded_at,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use chrono::Duration;
+    use tertaut_core::{Ed25519KeyPair, LicenseLeasePayload, LicenseType, sign_lease};
+
+    #[test]
+    fn sdk_offline_verification_and_file_roundtrip() {
+        let kp = Ed25519KeyPair::generate();
+        let client = TertautClient::new(TertautConfig {
+            server_url: "https://api.tertaut.com".into(),
+            product_id: "app_test".into(),
+            public_key_b64: kp.public_key_b64(),
+        });
+
+        let fp = client.fingerprint_device(&HardwareSignals {
+            motherboard_uuid: Some("MB-TEST-1".into()),
+            cpu_id: Some("CPU-TEST-1".into()),
+            disk_serial: Some("DISK-1".into()),
+            machine_id: None,
+            os_family: "linux".into(),
+        });
+
+        let now = Utc::now();
+        let payload = LicenseLeasePayload {
+            lease_id: Uuid::now_v7(),
+            license_id: Uuid::now_v7(),
+            product_id: Uuid::now_v7(),
+            tenant_id: "app_test".into(),
+            license_type: LicenseType::NodeLocked,
+            hwid: Some(fp.primary_hash.clone()),
+            domain: None,
+            features: vec!["pro".into()],
+            entitlements: serde_json::json!({ "pro": true }),
+            issued_at: now,
+            expires_at: Some(now + Duration::days(30)),
+            maintenance_expires_at: None,
+            grace_period_days: 7,
+            last_verified_at: now,
+        };
+
+        let signed = sign_lease(kp.signing_key(), &payload, LeaseFormat::MessagePack).unwrap();
+        let tmp = std::env::temp_dir().join(format!("tertaut_lease_{}.json", Uuid::new_v4()));
+        client.save_lease_file(&tmp, &signed).unwrap();
+        let loaded = client.load_lease_file(&tmp).unwrap();
+        let _ = std::fs::remove_file(&tmp);
+
+        let verified = client
+            .verify_offline(&loaded, Some(fp.primary_hash), None)
+            .unwrap();
+        assert_eq!(verified.payload.features, vec!["pro".to_string()]);
+    }
+}

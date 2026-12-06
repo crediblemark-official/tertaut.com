@@ -1,0 +1,96 @@
+---
+import PublicLayout from "../layouts/PublicLayout.astro";
+
+const tiers = [
+  {
+    name: "Free (Produksi)",
+    price: "$0",
+    period: "/bulan",
+    quota: "Hingga 250 aktivasi aktif",
+    features: [
+      "Diizinkan untuk produksi komersial",
+      "Verifikasi offline Ed25519 lengkap",
+      "1 produk & validasi node-locked",
+      "Webhook standar",
+    ],
+  },
+  {
+    name: "Indie / Pro",
+    price: "$29",
+    period: "/bulan",
+    quota: "Hingga 2.500 aktivasi aktif",
+    features: [
+      "Unlimited API calls (fair use)",
+      "Floating License (concurrency leasing)",
+      "Local-First Usage Metering",
+      "White-Label Self-Serve Customer Portal",
+    ],
+  },
+  {
+    name: "Scale",
+    price: "$99",
+    period: "/bulan",
+    quota: "Hingga 15.000 aktivasi aktif",
+    features: [
+      "Custom Domain gratis tanpa biaya add-on",
+      "Portal Reseller multi-tier",
+      "Air-gapped Challenge-Response Generator",
+      "Immutable audit log & Package Proxy",
+    ],
+  },
+  {
+    name: "Enterprise",
+    price: "$399+",
+    period: "/bulan",
+    quota: "Aktivasi custom / unlimited",
+    features: [
+      "SAML SSO / SCIM",
+      "Self-Hosted On-Premise (Docker / Helm)",
+      "SLA 99,99% & Dedicated Support",
+      "Kepatuhan khusus & custom ERP",
+    ],
+  },
+];
+---
+
+<PublicLayout title="Harga — Tertaut" description="Paket harga Tertaut berbasis aktivasi aktif tanpa jebakan kuota API.">
+  <section class="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+    <div class="max-w-2xl">
+      <p class="font-mono text-xs font-semibold uppercase tracking-widest text-amber-700">
+        Pricing Wedge
+      </p>
+      <h1 class="mt-2 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
+        Bayar Berdasarkan Perangkat Aktif, Bukan Jumlah API Call.
+      </h1>
+      <p class="mt-3 text-sm text-slate-600">
+        Mulai gratis di produksi hingga 250 aktivasi aktif (atau skema Free Until You Earn hingga $2.500 MTR).
+      </p>
+    </div>
+
+    <div class="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+      {tiers.map((tier) => (
+        <div class="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-6">
+          <div>
+            <h2 class="text-base font-semibold text-slate-900">{tier.name}</h2>
+            <div class="mt-3 flex items-baseline gap-1">
+              <span class="text-3xl font-bold text-slate-900">{tier.price}</span>
+              <span class="text-xs text-slate-500">{tier.period}</span>
+            </div>
+            <p class="mt-2 font-mono text-xs font-medium text-amber-700">{tier.quota}</p>
+            <ul class="mt-5 space-y-2.5 border-t border-slate-100 pt-4 text-xs text-slate-600">
+              {tier.features.map((f) => (
+                <li>• {f}</li>
+              ))}
+            </ul>
+          </div>
+          <a
+            href="/dashboard/"
+            class="mt-6 block rounded-lg bg-slate-900 px-4 py-2 text-center text-xs font-semibold text-white hover:bg-slate-800"
+          >
+            Pilih Paket
+          </a>
+        </div>
+      ))}
+    </div>
+  </section>
+</PublicLayout>

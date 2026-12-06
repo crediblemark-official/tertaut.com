@@ -1,49 +1,26 @@
-# syntax=docker/dockerfile:1
-
-# ---------------------------------------------------------------------------
-# Stage 1: Build Frontend Vue 3 SPA (Vite) & Docs (VitePress)
-# ---------------------------------------------------------------------------
-FROM oven/bun:1-alpine AS client-builder
+# Stage 1: Build Unified Astro + Vue Frontend (web/ -> dist/)
+FROM oven/bun:1-debian AS frontend-builder
 WORKDIR /app
-
 COPY package.json bun.lock ./
-RUN bun install --frozen-lockfile
+COPY web ./web
+RUN bun install --frozen-lockfile || bun install
+RUN bun run build:web
 
-COPY src/client ./src/client
-RUN bun run build:client
-
-COPY docs ./docs
-RUN bun run build:docs || true
-
-# ---------------------------------------------------------------------------
-# Stage 2: Production Server (single container monolith)
-# ---------------------------------------------------------------------------
-FROM oven/bun:1-alpine AS runner
+# Stage 2: Build Rust single-binary backend (tertaut-server)
+FROM rust:1.86-bookworm AS rust-builder
+RUN apt-get update && apt-get install -y --no-install-recommends libicu-dev pkg-config perl make && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
+COPY Cargo.toml ./
+COPY crates ./crates
+RUN cargo build --release --bin tertaut-server
 
-ENV NODE_ENV=production
-ENV PORT=8081
-# Bun runtime optimasi
-ENV BUN_LOG_SCOPE="*"
-ENV BUN_JSX_RUNTIME="haste"
-
-# Hanya dependency runtime
-COPY package.json bun.lock ./
-RUN bun install --frozen-lockfile --production
-
-# Sumber server & direktori runtime
-COPY tsconfig.json ./
-COPY drizzle.config.ts ./
-COPY src/server ./src/server
-RUN mkdir -p /app/keys
-
-# Aset SPA & Docs hasil build dari stage 1
-COPY --from=client-builder /app/dist ./dist
-
-EXPOSE 8081
-
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-  CMD wget -qO- "http://127.0.0.1:${PORT:-8081}/api/v1/health" || exit 1
-
-CMD ["bun", "src/server/index.ts"]
-
+# Stage 3: Minimal runtime image (Enterprise Self-Hosted / Production)
+FROM debian:bookworm-slim AS runtime
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libicu72 curl && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY --from=rust-builder /app/target/release/tertaut-server /usr/local/bin/tertaut-server
+COPY --from=frontend-builder /app/dist ./dist
+ENV PORT=3000
+ENV WEB_DIST_DIR=/app/dist
+EXPOSE 3000
+CMD ["tertaut-server"]

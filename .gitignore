@@ -5,6 +5,8 @@ node_modules/
 
 # Build Outputs
 dist/
+target/
+web/.astro/
 build/
 *.tsbuildinfo
 

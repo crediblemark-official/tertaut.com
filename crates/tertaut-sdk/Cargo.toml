@@ -1,0 +1,21 @@
+[package]
+name = "tertaut-sdk"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Official native Rust SDK for Tertaut Software Licensing (Ed25519 offline verification, HWID, floating leases, local-first metering)"
+
+[dependencies]
+tertaut-core = { path = "../tertaut-core" }
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+uuid.workspace = true
+thiserror.workspace = true
+reqwest = { workspace = true, optional = true }
+tokio = { workspace = true, optional = true }
+
+[features]
+default = ["online"]
+online = ["dep:reqwest", "dep:tokio"]
+offline-only = []

@@ -1,0 +1,61 @@
+# Tertaut v3.0 — Dokumen Pengembangan & Checklist Blueprint
+
+Dokumen ini menjadi acuan teknis tunggal agar pengembangan **Tertaut** tetap selaras dengan [Blueprint SaaS Software Licensing (Tertaut)](./blueprint.md) dan [Arsitektur & Referensi API](./architecture.md).
+
+---
+
+## 1. Arsitektur Tetap (Single Source of Truth)
+
+- **Backend (`crates/tertaut-server`):** Rust (`axum` + `sqlx` + PostgreSQL + `better-auth.rs`), 1 container (`tertaut_app`) di port `3000`, terhubung ke PostgreSQL eksternal via `DATABASE_URL`.
+- **Shared Core (`crates/tertaut-core`):** Pure-Rust Ed25519 signing/verification (`<1 ms`), JSON/MessagePack lease, HWID fingerprinting (`blake3`), air-gapped challenge-response (`TAUT-REQ` / `TAUT-RES`), dan local-first usage metering.
+- **Native Rust SDK (`crates/tertaut-sdk`):** `TertautClient` untuk `crates.io` & plugin Tauri.
+- **Frontend (`web/`):** 1 proyek **Astro + Vue 3** (`web/` $\rightarrow$ `dist/`), melayani halaman publik SSG (`/`, `/pricing`, `/portal`, `/tools`) + Vue 3 SPA shell (`/login`, `/dashboard`).
+- **Deployment VPS:** CI/CD GitHub Actions (`.github/workflows/docker-publish.yml`) build & push ke `ghcr.io/crediblemark-official/tertaut.com:latest`, ditarik oleh VPS via `docker-compose.yml`.
+
+---
+
+## 2. Status Implementasi Saat Ini
+
+### Sudah Selesai & Terverifikasi
+
+- [x] Cargo workspace (`tertaut-core`, `tertaut-server`, `tertaut-sdk`) + backup kode lama di branch `backup/v2.3-bun-elysia`.
+- [x] Skema & migrasi SQLx (`crates/tertaut-server/migrations/0001_tertaut_v3_upgrade.sql`).
+- [x] Ed25519 offline lease signing/verification (JSON & MessagePack), grace period, clock rollback detection, & HWID drift tolerance.
+- [x] Air-gapped challenge-response (`TAUT-REQ` / `TAUT-RES`) & local-first usage metering batch sync.
+- [x] `better-auth.rs` terintegrasi di Axum (`/api/auth/*`) + Vue client (`better-auth/vue`).
+- [x] Control Plane CRUD: `/v1/products`, `/v1/licenses`, `/v1/licenses/{id}/revoke`, `/v1/licenses/activate`, `/v1/licenses/floating/heartbeat`.
+- [x] Dual-Track Billing Webhook handler (`/v1/webhooks/{provider}/{app_id}`) untuk Mayar.id, Xendit, Midtrans, Stripe, Polar.sh, Paddle, Creem.io (HMAC verification + idempotency + auto-issue/auto-revoke).
+- [x] 1-Click Migrator (`/v1/migrator/import`) untuk Lemon Squeezy, Polar.sh, Keygen tanpa ganti kunci.
+- [x] License-Gated Package Proxy (`/proxy/{ecosystem}/{app_id}/*`) untuk npm, Cargo, Composer, Docker, GitHub.
+- [x] White-Label Customer Portal (`/portal` + Magic-Link + reset HWID), Free Dev Utilities (`/tools`), Reseller Orgs API, Custom Domains API, & Immutable Audit Logs.
+
+---
+
+## 3. Backlog Pengembangan Berikutnya (Sesuai Blueprint)
+
+### Prioritas 1 — Production Hardening & Integration Testing
+
+- [ ] **PostgreSQL Integration Test Suite:** Jalankan `tertaut-server` terhadap database uji (`sqlx::test` / CI Postgres) untuk memverifikasi seluruh alur `/v1/licenses/activate`, `/v1/webhooks/*`, `/v1/migrator/import`, dan `/v1/portal/*`.
+- [ ] **Auth Middleware di Endpoint Vendor:** Pasang extractor session `better-auth.rs` pada endpoint sensitif (`/v1/products`, `/v1/licenses`, `/v1/migrator/import`, `/v1/reseller/orgs`, `/v1/domains`, `/v1/audit-logs`) agar terisolasi per `builder_id`.
+- [ ] **Transactional Email (Resend):** Hubungkan pengiriman token Magic-Link Customer Portal dan notifikasi penerbitan lisensi ke Resend API (`RESEND_API_KEY`).
+
+### Prioritas 2 — Kelengkapan Dashboard & Portal
+
+- [ ] **UI Manajemen Produk & Billing Connectors:** Form di `DashboardView.vue` untuk membuat produk baru, mengatur `billing_connectors` (webhook secret & track lokal/global), dan konfigurasi `package_proxy_upstreams`.
+- [ ] **Verifikasi DNS Custom Domain:** Worker/endpoint cek TXT record DNS + routing portal white-label berdasarkan `Host` header.
+- [ ] **Local-First Usage Metering Analytics:** Grafik pemakaian token AI / kuota per lisensi di dashboard.
+
+### Prioritas 3 — Ekosistem SDK Multi-Bahasa & GTM
+
+- [ ] **Tauri Plugin (`tauri-plugin-tertaut`) & Publish `tertaut-sdk` ke `crates.io`.**
+- [ ] **Update `@tertaut/sdk` (TypeScript/Node.js):** Tambahkan verifikasi Ed25519 offline (`@noble/ed25519` atau WebCrypto) agar selaras dengan `tertaut-core`.
+- [ ] **SDK Lanjutan sesuai Blueprint:** C#/.NET, Swift (macOS/iOS), Go, Python, Kotlin/Java (Android B2B/POS), dan C++/JUCE (VST3/AU).
+- [ ] **Boilerplate Open-Source:** Template "Tauri + Vue + Tertaut + Stripe/Mayar" untuk penetrasi komunitas.
+- [ ] **Enterprise Compliance:** SAML SSO / SCIM dan Helm Chart untuk self-hosted Kubernetes.
+
+---
+
+## 4. Aturan Kerja & Commit
+
+- Setiap perubahan backend/frontend wajib lulus `cargo test --workspace` dan `bun run build:web` sebelum commit.
+- Selalu konfirmasi ke pemilik proyek sebelum menjalankan `git commit` di akhir sesi.
