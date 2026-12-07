@@ -52,7 +52,7 @@ Dokumen ini menjadi acuan teknis tunggal agar pengembangan **Tertaut** tetap sel
 - [x] **Python SDK (`packages/sdk-python/`):** `TertautClient` & `verify_ed25519_lease_offline` dengan HWID blake2b, aktivasi, dan metering sync.
 - [x] **JVM/Android SDK (`packages/sdk-jvm/`):** `TertautClient` & `TertautOfflineVerifier` zero-dependency (Java 17+ / Kotlin / Android B2B/POS, `java.security` Ed25519 + `HttpClient`).
 - [x] **C ABI & C++/JUCE SDK (`crates/tertaut-ffi/` + `packages/sdk-cpp/`):** `tertaut.h` (`cdylib` + `staticlib`) dan header C++17 (`tertaut.hpp`) + CMake untuk VST3/AU serta fondasi FFI bagi C#/.NET, Swift, dan Go.
-- [ ] **Wrapper Lanjutan (opsional via `tertaut-ffi`):** C#/.NET, Swift (macOS/iOS), dan Go.
+- [x] **Wrapper FFI Multi-Bahasa (`tertaut-ffi`):** C#/.NET (`packages/sdk-dotnet/`), Swift macOS/iOS (`packages/sdk-swift/`), dan Go (`packages/sdk-go/`).
 - [x] **Boilerplate Open-Source:** Template "Tauri v2 + Vue 3 + `tauri-plugin-tertaut` + Stripe/Mayar" di `examples/tauri-vue-tertaut/`.
 - [x] **Enterprise Self-Hosted Packaging:** Dockerfile single-binary + Helm Chart di `deploy/helm/tertaut/` (`Chart.yaml`, `values.yaml`, `templates/deployment.yaml`) + endpoint SAML/SCIM.
 - [x] **Native OS HWID Probe:** `collect_hardware_signals()` di `tertaut-core` & `fingerprint_current_device()` di `tertaut-sdk` (Linux/macOS/Windows tanpa dependensi C/C++).

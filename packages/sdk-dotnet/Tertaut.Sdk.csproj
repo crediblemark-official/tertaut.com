@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <PackageId>Tertaut.Sdk</PackageId>
+    <Version>3.0.0</Version>
+    <Description>Official .NET / C# SDK for Tertaut Software Licensing via tertaut-ffi</Description>
+  </PropertyGroup>
+</Project>

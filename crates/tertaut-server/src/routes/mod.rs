@@ -52,7 +52,9 @@ pub fn build_router(state: AppState) -> Router {
         .route("/v1/portal/activations/{activation_id}", delete(portal::handle_portal_unlink))
         .route("/v1/domains", get(portal::handle_list_domains).post(portal::handle_register_domain))
         .route("/v1/domains/{domain_id}/verify", post(portal::handle_verify_domain))
-        // Dual-Track Billing & Package Proxy
+        // Dual-Track Billing, SaaS Plan & Package Proxy
+        .route("/v1/account/plan", get(billing::handle_get_account_plan).post(billing::handle_update_account_plan))
+        .route("/v1/account/ledger", get(billing::handle_list_billing_ledger))
         .route("/v1/billing-connectors", get(billing::handle_list_billing_connectors).post(billing::handle_upsert_billing_connector))
         .route("/v1/webhooks/{provider}/{app_id}", post(billing::handle_billing_webhook))
         .route("/v1/proxy-upstreams", get(billing::handle_list_proxy_upstreams).post(billing::handle_upsert_proxy_upstream))

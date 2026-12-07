@@ -34,6 +34,24 @@ const resellers = ref<any[]>([]);
 const domains = ref<any[]>([]);
 const auditLogs = ref<any[]>([]);
 const meteringMetrics = ref<any[]>([]);
+const accountPlan = ref<any>({
+  planTier: "free",
+  usage: { activeActivations: 0, maxActiveActivations: 250, productsCount: 0, maxProducts: 1 },
+});
+const ledgerEntries = ref<any[]>([]);
+
+const planLabelMap: Record<string, string> = {
+  free: "Free ($0)",
+  indie_pro: "Indie Pro ($29)",
+  scale: "Scale ($99)",
+  enterprise: "Enterprise ($399)",
+};
+const currentPlanLabel = computed(
+  () => planLabelMap[String(accountPlan.value?.planTier || "free")] || "Free ($0)"
+);
+const currentMaxActivations = computed(
+  () => accountPlan.value?.usage?.maxActiveActivations ?? null
+);
 
 // Modals & Toast
 const showNewProductModal = ref(false);
@@ -173,6 +191,8 @@ async function loadOverview() {
       fetch("/v1/domains"),
       fetch("/v1/audit-logs?limit=20"),
       fetch("/v1/metering/summary"),
+      fetch("/v1/account/plan"),
+      fetch("/v1/account/ledger"),
     ]);
 
     if (responses.some((r) => r.status === 401)) {
@@ -180,7 +200,7 @@ async function loadOverview() {
       return;
     }
 
-    const [pRes, lRes, uRes, cRes, rRes, dRes, aRes, mRes] = responses;
+    const [pRes, lRes, uRes, cRes, rRes, dRes, aRes, mRes, planRes, ledgerRes] = responses;
     if (pRes.ok) products.value = (await pRes.json()).products || [];
     if (lRes.ok) licenses.value = (await lRes.json()).licenses || [];
     if (uRes.ok) upstreams.value = (await uRes.json()).upstreams || [];
@@ -189,6 +209,8 @@ async function loadOverview() {
     if (dRes.ok) domains.value = (await dRes.json()).domains || [];
     if (aRes.ok) auditLogs.value = (await aRes.json()).logs || [];
     if (mRes.ok) meteringMetrics.value = (await mRes.json()).metrics || [];
+    if (planRes.ok) accountPlan.value = await planRes.json();
+    if (ledgerRes.ok) ledgerEntries.value = (await ledgerRes.json()).entries || [];
   } catch (e: any) {
     loadError.value = e?.message || "Gagal memuat data workspace";
   } finally {
@@ -403,19 +425,26 @@ onBeforeUnmount(() => {
         <div class="space-y-1.5 border-t border-zinc-200 p-3 text-[11px] text-zinc-500">
           <div class="flex items-center justify-between">
             <span>Paket</span>
-            <span class="font-medium text-zinc-950">Indie Pro</span>
+            <span class="font-medium text-zinc-950">{{ currentPlanLabel }}</span>
           </div>
           <div class="flex items-center justify-between">
             <span>Aktivasi</span>
             <span class="font-mono tabular-nums text-zinc-700"
-              >{{ totalActiveLicenses }} / 2.500</span
+              >{{ totalActiveLicenses }} / {{ currentMaxActivations ?? "∞" }}</span
             >
           </div>
           <div class="h-1 w-full overflow-hidden rounded-full bg-zinc-100">
             <div
               class="h-1 rounded-full bg-zinc-950"
               :style="{
-                width: `${Math.min(100, Math.max(2, (totalActiveLicenses / 2500) * 100))}%`,
+                width: `${
+                  currentMaxActivations
+                    ? Math.min(
+                        100,
+                        Math.max(2, (totalActiveLicenses / currentMaxActivations) * 100)
+                      )
+                    : 15
+                }%`,
               }"
             ></div>
           </div>
@@ -449,8 +478,11 @@ onBeforeUnmount(() => {
             :tab="activeGlobalTab"
             :licenses="licenses"
             :connectors="connectors"
+            :ledgerEntries="ledgerEntries"
+            :accountPlan="accountPlan"
             :userEmail="session.data?.user?.email"
             @toast="showToast"
+            @planUpdated="loadOverview"
           />
         </template>
 

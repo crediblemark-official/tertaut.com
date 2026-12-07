@@ -1,15 +1,58 @@
 <script setup lang="ts">
 import { ref } from "vue";
 
-defineProps<{
+const props = defineProps<{
   tab: "orders" | "payout" | "account";
   licenses: any[];
   connectors: any[];
+  ledgerEntries?: any[];
+  accountPlan?: any;
   userEmail?: string;
 }>();
 
-const emit = defineEmits<{ toast: [msg: string] }>();
+const emit = defineEmits<{ toast: [msg: string]; planUpdated: [] }>();
 const statusFilter = ref("all");
+const switchingPlan = ref(false);
+
+const plans = [
+  { id: "free", label: "Free", price: "$0/bln", limit: "250 aktivasi · 1 produk" },
+  {
+    id: "indie_pro",
+    label: "Indie Pro",
+    price: "$29/bln",
+    limit: "2.500 aktivasi · Floating + Metering",
+  },
+  {
+    id: "scale",
+    label: "Scale",
+    price: "$99/bln",
+    limit: "15.000 aktivasi · Custom Domain + Reseller",
+  },
+  {
+    id: "enterprise",
+    label: "Enterprise",
+    price: "$399/bln",
+    limit: "Unlimited · SAML SSO + Self-Hosted",
+  },
+];
+
+async function selectPlan(planTier: string) {
+  switchingPlan.value = true;
+  try {
+    const res = await fetch("/v1/account/plan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ planTier }),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    emit("toast", `Paket akun diperbarui ke ${planTier.toUpperCase()}`);
+    emit("planUpdated");
+  } catch (e: any) {
+    emit("toast", e?.message || "Gagal memperbarui paket");
+  } finally {
+    switchingPlan.value = false;
+  }
+}
 
 function copyGlobalKey() {
   navigator.clipboard.writeText("trt_live_endpoint_session_auth");
@@ -78,14 +121,14 @@ function copyGlobalKey() {
     </div>
   </section>
 
-  <!-- PAYOUT -->
+  <!-- PAYOUT & LEDGER -->
   <section v-else-if="tab === 'payout'" class="space-y-6">
     <div class="border-b border-zinc-200 pb-4">
       <h1 class="text-lg font-semibold tracking-tight text-zinc-950">
         Payout &amp; Dual-Track Settlement
       </h1>
       <p class="mt-0.5 text-xs text-zinc-500">
-        Ringkasan konektor pembayaran lokal (IDR) dan global MoR (USD/EUR) yang aktif.
+        Konektor pembayaran lokal (IDR) &amp; global MoR (USD/EUR) serta ledger transaksi webhook.
       </p>
     </div>
 
@@ -107,15 +150,89 @@ function copyGlobalKey() {
         </span>
       </div>
     </div>
+
+    <div>
+      <h2 class="mb-3 text-xs font-semibold uppercase tracking-wider text-zinc-500">
+        Settlement Ledger ({{ (ledgerEntries || []).length }})
+      </h2>
+      <div class="overflow-x-auto border-y border-zinc-200">
+        <table class="w-full border-collapse text-left text-xs">
+          <thead>
+            <tr
+              class="border-b border-zinc-200 text-[11px] font-medium uppercase tracking-wider text-zinc-400"
+            >
+              <th class="px-2 py-2">Provider</th>
+              <th class="px-2 py-2">Event</th>
+              <th class="px-2 py-2">Email</th>
+              <th class="px-2 py-2">Lisensi</th>
+              <th class="px-2 py-2 text-right">Net</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-zinc-200/80">
+            <tr v-if="!ledgerEntries || ledgerEntries.length === 0">
+              <td colspan="5" class="px-2 py-6 text-center text-zinc-400">
+                Belum ada entri settlement dari webhook pembayaran.
+              </td>
+            </tr>
+            <tr v-for="e in ledgerEntries" :key="e.id" class="hover:bg-zinc-50">
+              <td class="px-2 py-2 font-mono uppercase text-zinc-950">{{ e.provider }}</td>
+              <td class="px-2 py-2 font-mono text-zinc-600">{{ e.eventType }}</td>
+              <td class="px-2 py-2 text-zinc-600">{{ e.customerEmail || "—" }}</td>
+              <td class="px-2 py-2 font-mono text-zinc-700">{{ e.licenseKey || "—" }}</td>
+              <td
+                class="px-2 py-2 text-right font-mono tabular-nums"
+                :class="e.netAmountCents < 0 ? 'text-rose-600' : 'text-emerald-700'"
+              >
+                {{ e.netAmountCents }} {{ e.currency }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
   </section>
 
   <!-- AKUN & BILLING -->
-  <section v-else class="max-w-2xl space-y-6">
+  <section v-else class="max-w-3xl space-y-6">
     <div class="border-b border-zinc-200 pb-4">
       <h1 class="text-lg font-semibold tracking-tight text-zinc-950">Akun &amp; Billing Tertaut</h1>
       <p class="mt-0.5 text-xs text-zinc-500">
-        Kelola paket langganan Tertaut dan informasi sesi akun.
+        Kelola paket langganan Tertaut, kuota aktivasi, dan informasi sesi akun.
       </p>
+    </div>
+
+    <div class="grid gap-3 sm:grid-cols-2">
+      <div
+        v-for="p in plans"
+        :key="p.id"
+        class="flex flex-col justify-between rounded border p-4 text-xs"
+        :class="
+          props.accountPlan?.planTier === p.id
+            ? 'border-zinc-950 bg-zinc-50'
+            : 'border-zinc-200 bg-white'
+        "
+      >
+        <div>
+          <div class="flex items-center justify-between">
+            <span class="font-semibold text-zinc-950">{{ p.label }}</span>
+            <span class="font-mono font-medium text-zinc-700">{{ p.price }}</span>
+          </div>
+          <p class="mt-1 text-[11px] text-zinc-500">{{ p.limit }}</p>
+        </div>
+        <button
+          type="button"
+          :disabled="switchingPlan || props.accountPlan?.planTier === p.id"
+          @click="selectPlan(p.id)"
+          class="mt-3 w-full rounded border px-2.5 py-1.5 text-[11px] font-medium transition-colors"
+          :class="
+            props.accountPlan?.planTier === p.id
+              ? 'border-zinc-950 bg-zinc-950 text-white'
+              : 'border-zinc-200 bg-white text-zinc-800 hover:bg-zinc-50'
+          "
+        >
+          {{ props.accountPlan?.planTier === p.id ? "Paket Aktif" : "Pilih Paket" }}
+        </button>
+      </div>
     </div>
 
     <div class="divide-y divide-zinc-200 border-b border-zinc-200 text-xs">
@@ -124,25 +241,19 @@ function copyGlobalKey() {
           <div class="font-medium text-zinc-950">Email Akun</div>
           <div class="mt-0.5 text-zinc-500">{{ userEmail || "Vendor Workspace" }}</div>
         </div>
-        <span class="font-mono font-medium text-emerald-700">TERAUTENTIKASI</span>
+        <span class="font-mono text-emerald-700">TERVERIFIKASI</span>
       </div>
       <div class="flex items-center justify-between py-3.5">
         <div>
-          <div class="font-medium text-zinc-950">Paket Saat Ini</div>
-          <div class="mt-0.5 text-zinc-500">Indie Pro ($29/bln — hingga 2.500 aktivasi aktif)</div>
-        </div>
-        <span class="font-mono font-medium text-emerald-700">AKTIF</span>
-      </div>
-      <div class="flex items-center justify-between gap-4 py-3.5">
-        <div class="min-w-0">
-          <div class="font-medium text-zinc-950">Auth Session Engine</div>
-          <div class="mt-0.5 truncate font-mono text-zinc-500">better-auth.rs (/api/auth/*)</div>
+          <div class="font-medium text-zinc-950">Sesi API Control Plane</div>
+          <div class="mt-0.5 font-mono text-zinc-500">better-auth cookie + Bearer</div>
         </div>
         <button
+          type="button"
           @click="copyGlobalKey"
-          class="shrink-0 rounded border border-zinc-200 px-2.5 py-1 text-zinc-700 hover:border-zinc-400"
+          class="rounded border border-zinc-200 px-2.5 py-1 text-xs hover:bg-zinc-50"
         >
-          Salin
+          Salin Info
         </button>
       </div>
     </div>

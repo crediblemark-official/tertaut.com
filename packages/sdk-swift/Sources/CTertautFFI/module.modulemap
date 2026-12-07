@@ -1,0 +1,5 @@
+module CTertautFFI {
+    header "../../../../crates/tertaut-ffi/include/tertaut.h"
+    link "tertaut_ffi"
+    export *
+}

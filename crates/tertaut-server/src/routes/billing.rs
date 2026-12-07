@@ -18,7 +18,9 @@ use crate::{
         billing_connectors::{
             BillingProvider, process_provider_webhook, verify_hmac_sha256_hex,
         },
+        email::send_license_delivery_email,
         package_proxy::proxy_package_request,
+        tier_guard::PlanTier,
     },
     state::AppState,
 };
@@ -82,6 +84,12 @@ pub async fn handle_billing_webhook(
         payload,
     )
     .await?;
+
+    if outcome.action == "issued" {
+        if let (Some(email), Some(key)) = (customer_email.as_deref(), outcome.license_key.as_deref()) {
+            let _ = send_license_delivery_email(&state.http, &state.config, email, &app_id, key).await;
+        }
+    }
 
     Ok(Json(serde_json::to_value(outcome).map_err(anyhow::Error::from)?))
 }
@@ -229,4 +237,137 @@ pub async fn handle_upsert_proxy_upstream(
     .await?;
 
     Ok(Json(json!({ "saved": true, "appId": req.app_id, "ecosystem": eco })))
+}
+
+pub async fn handle_get_account_plan(
+    session: CurrentSession<AppAuthSchema>,
+    State(state): State<AppState>,
+) -> Result<Json<Value>, AppError> {
+    let user_id = builder_uuid_from_session(&session).to_string();
+    let sub = sqlx::query(
+        "SELECT plan_tier, status, billing_provider FROM vendor_subscriptions WHERE user_id = $1",
+    )
+    .bind(&user_id)
+    .fetch_optional(&state.db)
+    .await?;
+
+    let raw_tier = sub.as_ref().map(|r| r.get::<String, _>("plan_tier"));
+    let tier = PlanTier::from_str_or_default(raw_tier.as_deref().or(Some("free")));
+    let status = sub
+        .as_ref()
+        .map(|r| r.get::<String, _>("status"))
+        .unwrap_or_else(|| "active".to_string());
+    let billing_provider = sub
+        .as_ref()
+        .and_then(|r| r.get::<Option<String>, _>("billing_provider"));
+
+    let active_activations: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM activations WHERE status = 'ACTIVE'",
+    )
+    .fetch_one(&state.db)
+    .await?;
+    let total_products: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM products")
+        .fetch_one(&state.db)
+        .await?;
+
+    Ok(Json(json!({
+        "planTier": tier,
+        "status": status,
+        "billingProvider": billing_provider,
+        "usage": {
+            "activeActivations": active_activations,
+            "maxActiveActivations": tier.max_active_activations(),
+            "productsCount": total_products,
+            "maxProducts": tier.max_products(),
+        },
+        "capabilities": {
+            "floating": tier.allows_floating(),
+            "customDomain": tier.allows_custom_domain(),
+            "resellerPortal": tier.allows_reseller_portal(),
+            "airgap": tier.allows_airgap(),
+        }
+    })))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateAccountPlanReq {
+    plan_tier: String,
+    billing_provider: Option<String>,
+}
+
+pub async fn handle_update_account_plan(
+    session: CurrentSession<AppAuthSchema>,
+    State(state): State<AppState>,
+    Json(req): Json<UpdateAccountPlanReq>,
+) -> Result<Json<Value>, AppError> {
+    let user_id = builder_uuid_from_session(&session).to_string();
+    let normalized = match req.plan_tier.trim().to_ascii_lowercase().as_str() {
+        "free" => "free",
+        "indie_pro" | "pro" | "indie" => "indie_pro",
+        "scale" => "scale",
+        "enterprise" => "enterprise",
+        other => return Err(AppError::BadRequest(format!("unsupported plan tier: {other}"))),
+    };
+
+    sqlx::query(
+        r#"
+        INSERT INTO vendor_subscriptions (user_id, plan_tier, status, billing_provider, updated_at)
+        VALUES ($1, $2, 'active', $3, NOW())
+        ON CONFLICT (user_id) DO UPDATE
+        SET plan_tier = EXCLUDED.plan_tier,
+            status = 'active',
+            billing_provider = COALESCE(EXCLUDED.billing_provider, vendor_subscriptions.billing_provider),
+            updated_at = NOW()
+        "#,
+    )
+    .bind(&user_id)
+    .bind(normalized)
+    .bind(req.billing_provider.as_deref())
+    .execute(&state.db)
+    .await?;
+
+    Ok(Json(json!({
+        "updated": true,
+        "planTier": normalized,
+        "status": "active"
+    })))
+}
+
+pub async fn handle_list_billing_ledger(
+    _session: CurrentSession<AppAuthSchema>,
+    State(state): State<AppState>,
+) -> Result<Json<Value>, AppError> {
+    let rows = sqlx::query(
+        r#"
+        SELECT id, app_id, provider, track, event_type, customer_email, gross_amount_cents, fee_cents, net_amount_cents, currency, license_key, created_at
+        FROM billing_ledger_entries
+        ORDER BY created_at DESC
+        LIMIT 100
+        "#,
+    )
+    .fetch_all(&state.db)
+    .await?;
+
+    let entries: Vec<Value> = rows
+        .into_iter()
+        .map(|r| {
+            json!({
+                "id": r.get::<Uuid, _>("id").to_string(),
+                "appId": r.get::<String, _>("app_id"),
+                "provider": r.get::<String, _>("provider"),
+                "track": r.get::<String, _>("track"),
+                "eventType": r.get::<String, _>("event_type"),
+                "customerEmail": r.get::<Option<String>, _>("customer_email"),
+                "grossAmountCents": r.get::<i64, _>("gross_amount_cents"),
+                "feeCents": r.get::<i64, _>("fee_cents"),
+                "netAmountCents": r.get::<i64, _>("net_amount_cents"),
+                "currency": r.get::<String, _>("currency"),
+                "licenseKey": r.get::<Option<String>, _>("license_key"),
+                "createdAt": r.get::<chrono::DateTime<chrono::Utc>, _>("created_at").to_rfc3339(),
+            })
+        })
+        .collect();
+
+    Ok(Json(json!({ "entries": entries })))
 }

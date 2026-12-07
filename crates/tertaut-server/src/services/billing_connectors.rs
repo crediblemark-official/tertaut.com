@@ -75,6 +75,52 @@ pub struct WebhookOutcome {
     pub license_key: Option<String>,
 }
 
+async fn record_ledger_entry(
+    db: &PgPool,
+    app_id: &str,
+    provider: BillingProvider,
+    event_type: &str,
+    customer_email: &str,
+    payload: &Value,
+    license_key: &str,
+    sign: i64,
+    external_event_id: &str,
+) {
+    let gross_cents = payload
+        .pointer("/data/amount")
+        .or_else(|| payload.get("amount"))
+        .and_then(|v| v.as_i64())
+        .unwrap_or(0)
+        .abs()
+        * sign;
+    let currency = payload
+        .pointer("/data/currency")
+        .or_else(|| payload.get("currency"))
+        .and_then(|v| v.as_str())
+        .unwrap_or(if provider.track() == "local_id" { "IDR" } else { "USD" })
+        .to_ascii_uppercase();
+
+    let _ = sqlx::query(
+        r#"
+        INSERT INTO billing_ledger_entries
+            (id, app_id, provider, track, event_type, customer_email, gross_amount_cents, fee_cents, net_amount_cents, currency, license_key, external_event_id)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, 0, $7, $8, $9, $10)
+        "#,
+    )
+    .bind(Uuid::now_v7())
+    .bind(app_id)
+    .bind(provider.as_str())
+    .bind(provider.track())
+    .bind(event_type)
+    .bind(customer_email)
+    .bind(gross_cents)
+    .bind(&currency)
+    .bind(license_key)
+    .bind(external_event_id)
+    .execute(db)
+    .await;
+}
+
 pub async fn process_provider_webhook(
     db: &PgPool,
     provider: BillingProvider,
@@ -139,6 +185,19 @@ pub async fn process_provider_webhook(
         .execute(db)
         .await?;
 
+        record_ledger_entry(
+            db,
+            app_id,
+            provider,
+            event_type,
+            email,
+            &payload,
+            &license_key,
+            1,
+            external_event_id,
+        )
+        .await;
+
         let _ = record_audit_log(
             db,
             "billing_webhook",
@@ -181,6 +240,19 @@ pub async fn process_provider_webhook(
             if let Some(r) = row {
                 let lic_id: String = r.get("id");
                 let key: String = r.get("license_key");
+                record_ledger_entry(
+                    db,
+                    app_id,
+                    provider,
+                    event_type,
+                    email,
+                    &payload,
+                    &key,
+                    -1,
+                    external_event_id,
+                )
+                .await;
+
                 let _ = record_audit_log(
                     db,
                     "billing_webhook",
