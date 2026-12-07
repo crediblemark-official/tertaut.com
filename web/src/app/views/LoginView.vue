@@ -9,32 +9,44 @@ const mode = ref<"signin" | "signup">("signin");
 const name = ref("");
 const email = ref("");
 const password = ref("");
+const showPassword = ref(false);
 const loading = ref(false);
 const error = ref("");
 
+function sanitizeRedirect(raw: unknown): string {
+  if (typeof raw !== "string") return "/dashboard/products";
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.startsWith("/\\")) {
+    return "/dashboard/products";
+  }
+  return trimmed;
+}
+
 async function submit() {
-  loading.value = true;
   error.value = "";
+  if (mode.value === "signup" && password.value.length < 8) {
+    error.value = "Password minimal 8 karakter.";
+    return;
+  }
+  loading.value = true;
   try {
     if (mode.value === "signin") {
       const { error: err } = await authClient.signIn.email({
-        email: email.value,
+        email: email.value.trim(),
         password: password.value,
       });
-      if (err) throw new Error(err.message || "Gagal masuk");
+      if (err) throw new Error(err.message || "Email atau password salah");
     } else {
       const { error: err } = await authClient.signUp.email({
-        name: name.value,
-        email: email.value,
+        name: name.value.trim(),
+        email: email.value.trim(),
         password: password.value,
       });
-      if (err) throw new Error(err.message || "Gagal mendaftar");
+      if (err) throw new Error(err.message || "Gagal mendaftar akun");
     }
-    const redirectTo =
-      typeof route.query.redirect === "string" ? route.query.redirect : "/dashboard/";
-    await router.push(redirectTo);
+    await router.push(sanitizeRedirect(route.query.redirect));
   } catch (e: any) {
-    error.value = e.message;
+    error.value = e?.message || "Gagal memproses autentikasi";
   } finally {
     loading.value = false;
   }
@@ -42,76 +54,107 @@ async function submit() {
 </script>
 
 <template>
-  <div class="flex min-h-screen items-center justify-center sm:px-4">
-    <div class="w-full max-w-sm border-y border-slate-200 bg-white p-6 sm:rounded-xl sm:border">
-      <div class="mb-6 flex items-center justify-between">
-        <a href="/" class="flex items-center gap-2 font-semibold text-slate-900">
+  <div class="flex min-h-screen items-center justify-center bg-[#FAF8F5] px-4 py-10">
+    <div class="brutal-card w-full max-w-sm p-6">
+      <div class="mb-6 flex items-center justify-between border-b border-zinc-900/15 pb-4">
+        <a href="/" class="flex items-center gap-2 font-semibold text-zinc-950">
           <span
-            class="flex h-6 w-6 items-center justify-center rounded bg-slate-900 text-xs font-bold text-amber-400"
+            class="flex h-7 w-7 items-center justify-center border-2 border-zinc-950 bg-amber-300 text-xs font-bold text-zinc-950 shadow-[2px_2px_0_#09090b]"
             >T</span
           >
           <span>Tertaut</span>
         </a>
-        <span class="font-mono text-[11px] text-slate-500">better-auth.rs</span>
+        <span class="brutal-badge-beta">CONSOLE</span>
       </div>
 
-      <h1 class="text-xl font-bold text-slate-900">
-        {{ mode === "signin" ? "Masuk ke Dashboard" : "Buat Akun Vendor" }}
+      <h1 class="text-xl font-bold tracking-tight text-zinc-950">
+        {{ mode === "signin" ? "Masuk ke Console" : "Buat Akun Vendor" }}
       </h1>
+      <p class="mt-1 text-xs text-zinc-600">
+        {{
+          mode === "signin"
+            ? "Kelola produk, lisensi Ed25519, dan payout MoR Anda."
+            : "Mulai gratis — tidak perlu kartu kredit."
+        }}
+      </p>
 
       <div role="alert" aria-live="polite">
         <div
           v-if="error"
-          class="mt-4 rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-700"
+          class="mt-4 border-2 border-rose-600 bg-rose-50 p-3 text-xs font-medium text-rose-800"
         >
           {{ error }}
         </div>
       </div>
 
       <form @submit.prevent="submit" class="mt-5 space-y-4">
-        <label v-if="mode === 'signup'" class="block text-xs font-medium text-slate-700">
-          Nama
+        <div v-if="mode === 'signup'">
+          <label for="login-name" class="mb-1 block text-xs font-semibold text-zinc-800">
+            Nama Lengkap / Studio
+          </label>
           <input
+            id="login-name"
             v-model="name"
             type="text"
             required
-            class="mt-1 min-h-[44px] w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            autocomplete="name"
+            class="brutal-input min-h-[44px] text-sm"
           />
-        </label>
-        <label class="block text-xs font-medium text-slate-700">
-          Email
+        </div>
+        <div>
+          <label for="login-email" class="mb-1 block text-xs font-semibold text-zinc-800">
+            Email
+          </label>
           <input
+            id="login-email"
             v-model="email"
             type="email"
             required
-            class="mt-1 min-h-[44px] w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            autocomplete="email"
+            class="brutal-input min-h-[44px] text-sm"
           />
-        </label>
-        <label class="block text-xs font-medium text-slate-700">
-          Password
-          <input
-            v-model="password"
-            type="password"
-            required
-            class="mt-1 min-h-[44px] w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          />
-        </label>
-        <button
-          type="submit"
-          :disabled="loading"
-          class="min-h-[44px] w-full rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
-        >
-          {{ loading ? "Memproses..." : mode === "signin" ? "Masuk" : "Daftar" }}
+        </div>
+        <div>
+          <label for="login-password" class="mb-1 block text-xs font-semibold text-zinc-800">
+            Password
+          </label>
+          <div class="relative">
+            <input
+              id="login-password"
+              v-model="password"
+              :type="showPassword ? 'text' : 'password'"
+              required
+              :minlength="mode === 'signup' ? 8 : undefined"
+              :autocomplete="mode === 'signin' ? 'current-password' : 'new-password'"
+              class="brutal-input min-h-[44px] pr-16 text-sm"
+            />
+            <button
+              type="button"
+              @click="showPassword = !showPassword"
+              class="absolute inset-y-0 right-0 flex items-center px-3 font-mono text-[11px] font-semibold text-zinc-600 hover:text-zinc-950"
+            >
+              {{ showPassword ? "Tutup" : "Lihat" }}
+            </button>
+          </div>
+          <p v-if="mode === 'signup'" class="mt-1 text-[11px] text-zinc-500">Minimal 8 karakter.</p>
+        </div>
+        <button type="submit" :disabled="loading" class="brutal-btn min-h-[44px] w-full text-sm">
+          {{ loading ? "Memproses..." : mode === "signin" ? "Masuk ke Console" : "Daftar Akun" }}
         </button>
       </form>
 
-      <button
-        type="button"
-        @click="mode = mode === 'signin' ? 'signup' : 'signin'"
-        class="mt-4 min-h-[44px] w-full text-center text-xs text-slate-600 underline"
-      >
-        {{ mode === "signin" ? "Belum punya akun? Daftar" : "Sudah punya akun? Masuk" }}
-      </button>
+      <div class="mt-5 border-t border-zinc-900/15 pt-4 text-center">
+        <button
+          type="button"
+          @click="
+            mode = mode === 'signin' ? 'signup' : 'signin';
+            error = '';
+          "
+          class="min-h-[44px] w-full text-xs font-medium text-zinc-700 underline hover:text-zinc-950"
+        >
+          {{ mode === "signin" ? "Belum punya akun? Daftar gratis" : "Sudah punya akun? Masuk" }}
+        </button>
+      </div>
     </div>
   </div>
 </template>

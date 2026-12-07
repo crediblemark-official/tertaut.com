@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
-use sqlx::PgPool;
+use sqlx::{PgPool, Row};
+use uuid::Uuid;
 
 use crate::error::AppError;
 
@@ -14,11 +15,11 @@ pub enum PlanTier {
 
 impl PlanTier {
     pub fn from_str_or_default(raw: Option<&str>) -> Self {
-        match raw.unwrap_or("enterprise").to_ascii_lowercase().as_str() {
-            "free" => Self::Free,
+        match raw.unwrap_or("free").trim().to_ascii_lowercase().as_str() {
             "indie_pro" | "pro" | "indie" => Self::IndiePro,
             "scale" => Self::Scale,
-            _ => Self::Enterprise,
+            "enterprise" => Self::Enterprise,
+            _ => Self::Free,
         }
     }
 
@@ -52,6 +53,51 @@ impl PlanTier {
 
     pub fn allows_airgap(self) -> bool {
         matches!(self, PlanTier::Scale | PlanTier::Enterprise)
+    }
+}
+
+pub async fn resolve_vendor_tier(db: &PgPool, builder_id: Uuid) -> Result<PlanTier, AppError> {
+    let row = sqlx::query(
+        "SELECT plan_tier, status FROM vendor_subscriptions WHERE user_id = $1 LIMIT 1",
+    )
+    .bind(builder_id.to_string())
+    .fetch_optional(db)
+    .await?;
+
+    let Some(r) = row else {
+        return Ok(PlanTier::Free);
+    };
+    let status: String = r.get("status");
+    if !status.eq_ignore_ascii_case("active") {
+        return Ok(PlanTier::Free);
+    }
+    let raw: String = r.get("plan_tier");
+    Ok(PlanTier::from_str_or_default(Some(&raw)))
+}
+
+pub async fn resolve_app_owner_tier(db: &PgPool, app_id: &str) -> Result<PlanTier, AppError> {
+    let row = sqlx::query(
+        r#"
+        SELECT vs.plan_tier, vs.status
+        FROM projects p
+        LEFT JOIN vendor_subscriptions vs ON vs.user_id = p.builder_id::text
+        WHERE p.id = $1
+        LIMIT 1
+        "#,
+    )
+    .bind(app_id)
+    .fetch_optional(db)
+    .await?;
+
+    let Some(r) = row else {
+        return Ok(PlanTier::Free);
+    };
+    let status: Option<String> = r.get("status");
+    let raw: Option<String> = r.get("plan_tier");
+    if status.as_deref().map(|s| s.eq_ignore_ascii_case("active")).unwrap_or(false) {
+        Ok(PlanTier::from_str_or_default(raw.as_deref()))
+    } else {
+        Ok(PlanTier::Free)
     }
 }
 
@@ -96,7 +142,7 @@ pub fn enforce_feature_tier(tier: PlanTier, feature: &str) -> Result<(), AppErro
     Ok(())
 }
 
-pub async fn check_product_quota(db: &PgPool, builder_id: uuid::Uuid, tier: PlanTier) -> Result<(), AppError> {
+pub async fn check_product_quota(db: &PgPool, builder_id: Uuid, tier: PlanTier) -> Result<(), AppError> {
     let Some(limit) = tier.max_products() else {
         return Ok(());
     };
@@ -117,7 +163,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn tier_limits_match_blueprint() {
+    fn tier_limits_and_safe_default_match_blueprint() {
+        assert_eq!(PlanTier::from_str_or_default(None), PlanTier::Free);
+        assert_eq!(PlanTier::from_str_or_default(Some("unknown_tier")), PlanTier::Free);
+        assert_eq!(PlanTier::from_str_or_default(Some("enterprise")), PlanTier::Enterprise);
         assert_eq!(PlanTier::Free.max_active_activations(), Some(250));
         assert_eq!(PlanTier::Free.max_products(), Some(1));
         assert!(!PlanTier::Free.allows_floating());

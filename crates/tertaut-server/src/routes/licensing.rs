@@ -3,25 +3,27 @@ use axum::{
     extract::{Path, Query, State},
     http::HeaderMap,
 };
+use better_auth::integrations::axum::CurrentSession;
 use serde::Deserialize;
 use serde_json::{Value, json};
+use sqlx::Row;
 use tertaut_core::UsageMeterBatch;
 
 use crate::{
     auth::AppAuthSchema,
     error::AppError,
+    routes::products::{assert_product_owner, resolve_builder_id},
     services::{
         licensing::{
             ActivateRequest, FloatingHeartbeatRequest, FloatingReleaseRequest, activate_license,
             airgap_exchange, ensure_product_signing_key, floating_heartbeat, floating_release,
             sync_metering_batch,
         },
-        tier_guard::{PlanTier, enforce_feature_tier},
+        outbound_webhooks::dispatch_outbound_event,
+        tier_guard::{enforce_feature_tier, resolve_app_owner_tier},
     },
     state::AppState,
 };
-use better_auth::integrations::axum::CurrentSession;
-use sqlx::Row;
 
 pub async fn handle_activate(
     State(state): State<AppState>,
@@ -33,6 +35,13 @@ pub async fn handle_activate(
         .and_then(|v| v.to_str().ok())
         .map(|s| s.split(',').next().unwrap_or(s).trim().to_string());
     let resp = activate_license(&state.db, req, ip).await?;
+    dispatch_outbound_event(
+        state.db.clone(),
+        state.http.clone(),
+        resp.app_id.clone(),
+        "license.activated".into(),
+        json!({ "licenseId": resp.license_id }),
+    );
     Ok(Json(serde_json::to_value(resp).map_err(anyhow::Error::from)?))
 }
 
@@ -41,10 +50,17 @@ pub async fn handle_floating_heartbeat(
     headers: HeaderMap,
     Json(req): Json<FloatingHeartbeatRequest>,
 ) -> Result<Json<Value>, AppError> {
-    let tier = PlanTier::from_str_or_default(
-        headers.get("x-tertaut-tier").and_then(|v| v.to_str().ok()),
-    );
-    enforce_feature_tier(tier, "floating")?;
+    let app_id: Option<String> =
+        sqlx::query_scalar("SELECT app_id FROM licenses WHERE license_key = $1 LIMIT 1")
+            .bind(req.license_key.trim())
+            .fetch_optional(&state.db)
+            .await?;
+
+    if let Some(aid) = &app_id {
+        let tier = resolve_app_owner_tier(&state.db, aid).await?;
+        enforce_feature_tier(tier, "floating")?;
+    }
+
     let ip = headers
         .get("x-forwarded-for")
         .and_then(|v| v.to_str().ok())
@@ -65,24 +81,38 @@ pub async fn handle_floating_release(
 #[serde(rename_all = "camelCase")]
 pub struct AirGapExchangeReq {
     challenge_token: String,
-    plan_tier: Option<String>,
 }
 
 pub async fn handle_airgap_exchange(
     State(state): State<AppState>,
     Json(req): Json<AirGapExchangeReq>,
 ) -> Result<Json<Value>, AppError> {
-    let tier = PlanTier::from_str_or_default(req.plan_tier.as_deref());
-    enforce_feature_tier(tier, "airgap")?;
+    let challenge = tertaut_core::AirGapChallenge::decode_token(&req.challenge_token)?;
+    let app_id: Option<String> =
+        sqlx::query_scalar("SELECT app_id FROM licenses WHERE license_key = $1 LIMIT 1")
+            .bind(challenge.license_key.trim())
+            .fetch_optional(&state.db)
+            .await?;
+    if let Some(aid) = &app_id {
+        let tier = resolve_app_owner_tier(&state.db, aid).await?;
+        enforce_feature_tier(tier, "airgap")?;
+    }
+
     let response_token = airgap_exchange(&state.db, &req.challenge_token).await?;
     Ok(Json(json!({ "responseToken": response_token })))
 }
 
 pub async fn handle_metering_sync(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Json(batch): Json<UsageMeterBatch>,
 ) -> Result<Json<Value>, AppError> {
-    let synced = sync_metering_batch(&state.db, batch).await?;
+    let key = headers
+        .get("x-tertaut-license-key")
+        .and_then(|v| v.to_str().ok())
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    let synced = sync_metering_batch(&state.db, batch, key).await?;
     Ok(Json(json!({ "ok": true, "syncedEvents": synced })))
 }
 
@@ -93,21 +123,37 @@ pub struct MeteringSummaryQuery {
 }
 
 pub async fn handle_metering_summary(
-    _session: CurrentSession<AppAuthSchema>,
+    session: CurrentSession<AppAuthSchema>,
     State(state): State<AppState>,
     Query(q): Query<MeteringSummaryQuery>,
 ) -> Result<Json<Value>, AppError> {
-    let rows = if let Some(aid) = q.app_id {
+    let builder_id = resolve_builder_id(&state.db, &session).await?;
+    let rows = if let Some(aid) = q.app_id.as_deref().filter(|s| !s.trim().is_empty()) {
+        assert_product_owner(&state.db, builder_id, aid).await?;
         sqlx::query(
-            "SELECT metric_key, SUM(delta)::BIGINT AS total_usage, COUNT(*)::BIGINT AS event_count FROM usage_metering_records WHERE app_id = $1 GROUP BY metric_key ORDER BY total_usage DESC",
+            r#"
+            SELECT u.metric_key, SUM(u.delta)::BIGINT AS total_usage, COUNT(*)::BIGINT AS event_count
+            FROM usage_metering_records u
+            WHERE u.app_id = $1
+            GROUP BY u.metric_key
+            ORDER BY total_usage DESC
+            "#,
         )
         .bind(aid)
         .fetch_all(&state.db)
         .await?
     } else {
         sqlx::query(
-            "SELECT metric_key, SUM(delta)::BIGINT AS total_usage, COUNT(*)::BIGINT AS event_count FROM usage_metering_records GROUP BY metric_key ORDER BY total_usage DESC",
+            r#"
+            SELECT u.metric_key, SUM(u.delta)::BIGINT AS total_usage, COUNT(*)::BIGINT AS event_count
+            FROM usage_metering_records u
+            JOIN projects p ON p.id = u.app_id
+            WHERE p.builder_id = $1
+            GROUP BY u.metric_key
+            ORDER BY total_usage DESC
+            "#,
         )
+        .bind(builder_id)
         .fetch_all(&state.db)
         .await?
     };

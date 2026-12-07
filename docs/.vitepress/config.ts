@@ -16,17 +16,16 @@ export default defineConfig({
     logo: "/docs/brand.svg",
     nav: [
       { text: "Beranda", link: "/" },
+      { text: "Panduan Developer", link: "/guide/developer-guide" },
       { text: "Mulai Cepat", link: "/guide/getting-started" },
       { text: "SDK Klien", link: "/api/sdk" },
       { text: "API Backend (S2S)", link: "/api/server-to-server" },
-      { text: "Kepatuhan Hukum (ID)", link: "/legal/compliance" },
-      { text: "API Playground (Swagger)", link: "https://tertaut.com/swagger", target: "_blank" },
-      { text: "llms.txt", link: "/docs/llms.txt", target: "_blank" },
     ],
     sidebar: [
       {
-        text: "Langkah Awal",
+        text: "Panduan Utama v3",
         items: [
+          { text: "Panduan Fitur & Integrasi", link: "/guide/developer-guide" },
           { text: "Pengenalan", link: "/" },
           { text: "Panduan Mulai Cepat", link: "/guide/getting-started" },
           { text: "Konfigurasi .env Klien", link: "/guide/environment" },

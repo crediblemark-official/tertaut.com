@@ -113,29 +113,56 @@ pub fn collect_hardware_signals() -> HardwareSignals {
 
     #[cfg(target_os = "macos")]
     let (motherboard_uuid, cpu_id, disk_serial, machine_id) = {
-        let mid = std::process::Command::new("ioreg")
+        let ioreg_out = std::process::Command::new("ioreg")
             .args(["-rd1", "-c", "IOPlatformExpertDevice"])
+            .output()
+            .ok()
+            .and_then(|o| String::from_utf8(o.stdout).ok());
+        let uuid = ioreg_out.as_deref().and_then(|txt| {
+            txt.lines()
+                .find(|l| l.contains("IOPlatformUUID"))
+                .and_then(|l| l.split('"').nth(3))
+                .map(|s| s.to_string())
+        });
+        let serial = ioreg_out.as_deref().and_then(|txt| {
+            txt.lines()
+                .find(|l| l.contains("IOPlatformSerialNumber"))
+                .and_then(|l| l.split('"').nth(3))
+                .map(|s| s.to_string())
+        });
+        (serial, Some("apple-darwin".into()), None, uuid)
+    };
+
+    #[cfg(target_os = "windows")]
+    let (motherboard_uuid, cpu_id, disk_serial, machine_id) = {
+        let mb = std::process::Command::new("powershell")
+            .args([
+                "-NoProfile",
+                "-Command",
+                "(Get-CimInstance -ClassName Win32_ComputerSystemProduct).UUID",
+            ])
+            .output()
+            .ok()
+            .and_then(|o| String::from_utf8(o.stdout).ok())
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty());
+        let mid = std::process::Command::new("reg")
+            .args([
+                "query",
+                r"HKLM\SOFTWARE\Microsoft\Cryptography",
+                "/v",
+                "MachineGuid",
+            ])
             .output()
             .ok()
             .and_then(|o| String::from_utf8(o.stdout).ok())
             .and_then(|txt| {
                 txt.lines()
-                    .find(|l| l.contains("IOPlatformUUID"))
-                    .and_then(|l| l.split('"').nth(3))
+                    .find(|l| l.contains("MachineGuid"))
+                    .and_then(|l| l.split_whitespace().last())
                     .map(|s| s.to_string())
             });
-        (mid.clone(), Some("apple-darwin".into()), None, mid)
-    };
-
-    #[cfg(target_os = "windows")]
-    let (motherboard_uuid, cpu_id, disk_serial, machine_id) = {
-        let mb = std::process::Command::new("wmic")
-            .args(["csproduct", "get", "UUID"])
-            .output()
-            .ok()
-            .and_then(|o| String::from_utf8(o.stdout).ok())
-            .and_then(|txt| txt.lines().nth(1).map(|s| s.trim().to_string()));
-        (mb.clone(), None, None, mb)
+        (mb, None, None, mid)
     };
 
     #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
@@ -148,5 +175,86 @@ pub fn collect_hardware_signals() -> HardwareSignals {
         disk_serial,
         machine_id,
         os_family,
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct VmDetectionResult {
+    pub is_virtual_machine: bool,
+    pub hypervisor_hint: Option<String>,
+}
+
+const VM_SIGNATURES: &[(&str, &str)] = &[
+    ("qemu", "QEMU"),
+    ("kvm", "KVM"),
+    ("vmware", "VMware"),
+    ("virtualbox", "VirtualBox"),
+    ("vbox", "VirtualBox"),
+    ("microsoft corporation", "Hyper-V"),
+    ("hyper-v", "Hyper-V"),
+    ("xen", "Xen"),
+    ("parallels", "Parallels"),
+    ("bhyve", "bhyve"),
+    ("bochs", "Bochs"),
+];
+
+/// Detects common virtual machine / hypervisor signatures from hardware signals and OS DMI hints.
+pub fn detect_virtual_machine(signals: &HardwareSignals) -> VmDetectionResult {
+    let mut haystack = String::new();
+    for field in [
+        signals.motherboard_uuid.as_deref(),
+        signals.cpu_id.as_deref(),
+        signals.disk_serial.as_deref(),
+        signals.machine_id.as_deref(),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        haystack.push(' ');
+        haystack.push_str(&field.to_ascii_lowercase());
+    }
+
+    #[cfg(target_os = "linux")]
+    for dmi_path in [
+        "/sys/class/dmi/id/sys_vendor",
+        "/sys/class/dmi/id/product_name",
+        "/sys/class/dmi/id/board_vendor",
+    ] {
+        if let Ok(val) = std::fs::read_to_string(dmi_path) {
+            haystack.push(' ');
+            haystack.push_str(&val.to_ascii_lowercase());
+        }
+    }
+
+    for (needle, label) in VM_SIGNATURES {
+        if haystack.contains(needle) {
+            return VmDetectionResult {
+                is_virtual_machine: true,
+                hypervisor_hint: Some((*label).to_string()),
+            };
+        }
+    }
+
+    VmDetectionResult {
+        is_virtual_machine: false,
+        hypervisor_hint: None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn detects_vm_signatures_when_present() {
+        let vm = detect_virtual_machine(&HardwareSignals {
+            motherboard_uuid: Some("VMware-56 4d".into()),
+            cpu_id: Some("QEMU Virtual CPU".into()),
+            disk_serial: None,
+            machine_id: None,
+            os_family: "linux".into(),
+        });
+        assert!(vm.is_virtual_machine);
+        assert!(vm.hypervisor_hint.is_some());
     }
 }

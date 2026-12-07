@@ -51,8 +51,6 @@ pub struct ImportLicensesResult {
     pub source: String,
 }
 
-/// 1-Click Migrator: preserves original license keys from Lemon Squeezy, Polar.sh, and Keygen
-/// so existing end-users do not need to re-register or change keys.
 pub async fn import_legacy_licenses(
     db: &PgPool,
     req: ImportLicensesRequest,
@@ -61,7 +59,12 @@ pub async fn import_legacy_licenses(
     let mut skipped_existing = 0usize;
 
     for rec in req.records {
+        let trimmed_key = rec.license_key.trim();
+        if trimmed_key.is_empty() {
+            continue;
+        }
         let lic_id = format!("lic_{}", Uuid::now_v7());
+        let lease_uuid = Uuid::new_v5(&Uuid::NAMESPACE_OID, lic_id.as_bytes());
         let status = match rec.status.as_deref().unwrap_or("ACTIVE").to_ascii_uppercase().as_str() {
             "REVOKED" | "DISABLED" => "REVOKED",
             "EXPIRED" => "EXPIRED",
@@ -72,20 +75,21 @@ pub async fn import_legacy_licenses(
 
         let affected = sqlx::query(
             r#"
-            INSERT INTO licenses (id, app_id, mode, license_key, customer_email, status, max_seats, expires_at, features, imported_from)
-            VALUES ($1, $2, 'live', $3, $4, $5, $6, $7, $8, $9)
+            INSERT INTO licenses (id, app_id, mode, license_key, customer_email, status, max_seats, expires_at, features, imported_from, lease_uuid)
+            VALUES ($1, $2, 'live', $3, $4, $5, $6, $7, $8, $9, $10)
             ON CONFLICT (license_key) DO NOTHING
             "#,
         )
         .bind(&lic_id)
         .bind(&req.app_id)
-        .bind(rec.license_key.trim())
-        .bind(rec.customer_email.trim())
+        .bind(trimmed_key)
+        .bind(rec.customer_email.trim().to_ascii_lowercase())
         .bind(status)
         .bind(max_seats)
         .bind(rec.expires_at)
         .bind(features)
         .bind(req.source.as_str())
+        .bind(lease_uuid)
         .execute(db)
         .await?
         .rows_affected();
@@ -129,91 +133,128 @@ pub struct PullMigrateRequest {
     pub account_id: Option<String>,
 }
 
-/// Fetches existing license keys directly from Lemon Squeezy, Polar.sh, or Keygen APIs
-/// and imports them via `import_legacy_licenses` without changing key strings.
+fn validate_account_id(raw: &str) -> Result<&str, AppError> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty()
+        || trimmed.len() > 128
+        || !trimmed
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    {
+        return Err(AppError::BadRequest("invalid Keygen accountId format".into()));
+    }
+    Ok(trimmed)
+}
+
 pub async fn pull_and_import_legacy_licenses(
     db: &PgPool,
     http: &reqwest::Client,
     req: PullMigrateRequest,
 ) -> Result<ImportLicensesResult, AppError> {
-    let url = match req.source {
-        MigrationSource::LemonSqueezy => "https://api.lemonsqueezy.com/v1/license-keys?page[size]=100".to_string(),
-        MigrationSource::Polar => "https://api.polar.sh/v1/license-keys?limit=100".to_string(),
-        MigrationSource::Keygen => {
-            let acc = req
-                .account_id
-                .as_deref()
-                .ok_or_else(|| AppError::BadRequest("account_id is required for Keygen pull".into()))?;
-            format!("https://api.keygen.sh/v1/accounts/{acc}/licenses?limit=100")
+    let mut records = Vec::new();
+    let max_pages = 10usize;
+
+    for page in 1..=max_pages {
+        let url = match req.source {
+            MigrationSource::LemonSqueezy => {
+                format!("https://api.lemonsqueezy.com/v1/license-keys?page[size]=100&page[number]={page}")
+            }
+            MigrationSource::Polar => {
+                format!("https://api.polar.sh/v1/license-keys?limit=100&page={page}")
+            }
+            MigrationSource::Keygen => {
+                let acc = req
+                    .account_id
+                    .as_deref()
+                    .ok_or_else(|| AppError::BadRequest("account_id is required for Keygen pull".into()))?;
+                let safe_acc = validate_account_id(acc)?;
+                format!("https://api.keygen.sh/v1/accounts/{safe_acc}/licenses?page[size]=100&page[number]={page}")
+            }
+        };
+
+        let resp = http
+            .get(&url)
+            .bearer_auth(req.api_token.trim())
+            .header("accept", "application/json")
+            .send()
+            .await
+            .map_err(|e| AppError::Internal(anyhow::anyhow!("migrator upstream request failed: {e}")))?;
+
+        if !resp.status().is_success() {
+            let status = resp.status();
+            let text = resp.text().await.unwrap_or_default();
+            return Err(AppError::BadRequest(format!(
+                "upstream migrator API returned {status}: {text}"
+            )));
         }
-    };
 
-    let resp = http
-        .get(&url)
-        .bearer_auth(req.api_token.trim())
-        .header("accept", "application/json")
-        .send()
-        .await
-        .map_err(|e| AppError::Internal(anyhow::anyhow!("migrator upstream request failed: {e}")))?;
+        let body: Value = resp
+            .json()
+            .await
+            .map_err(|e| AppError::Internal(anyhow::anyhow!("invalid JSON from upstream migrator: {e}")))?;
 
-    if !resp.status().is_success() {
-        let status = resp.status();
-        let text = resp.text().await.unwrap_or_default();
-        return Err(AppError::BadRequest(format!(
-            "upstream migrator API returned {status}: {text}"
-        )));
-    }
+        let items = body
+            .get("data")
+            .or_else(|| body.get("items"))
+            .and_then(|v| v.as_array())
+            .cloned()
+            .unwrap_or_default();
 
-    let body: Value = resp
-        .json()
-        .await
-        .map_err(|e| AppError::Internal(anyhow::anyhow!("invalid JSON from upstream migrator: {e}")))?;
-
-    let items = body
-        .get("data")
-        .or_else(|| body.get("items"))
-        .and_then(|v| v.as_array())
-        .cloned()
-        .unwrap_or_default();
-
-    let mut records = Vec::with_capacity(items.len());
-    for item in items {
-        let attrs = item.get("attributes").unwrap_or(&item);
-        let key = attrs
-            .get("key")
-            .and_then(|v| v.as_str())
-            .unwrap_or("")
-            .trim()
-            .to_string();
-        if key.is_empty() {
-            continue;
+        if items.is_empty() {
+            break;
         }
-        let email = attrs
-            .get("user_email")
-            .or_else(|| attrs.get("customer_email"))
-            .or_else(|| attrs.get("email"))
-            .and_then(|v| v.as_str())
-            .unwrap_or("migrated@example.com")
-            .to_string();
-        let status = attrs
-            .get("status")
-            .and_then(|v| v.as_str())
-            .map(|s| s.to_string());
-        let max_seats = attrs
-            .get("activation_limit")
-            .or_else(|| attrs.get("limit_activations"))
-            .or_else(|| attrs.get("maxMachines"))
-            .and_then(|v| v.as_i64())
-            .map(|n| n as i32);
 
-        records.push(ImportedLicenseRecord {
-            license_key: key,
-            customer_email: email,
-            status,
-            max_seats,
-            expires_at: None,
-            features: None,
-        });
+        let page_len = items.len();
+        for item in items {
+            let attrs = item.get("attributes").unwrap_or(&item);
+            let key = attrs
+                .get("key")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .trim()
+                .to_string();
+            if key.is_empty() {
+                continue;
+            }
+            let email = attrs
+                .get("user_email")
+                .or_else(|| attrs.get("customer_email"))
+                .or_else(|| attrs.get("email"))
+                .and_then(|v| v.as_str())
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| format!("migrated+{}@tertaut.local", req.source.as_str()));
+            let status = attrs
+                .get("status")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string());
+            let max_seats = attrs
+                .get("activation_limit")
+                .or_else(|| attrs.get("limit_activations"))
+                .or_else(|| attrs.get("maxMachines"))
+                .and_then(|v| v.as_i64())
+                .map(|n| n as i32);
+            let expires_at = attrs
+                .get("expires_at")
+                .or_else(|| attrs.get("expiry"))
+                .and_then(|v| v.as_str())
+                .and_then(|s| DateTime::parse_from_rfc3339(s).ok())
+                .map(|dt| dt.with_timezone(&Utc));
+            let features = attrs.get("metadata").cloned();
+
+            records.push(ImportedLicenseRecord {
+                license_key: key,
+                customer_email: email,
+                status,
+                max_seats,
+                expires_at,
+                features,
+            });
+        }
+
+        if page_len < 100 {
+            break;
+        }
     }
 
     import_legacy_licenses(

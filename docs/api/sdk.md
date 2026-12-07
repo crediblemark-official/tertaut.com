@@ -1,448 +1,102 @@
-# SDK @tertaut/sdk
+# Ekosistem SDK Tertaut (v3.0)
 
-SDK ringan (**~16 KB minified, ~5 KB gzipped, zero dependency**, `fetch`-based) untuk
-tertaut.com: checkout Merchant-of-Record (MoR) dinamis dan universal licensing.
+Tertaut menyediakan SDK untuk verifikasi **Ed25519 offline (`<1 ms`)**, fingerprinting perangkat (**HWID**), aktivasi, dan local-first usage metering di berbagai platform.
 
-Berjalan di **Browser**, **Chrome Extension**, **Desktop (Tauri/Electron)**, **Node.js / Bun**, dan **React Native**.
-
-> Untuk API Server-to-Server lewat HTTP langsung (tanpa SDK), lihat **[Server-to-Server API](/api/server-to-server)**.
+> Untuk panggilan HTTP langsung dari backend Anda, lihat **[Server-to-Server API](/api/server-to-server)**.
 
 ---
 
-## Instalasi
+## Ringkasan Paket SDK
+
+| Bahasa / Platform               | Lokasi di Repo                            | Mekanisme Kriptografi                                     |
+| :------------------------------ | :---------------------------------------- | :-------------------------------------------------------- |
+| **Rust (Native)**               | `crates/tertaut-sdk`                      | `tertaut-core` (`ed25519-dalek` + `blake3`)               |
+| **Tauri v2 Plugin**             | `crates/tauri-plugin-tertaut`             | Membungkus `tertaut-sdk` + `app_data_dir` lease cache     |
+| **TypeScript / Node / Browser** | `packages/sdk` (`@tertaut/sdk`)           | WebCrypto `crypto.subtle` (`verifyEd25519LeaseOffline`)   |
+| **Python 3.10+**                | `packages/sdk-python`                     | `cryptography` Ed25519 + `blake2b` HWID                   |
+| **JVM / Kotlin / Android**      | `packages/sdk-jvm`                        | JDK 17+ `java.security` Ed25519 (zero dependency)         |
+| **C ABI & C++17 / JUCE**        | `crates/tertaut-ffi` + `packages/sdk-cpp` | `libtertaut_ffi` (`cdylib` / `staticlib`) + `tertaut.hpp` |
+| **Go (cgo)**                    | `packages/sdk-go`                         | Link statis ke `libtertaut_ffi.a`                         |
+| **C# / .NET 8**                 | `packages/sdk-dotnet`                     | P/Invoke ke `tertaut_ffi`                                 |
+| **Swift (macOS / iOS)**         | `packages/sdk-swift`                      | `CTertautFFI` modulemap ke `tertaut_ffi`                  |
+
+---
+
+## 1. TypeScript / JavaScript (`@tertaut/sdk`)
+
+Verifikasi Signed Lease Ed25519 secara offline tanpa dependensi eksternal menggunakan WebCrypto:
+
+```ts
+import { verifyEd25519LeaseOffline } from "@tertaut/sdk";
+
+const result = await verifyEd25519LeaseOffline(signedLease, {
+  publicKeyB64: "BASE64_ED25519_PUBLIC_KEY",
+  currentHwid: "hwid_device_hash",
+});
+
+if (!result.valid) {
+  throw new Error(`Lisensi ditolak: ${result.reason}`);
+}
+```
+
+---
+
+## 2. Rust (`tertaut-sdk`) & Tauri v2 (`tauri-plugin-tertaut`)
+
+```rust
+use tertaut_sdk::{TertautClient, TertautConfig};
+
+let client = TertautClient::new(TertautConfig {
+    server_url: "https://api.tertaut.id".into(),
+    product_id: "app_studio_pro".into(),
+    public_key_b64: "BASE64_ED25519_PUBLIC_KEY".into(),
+});
+
+let hwid = client.fingerprint_current_device();
+let activated = client.activate("TT-XXXX-XXXX-XXXX", Some(&hwid.primary_hash), Some("My-PC")).await?;
+let verified = client.verify_offline(&activated.signed_lease, Some(hwid.primary_hash), None)?;
+```
+
+Untuk aplikasi Tauri v2, daftarkan `tauri_plugin_tertaut::init(config)` di `src-tauri/src/main.rs` dan panggil `activateLicense()` / `verifyCachedLicense()` dari frontend melalui `crates/tauri-plugin-tertaut/guest-js/index.ts`. Lihat contoh lengkap di `examples/tauri-vue-tertaut/`.
+
+---
+
+## 3. Python (`packages/sdk-python`)
+
+```python
+from tertaut import TertautClient, TertautConfig
+
+client = TertautClient(TertautConfig(
+    server_url="https://api.tertaut.id",
+    product_id="app_studio_pro",
+    public_key_b64="BASE64_ED25519_PUBLIC_KEY",
+))
+
+res = client.activate("TT-XXXX-XXXX-XXXX")
+verified = client.verify_offline(res["signedLease"], current_hwid=client.fingerprint_current_device())
+```
+
+---
+
+## 4. JVM / Kotlin / Android (`packages/sdk-jvm`)
+
+```java
+import com.tertaut.sdk.TertautOfflineVerifier;
+
+var res = TertautOfflineVerifier.verifyOffline(lease, publicKeyB64, currentHwid, null, null);
+if (!res.valid()) {
+    throw new SecurityException("Invalid license: " + res.reason());
+}
+```
+
+---
+
+## 5. C++17 / JUCE, Go, C#/.NET, & Swift (via `tertaut-ffi`)
+
+Build pustaka C ABI terlebih dahulu:
 
 ```bash
-npm install @tertaut/sdk
-# bun add @tertaut/sdk
-# pnpm add @tertaut/sdk
+cargo build --release -p tertaut-ffi
 ```
 
-## Inisialisasi
-
-```ts
-import { Tertaut } from "@tertaut/sdk";
-
-const tertaut = new Tertaut({
-  apiKey: "tt_live_xxx", // publishable: tt_live_ (produksi) / tt_test_ (sandbox)
-  baseUrl: "https://tertaut.com",
-  appId: "app_xxx",
-});
-```
-
-| Properti    | Wajib | Catatan                                                            |
-| ----------- | ----- | ------------------------------------------------------------------ |
-| `apiKey`    | ✅    | `tt_live_…`, `tt_test_…` (publishable) atau `tt_secret_…` (server) |
-| `baseUrl`   | ✅    | `http(s)://…`; trailing `/` dibuang otomatis                       |
-| `appId`     | ✅*   | Wajib kecuali `apiKey` berupa `tt_secret_…`                        |
-| `timeoutMs` | —     | Default `15000`                                                    |
-
-`tertaut.environment` diturunkan dari prefiks `apiKey`:
-`tt_live_` → `"production"`, `tt_test_` → `"sandbox"`, `tt_secret_` → `"server"`.
-
-### Environment client
-
-SDK **tidak** membaca variabel environment secara otomatis — ketiga nilai wajib
-di-inject eksplisit ke konstruktor. Penjelasan & contoh per framework (Vite,
-Next.js, SvelteKit, Node/Bun) ada di **[Environment Client](/guide/environment)**.
-
-**Keamanan:** ketiga nilai ini bersifat publik dan aman di-commit ke frontend
-(pola publishable key). **Jangan pernah** menaruh `tt_secret_…` di env browser —
-secret hanya untuk backend dan endpoint `/api/v1/s2s`.
-
----
-
-## Penanganan error
-
-Semua metode melempar subclass `TertautError` ketika server merespons HTTP
-`>= 400`, sehingga Anda bisa bercabang via `instanceof`:
-
-```ts
-import {
-  TertautError,
-  TertautRateLimitError,
-  LicenseExpiredError,
-  LicenseRevokedError,
-  SeatLimitExceededError,
-  HeartbeatLeaseError,
-  VersionFloorError,
-} from "@tertaut/sdk";
-
-try {
-  await tertaut.licensing.activate({ licenseKey, hwid });
-} catch (err) {
-  if (err instanceof SeatLimitExceededError) {
-    // Semua perangkat sudah memakai kuota seat — tunggu lease lain kadaluwarsa
-  } else if (err instanceof VersionFloorError) {
-    console.warn("Upgrade ke versi", err.details.minVersion);
-  } else if (err instanceof TertautRateLimitError) {
-    await sleep((err.retryAfter ?? 60) * 1000);
-  } else if (err instanceof TertautError) {
-    console.error(err.code, err.status, err.message);
-  }
-}
-```
-
-Semua kelas menurunkan `TertautError` yang punya `code`, `status`, dan `details`
-(payload respons mentah).
-
-> **Penting:** respons `2xx` yang berisi `valid:false` atau `success:false`
-> **tidak** dilempar — itu jawaban bisnis yang sah (mis. perangkat belum
-> diaktivasi), bukan kegagalan transport. Periksa `result.valid` seperti biasa.
-
-### Tabel pemetaan error
-
-| Kode dari server                                                                                                                                                                    | Kelas SDK                | HTTP   |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ | ------ |
-| `TOKEN_EXPIRED`, `LICENSE_EXPIRED`, `EXPIRED`                                                                                                                                       | `LicenseExpiredError`    | 403    |
-| `TOKEN_REVOKED`, `LICENSE_REVOKED`, `REVOKED`                                                                                                                                       | `LicenseRevokedError`    | 403    |
-| `SEAT_FULL`                                                                                                                                                                         | `SeatLimitExceededError` | 403    |
-| `LEASE_MISMATCH` (heartbeat), `LEASE_STALE` (verify)                                                                                                                                | `HeartbeatLeaseError`    | 409    |
-| `APP_VERSION_TOO_OLD`                                                                                                                                                               | `VersionFloorError`      | 403    |
-| `RATE_LIMITED`, `RATE_LIMIT_EXCEEDED`, `DAILY_TOKEN_LIMIT_EXCEEDED`                                                                                                                 | `TertautRateLimitError`  | 429    |
-| `LICENSE_NOT_FOUND`, `APP_MISMATCH`, `HARDWARE_MISMATCH`, `DEVICE_NOT_ACTIVATED`, `PLATFORM_MISMATCH`, `HWID_REQUIRED`, `COUPON_EXHAUSTED`, `APP_SUSPENDED`, `BUILDER_SUSPENDED`, … | `TertautError`           | varies |
-
-> Catatan: `LEASE_EXPIRED` dan `LEASE_INVALID` **tidak pernah** dikirim server
-> sebagai kode respons. Kode lease yang nyata adalah `LEASE_MISMATCH` dan
-> `LEASE_STALE`.
-
-### Rate limit
-
-Dihitung per IP dengan fixed window. exceeded → HTTP `429` + `TertautRateLimitError`.
-
-| Endpoint                               | Batas       |
-| -------------------------------------- | ----------- |
-| `POST /licensing/activate`             | 60 / menit  |
-| `POST /licensing/validate`             | 120 / menit |
-| `POST /licensing/verify`               | 120 / menit |
-| `POST /licensing/deactivate`           | 30 / menit  |
-| `POST /licensing/heartbeat`            | 120 / menit |
-| `POST /licensing/verify-offline-token` | 120 / menit |
-| `POST /checkout/session`               | 60 / menit  |
-| `GET /checkout/status/:txId`           | 120 / menit |
-
-> Validasi lisensi yang dilakukan setiap heartbeat **harus** tetap di bawah 120/menit.
-> Pada interval 60 detik Anda aman dengan margin jauh.
-
----
-
-## Checkout (Merchant of Record)
-
-```ts
-const { checkoutUrl, transactionId, ticket } = await tertaut.checkout({
-  amount: 49000,
-  customerEmail: "pembeli@example.com",
-  redirectUrl: "https://app.example.com/thanks",
-});
-// browser → redirect otomatis ke halaman bayar
-```
-
-| Opsi                                               | Tipe                                                                                                              |
-| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `customerEmail`                                    | **wajib** (string)                                                                                                |
-| `amount`                                           | number — opsional; harga produk tetap otoritatif                                                                  |
-| `buyerEmail`                                       | string — alias `customerEmail`                                                                                    |
-| `appSlug` / `slug`                                 | string — alternatif bila `appId` tidak dikonfigurasi                                                              |
-| `grantDays`                                        | number (default `30`)                                                                                             |
-| `redirectUrl`                                      | string                                                                                                            |
-| `couponCode`                                       | string                                                                                                            |
-| `customAmount`                                     | number — hanya untuk produk harga bebas                                                                           |
-| `paymentGateway`                                   | string                                                                                                            |
-| `paymentRail`                                      | `"qris" \| "va" \| "ewallet" \| "card" \| "retail"` — ketersediaan bergantung gateway aktif, lihat tabel di bawah |
-| `preferredPaymentChannel`                          | string — alias `paymentRail`                                                                                      |
-| `vaBank`, `bank`, `ewalletChannel`, `retailOutlet` | string                                                                                                            |
-| `customerName`                                     | string — nama pembeli/pelanggan untuk faktur & receipt email                                                      |
-| `metadata`                                         | object — data kustom SaaS (mis. `userId`, `tier`, `seats`) yang diteruskan ke webhook                             |
-| `autoRedirect`                                     | boolean (default `true`) — bila `false`, SDK tidak otomatis redirect ke `window.location.href`                    |
-| `startTrial` / `isTrial`                           | boolean — free trial bila produk punya periode                                                                    |
-
-**Simpan `ticket`.** Ticket HMAC berumur 45 menit dan dibutuhkan untuk polling
-status pembayaran serta mengambil faktur.
-
-### Ketersediaan `paymentRail` per gateway
-
-Pembayaran riil diproses melalui Xendit. Rail yang tersedia mengikuti kanal aktif pada akun Xendit; ambil daftar melalui `/api/v1/checkout/channels`. Tertaut Sandbox (Simulasi), atau Sandbox Tertaut, menyediakan simulasi tanpa uang riil.
-
-Rail yang diterima: `qris`, `va`, `ewallet`, `card`, dan `retail`. Bila tidak diisi, server memakai rail default produk. Permintaan gateway yang sudah dihapus ditolak.
-
-### Status pembayaran & delivery akses digital
-
-```ts
-const status = await tertaut.getPaymentStatus(transactionId, ticket);
-// tanpa ticket yang valid, server hanya mengembalikan ringkasan minimal
-// { success, transactionId, paymentStatus }
-// dengan ticket valid pada status PAID, server menyertakan payload delivery:
-if (status.paymentStatus === "PAID" && status.delivery) {
-  if (status.delivery.apiAccess?.apiKey) {
-    console.log("Customer API Key:", status.delivery.apiAccess.apiKey);
-  }
-  if (status.delivery.fileDownload?.downloadUrl) {
-    console.log("Download File:", status.delivery.fileDownload.downloadUrl);
-  }
-}
-```
-
-### Validasi kupon & kanal pembayaran
-
-```ts
-// Validasi kupon sebelum checkout
-const couponResult = await tertaut.validateCoupon({
-  couponCode: "DISKON50",
-  amount: 100_000,
-});
-if (couponResult.valid) {
-  console.log("Diskon:", couponResult.discountPercent, "%");
-}
-
-// Ambil daftar kanal pembayaran aktif
-const channels = await tertaut.getPaymentChannels();
-console.log("Active channels:", channels.channels);
-```
-
-### Free trial
-
-Bila produk punya `trialPeriodDays > 0` dan Anda mengirim `startTrial: true`, server
-menerbitkan lisensi langsung tanpa pembayaran:
-
-```ts
-const res = await tertaut.checkout({ customerEmail, startTrial: true });
-if (res.isTrial) console.log("Lisensi:", res.licenseKey, "sampai", res.expiresAt);
-```
-
----
-
-## Lisensi
-
-| Metode                               | Request ke                                    | Opsi                                                                 |
-| ------------------------------------ | --------------------------------------------- | -------------------------------------------------------------------- |
-| `licensing.activate`                 | `POST /api/v1/licensing/activate`             | `{ licenseKey, hwid, deviceName? }` — `appId` dari klien             |
-| `licensing.validate`                 | `POST /api/v1/licensing/validate`             | `{ licenseKey, hardwareId?, appVersion?, platform? }`                |
-| `licensing.verify`                   | `POST /api/v1/licensing/verify`               | `{ licenseKey, hwid?, appVersion? }`                                 |
-| `licensing.entitlements`             | `POST /api/v1/licensing/verify`               | `{ licenseKey, hwid?, appVersion? }` → feature flags + version floor |
-| `licensing.deactivate`               | `POST /api/v1/licensing/deactivate`           | `{ licenseKey, hwid }`                                               |
-| `licensing.heartbeat`                | `POST /api/v1/licensing/heartbeat`            | `{ licenseKey, hwid, leaseKey, deviceName? }`                        |
-| `licensing.verifyApiKey`             | `POST /api/v1/licensing/api-key/verify`       | `(apiKey)` — customer key `tt_cust_…`                                |
-| `licensing.verifyOfflineToken`       | lokal, tanpa request                          | `(token, { publicKeyJwk?, jwksUrl?, appVersion? })`                  |
-| `licensing.verifyOfflineTokenOnline` | `POST /api/v1/licensing/verify-offline-token` | `(token)` — cek revoke & status terkini                              |
-| `licensing.getJwks`                  | `GET /.well-known/jwks.json`                  | —                                                                    |
-
-### Aktivasi & validasi
-
-```ts
-const { success, data } = await tertaut.licensing.activate({
-  licenseKey: "TT-...",
-  hwid: "device-xxxx",
-  deviceName: "MacBook Pro",
-});
-// data.licenseToken  → token offline Ed25519
-// data.seatsUsed / data.maxSeats → pemakaian seat
-// data.leaseKey     → hanya untuk lisensi floating
-
-const check = await tertaut.licensing.validate({ licenseKey, hardwareId: hwid });
-// → { valid, status, expiresAt, offlineGraceToken, entitlements, licenseVersion }
-
-const v = await tertaut.licensing.verify({ licenseKey, hwid });
-// → { valid, status, gracePeriodRemainingDays, entitlements, licenseVersion }
-
-await tertaut.licensing.deactivate({ licenseKey, hwid });
-```
-
-> **Simpan `offlineGraceToken` hasil `validate()`.** Setiap validasi online
-> melakukan rotasi token; token sebelumnya otomatis masuk JTI denylist. Kalau
-> Anda menyimpan token lama, verifikasi offline berikutnya akan gagal.
-
-### Entitlements & version floor
-
-```ts
-const ent = await tertaut.licensing.entitlements({ licenseKey, hwid, appVersion: "2.3.0" });
-
-if (ent.valid) {
-  if (ent.hasFeature("ai-4k")) enable4K();
-  const maxUsers = ent.getFeature("max_users", 5);
-  console.log(maxUsers, ent.licenseVersion);
-}
-```
-
-Builder dapat menetapkan `min_version` per lisensi. Bila `appVersion` klien lebih
-lama, server membalas `403` + `APP_VERSION_TOO_OLD` (dilempar sebagai
-`VersionFloorError`, `err.details.minVersion` berisi versi minimum) — baik saat
-validasi online maupun saat verifikasi token offline secara lokal.
-
-### Verifikasi token offline
-
-```ts
-// Lokal — Ed25519, tanpa internet, tapi tidak tahu revoke terbaru
-const offline = await tertaut.licensing.verifyOfflineToken(data.licenseToken, {
-  appVersion: "2.3.0", // opsional: taremi bila di bawah version floor
-});
-if (offline.valid) console.log(offline.claims);
-
-// Online — cek JTI denylist + status lisensi terkini di server
-const fresh = await tertaut.licensing.verifyOfflineTokenOnline(data.licenseToken);
-if (!fresh.valid) {
-  // token sudah dicabut / kedaluwarsa / lisensi tidak ada
-}
-```
-
-Public key diambil otomatis dari `{baseUrl}/.well-known/jwks.json`; cache sendiri
-lalu kirim lewat `publicKeyJwk` untuk Hemat request.
-
-### Customer API key
-
-Saat checkout, server menerbitkan customer API key (`tt_cust_…`) secara
-otomatis. Verifikasinya:
-
-```ts
-const res = await tertaut.licensing.verifyApiKey("tt_cust_xxx");
-// → { success, valid, status, appId, customerEmail, expiresAt }
-```
-
-### Smart dual-mode check
-
-```ts
-const result = await tertaut.licensing.check({
-  licenseKey,
-  hwid,
-  appVersion: "2.3.0",
-  offlineToken: cachedToken, // dipakai kalau server tidak dapat dihubungi
-  allowOfflineFallback: true, // default true
-});
-
-if (result.valid) {
-  console.log(result.source); // "online" | "offline"
-  if (result.hasFeature("ai-assistant")) enableAssistant();
-}
-```
-
-Bila server tidak dapat dihubungi dan tidak ada `offlineToken`, hasilnya
-`valid: false` dengan `reason: "SERVER_UNREACHABLE_NO_OFFLINE_TOKEN"` — bukan
-throw.
-
-### Floating license (lease & heartbeat)
-
-Lisensi floating memakai **seat rolling**: `activate` menyewa seat dengan lease
-TTL. Klien **wajib** mengirim `heartbeat` berkala agar lease tetap hidup — jika
-berhenti, lease lepas dan slot dipakai perangkat lain.
-
-Server mengembalikan konfigurasi lease pada respons `activate`, jadi Anda tidak
-perlu menebak intervalnya:
-
-```ts
-const { data } = await tertaut.licensing.activate({ licenseKey, hwid, deviceName });
-
-if (data.floating) {
-  console.log("Lease TTL:", data.leaseTtlSeconds, "detik");
-  console.log("Heartbeat setiap:", data.heartbeatIntervalSeconds, "detik");
-
-  const session = tertaut.licensing.startHeartbeatSession({
-    licenseKey,
-    hwid,
-    leaseKey: data.leaseKey!,
-    intervalSeconds: data.heartbeatIntervalSeconds,
-    onSuccess: (res) => console.log("Lease berlaku sampai", res.expiresAt),
-    onLeaseExpired: (err) => showReactivationPrompt(),
-    onError: (err) => console.warn("Heartbeat bermasalah:", err.message),
-  });
-
-  window.addEventListener("beforeunload", () => session.stop());
-}
-```
-
-Atau manual:
-
-```ts
-const beat = await tertaut.licensing.heartbeat({ licenseKey, hwid, leaseKey });
-// → { success, floating, leaseKey, leaseExpiresAt, lastHeartbeatAt, seatsUsed, status }
-// SDK menormalisasi `leaseExpiresAt` juga ke `expiresAt` demi kompatibilitas.
-```
-
-- `409` + `reason: "LEASE_MISMATCH"` → lease sudah tidak valid untuk perangkat ini.
-  `startHeartbeatSession` otomatis memanggil `onLeaseExpired` lalu menghentikan loop.
-- `LEASE_STALE` pada `verify`/`validate` → lease lama masih tercatat tapi kedaluwarsa.
-- Heartbeat pada lisensi **non-floating** diterima (`floating: false`) tanpa mengelola lease.
-
----
-
-## Server-to-Server (backend)
-
-Semua metode di bawah memakai `Authorization: Bearer tt_secret_…` dan **hanya
-paling aman dipanggil dari backend**.
-
-```ts
-const admin = new Tertaut({
-  apiKey: "tt_secret_xxxx",
-  baseUrl: "https://tertaut.com",
-  // appId opsional; dipakai sebagai nilai default bila tidak diberikan per-request
-});
-```
-
-| Anggota                          | Endpoint                                      |
-| -------------------------------- | --------------------------------------------- |
-| `s2s.info()`                     | `GET /api/v1/s2s`                             |
-| `s2s.apps.list(mode?)`           | `GET /api/v1/s2s/apps`                        |
-| `s2s.apps.get(appId)`            | `GET /api/v1/s2s/apps/:appId`                 |
-| `s2s.licenses.list(filter?)`     | `GET /api/v1/s2s/licenses`                    |
-| `s2s.licenses.issue(options)`    | `POST /api/v1/s2s/licenses/issue`             |
-| `s2s.licenses.issueBatch(opts)`  | `POST /api/v1/s2s/licenses/issue-batch`       |
-| `s2s.licenses.revoke(opts)`      | `POST /api/v1/s2s/licenses/revoke`            |
-| `s2s.licenses.revokeBatch(opts)` | `POST /api/v1/s2s/licenses/revoke-batch`      |
-| `s2s.licenses.seats(licenseKey)` | `GET /api/v1/s2s/licenses/seats`              |
-| `s2s.licenses.releaseSeat(opts)` | `POST /api/v1/s2s/licenses/seat/release`      |
-| `s2s.licenses.recover(key)`      | `POST /api/v1/s2s/licenses/recover`           |
-| `s2s.licenses.transfer(opts)`    | `POST /api/v1/s2s/licenses/transfer`          |
-| `s2s.licenses.events(filter?)`   | `GET /api/v1/s2s/licenses/events`             |
-| `s2s.webhooks.list()`            | `GET /api/v1/s2s/webhooks`                    |
-| `s2s.webhooks.create(opts)`      | `POST /api/v1/s2s/webhooks`                   |
-| `s2s.webhooks.update(id, patch)` | `PATCH /api/v1/s2s/webhooks/:id`              |
-| `s2s.webhooks.delete(id)`        | `DELETE /api/v1/s2s/webhooks/:id`             |
-| `s2s.webhooks.rotateSecret(id)`  | `POST /api/v1/s2s/webhooks/:id/rotate-secret` |
-| `s2s.webhooks.test(id)`          | `POST /api/v1/s2s/webhooks/:id/test`          |
-
-```ts
-const { license } = await admin.s2s.licenses.issue({
-  appId: "app_xxx",
-  customerEmail: "user@example.com",
-  grantDays: 365,
-  features: { "ai-4k": true, max_users: 50 },
-});
-
-const batch = await admin.s2s.licenses.issueBatch({
-  appId: "app_xxx",
-  items: [{ customerEmail: "a@x.com" }, { customerEmail: "b@x.com", grantDays: 90 }],
-});
-// → { success, issued, failed, licenses, errors }   (maks 200 item per request)
-```
-
----
-
-## Webhook
-
-Verifikasi signature HMAC-SHA256 secara universal (Web Crypto, tanpa dependensi):
-
-```ts
-const isValid = await Tertaut.verifyWebhookSignature(
-  rawBodyString, // body mentah, apa adanya sebelum di-parse
-  headers["x-tertaut-signature"], // "hmac-sha256=<hex>"
-  webhookSecret
-);
-```
-
-Perbandingan dilakukan secara constant-time. Prefix `hmac-sha256=` opsional.
-Kesalahan konfigurasi secret akan menghasilkan `false`, bukan exception.
-
-Event yang tersedia: `payment.success`, `payment.failed`, `license.issued`,
-`license.activated`, `license.deactivated`, `license.seat_full`, `license.revoked`,
-`license.expired`, `license.renewed`, `license.transferred`, `license.unbound`.
-
----
-
-## Ringkasan modul
-
-| Anggota                           | Modul                                                  |
-| --------------------------------- | ------------------------------------------------------ |
-| `checkout(options)`               | Hosted checkout MoR                                    |
-| `getPaymentStatus(txId, ticket?)` | Status pembayaran MoR                                  |
-| `validateCoupon(options)`         | Validasi kode kupon sebelum checkout                   |
-| `getPaymentChannels()`            | Ambil daftar kanal pembayaran aktif                    |
-| `licensing.*`                     | Siklus hidup lisensi, seat, lease & verifikasi offline |
-| `s2s.*`                           | Admin API backend (secret key)                         |
-| `Tertaut.verifyWebhookSignature`  | Verifikasi HMAC webhook                                |
+Lalu gunakan header `crates/tertaut-ffi/include/tertaut.h` (atau wrapper `packages/sdk-cpp`, `packages/sdk-go`, `packages/sdk-dotnet`, `packages/sdk-swift`).

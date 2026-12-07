@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
 import AppIcon from "./AppIcon.vue";
+import { apiJson, copyText, extractApiError } from "../lib/api";
 
 interface ActivationItem {
   id: string;
@@ -19,8 +20,12 @@ interface LicenseItem {
   activations: ActivationItem[];
 }
 
+const PORTAL_TOKEN_KEY = "tertaut_portal_session_token";
+const PORTAL_EMAIL_KEY = "tertaut_portal_session_email";
+
 const email = ref("");
 const token = ref("");
+const sessionToken = ref("");
 const step = ref<"request" | "verify" | "portal">("request");
 const loading = ref(false);
 const message = ref("");
@@ -32,12 +37,6 @@ const copiedKeyId = ref<string | null>(null);
 
 onMounted(async () => {
   try {
-    const params = new URLSearchParams(window.location.search);
-    const urlTok = params.get("token");
-    if (urlTok) {
-      token.value = urlTok;
-      step.value = "verify";
-    }
     const res = await fetch("/v1/portal/branding");
     if (res.ok) {
       const data = await res.json();
@@ -48,14 +47,51 @@ onMounted(async () => {
   } catch {
     // ignore branding fallback
   }
+
+  const params = new URLSearchParams(window.location.search);
+  const urlTok = params.get("token")?.trim();
+  if (urlTok) {
+    token.value = urlTok;
+    step.value = "verify";
+    await verifyToken();
+    return;
+  }
+
+  const savedTok = sessionStorage.getItem(PORTAL_TOKEN_KEY) || "";
+  const savedEmail = sessionStorage.getItem(PORTAL_EMAIL_KEY) || "";
+  if (savedTok) {
+    sessionToken.value = savedTok;
+    email.value = savedEmail;
+    await restoreSession(savedTok);
+  }
 });
 
+async function restoreSession(tok: string) {
+  loading.value = true;
+  try {
+    const data = await apiJson<any>("/v1/portal/licenses", {
+      headers: { Authorization: `Bearer ${tok}` },
+    });
+    email.value = data.email || email.value;
+    licenses.value = data.licenses || [];
+    step.value = "portal";
+  } catch {
+    sessionStorage.removeItem(PORTAL_TOKEN_KEY);
+    sessionStorage.removeItem(PORTAL_EMAIL_KEY);
+    sessionToken.value = "";
+    step.value = "request";
+  } finally {
+    loading.value = false;
+  }
+}
+
 async function copyKey(id: string, key: string) {
-  await navigator.clipboard.writeText(key);
-  copiedKeyId.value = id;
-  setTimeout(() => {
-    if (copiedKeyId.value === id) copiedKeyId.value = null;
-  }, 1500);
+  if (await copyText(key)) {
+    copiedKeyId.value = id;
+    setTimeout(() => {
+      if (copiedKeyId.value === id) copiedKeyId.value = null;
+    }, 1500);
+  }
 }
 
 async function requestMagicLink() {
@@ -63,20 +99,18 @@ async function requestMagicLink() {
   error.value = "";
   message.value = "";
   try {
-    const res = await fetch("/v1/portal/magic-link", {
+    const data = await apiJson<any>("/v1/portal/magic-link", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: email.value }),
+      body: JSON.stringify({ email: email.value.trim() }),
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data?.error?.message || "Gagal mengirim magic link");
     step.value = "verify";
     message.value = data.devToken
-      ? `Dev token: ${data.devToken}`
-      : "Magic link telah dikirim ke email Anda.";
+      ? `Token sandbox: ${data.devToken}`
+      : "Tautan masuk telah dikirim ke email Anda.";
     if (data.devToken) token.value = data.devToken;
   } catch (e: any) {
-    error.value = e.message;
+    error.value = extractApiError(e?.message, "Gagal mengirim tautan masuk");
   } finally {
     loading.value = false;
   }
@@ -85,18 +119,26 @@ async function requestMagicLink() {
 async function verifyToken() {
   loading.value = true;
   error.value = "";
+  message.value = "";
   try {
-    const res = await fetch("/v1/portal/verify", {
+    const data = await apiJson<any>("/v1/portal/verify", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token: token.value }),
+      body: JSON.stringify({ token: token.value.trim() }),
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data?.error?.message || "Token tidak valid");
+    email.value = data.email || email.value;
+    sessionToken.value = data.portalSessionToken || "";
     licenses.value = data.licenses || [];
+    if (sessionToken.value) {
+      sessionStorage.setItem(PORTAL_TOKEN_KEY, sessionToken.value);
+      sessionStorage.setItem(PORTAL_EMAIL_KEY, email.value);
+    }
+    if (window.location.search.includes("token=")) {
+      window.history.replaceState({}, "", "/portal/");
+    }
     step.value = "portal";
   } catch (e: any) {
-    error.value = e.message;
+    error.value = extractApiError(e?.message, "Token tidak valid atau kedaluwarsa");
   } finally {
     loading.value = false;
   }
@@ -106,11 +148,10 @@ async function unlinkDevice(activationId: string) {
   loading.value = true;
   error.value = "";
   try {
-    const res = await fetch(`/v1/portal/activations/${encodeURIComponent(activationId)}`, {
+    await apiJson(`/v1/portal/activations/${encodeURIComponent(activationId)}`, {
       method: "DELETE",
+      headers: { Authorization: `Bearer ${sessionToken.value}` },
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data?.error?.message || "Gagal melepas perangkat");
     licenses.value = licenses.value.map((lic) => ({
       ...lic,
       activations: lic.activations.filter((a) => a.id !== activationId),
@@ -118,39 +159,81 @@ async function unlinkDevice(activationId: string) {
     confirmUnlinkId.value = null;
     message.value = "Ikatan perangkat berhasil dilepas.";
   } catch (e: any) {
-    error.value = e.message;
+    error.value = extractApiError(e?.message, "Gagal melepas perangkat");
   } finally {
     loading.value = false;
+  }
+}
+
+async function logoutPortal() {
+  if (sessionToken.value) {
+    try {
+      await fetch("/v1/portal/logout", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${sessionToken.value}` },
+      });
+    } catch {
+      // ignore
+    }
+  }
+  sessionStorage.removeItem(PORTAL_TOKEN_KEY);
+  sessionStorage.removeItem(PORTAL_EMAIL_KEY);
+  sessionToken.value = "";
+  licenses.value = [];
+  token.value = "";
+  message.value = "";
+  error.value = "";
+  step.value = "request";
+}
+
+function statusBadgeClass(status: string): string {
+  switch ((status || "").toUpperCase()) {
+    case "ACTIVE":
+      return "border-zinc-950 bg-emerald-200 text-zinc-950";
+    case "REVOKED":
+      return "border-zinc-950 bg-rose-200 text-rose-950";
+    default:
+      return "border-zinc-950 bg-amber-200 text-zinc-950";
   }
 }
 </script>
 
 <template>
-  <section class="mx-auto max-w-3xl py-10 sm:px-6 sm:py-16">
-    <div class="px-4 sm:px-0">
-      <p class="font-mono text-xs font-semibold uppercase tracking-widest text-amber-700">
-        {{ brandName ? `${brandName} — Customer Portal` : "Self-Serve Customer Portal" }}
-      </p>
-      <h1 class="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-        Kelola Lisensi &amp; Perangkat Anda
-      </h1>
-      <p class="mt-2 text-sm text-slate-600">
-        Masuk via Magic-Link untuk melihat perangkat aktif, memindahkan lisensi, atau melepas ikatan
-        HWID secara mandiri.
-      </p>
+  <section class="mx-auto max-w-3xl px-4 py-10 sm:px-6 sm:py-14">
+    <div class="flex flex-wrap items-start justify-between gap-4 border-b border-zinc-900/15 pb-6">
+      <div>
+        <p class="font-mono text-xs font-bold uppercase tracking-widest text-amber-700">
+          {{ brandName ? `${brandName} — Customer Portal` : "Self-Serve Customer Portal" }}
+        </p>
+        <h1 class="mt-1.5 text-2xl font-bold tracking-tight text-zinc-950 sm:text-3xl">
+          Kelola Lisensi &amp; Perangkat Anda
+        </h1>
+        <p class="mt-1.5 text-sm text-zinc-600">
+          Masuk via Magic-Link untuk melihat perangkat aktif, memindahkan lisensi, atau melepas
+          ikatan HWID secara mandiri.
+        </p>
+      </div>
+      <button
+        v-if="step === 'portal'"
+        type="button"
+        @click="logoutPortal"
+        class="brutal-btn-secondary min-h-[44px]"
+      >
+        Keluar Portal
+      </button>
     </div>
 
-    <div role="status" aria-live="polite" class="mt-6 px-4 sm:px-0">
+    <div role="status" aria-live="polite" class="mt-6 space-y-2">
       <div
         v-if="error"
-        class="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+        class="flex items-center gap-2 border-2 border-rose-600 bg-rose-50 p-3 text-sm text-rose-800"
       >
         <AppIcon name="alert" :size="16" />
         <span>{{ error }}</span>
       </div>
       <div
         v-if="message"
-        class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800"
+        class="border-2 border-zinc-950 bg-amber-100 p-3 text-sm font-medium text-zinc-950"
       >
         {{ message }}
       </div>
@@ -159,23 +242,22 @@ async function unlinkDevice(activationId: string) {
     <form
       v-if="step === 'request'"
       @submit.prevent="requestMagicLink"
-      class="mt-6 space-y-4 border-y border-slate-200 bg-white p-5 sm:rounded-xl sm:border sm:p-6"
+      class="brutal-card mt-6 space-y-4 p-6"
     >
-      <label class="block text-sm font-medium text-slate-700">
-        Email Pembelian Lisensi
+      <div>
+        <label for="portal-email" class="mb-1.5 block text-sm font-semibold text-zinc-800">
+          Email Pembelian Lisensi
+        </label>
         <input
+          id="portal-email"
           v-model="email"
           type="email"
           required
           placeholder="nama@perusahaan.com"
-          class="mt-1.5 min-h-[44px] w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
+          class="brutal-input min-h-[44px] text-sm"
         />
-      </label>
-      <button
-        type="submit"
-        :disabled="loading"
-        class="inline-flex min-h-[44px] items-center rounded-lg bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
-      >
+      </div>
+      <button type="submit" :disabled="loading" class="brutal-btn min-h-[44px] px-5 text-sm">
         {{ loading ? "Mengirim..." : "Kirim Magic-Link" }}
       </button>
     </form>
@@ -183,30 +265,25 @@ async function unlinkDevice(activationId: string) {
     <form
       v-else-if="step === 'verify'"
       @submit.prevent="verifyToken"
-      class="mt-6 space-y-4 border-y border-slate-200 bg-white p-5 sm:rounded-xl sm:border sm:p-6"
+      class="brutal-card mt-6 space-y-4 p-6"
     >
-      <label class="block text-sm font-medium text-slate-700">
-        Token Verifikasi Magic-Link
+      <div>
+        <label for="portal-token" class="mb-1.5 block text-sm font-semibold text-zinc-800">
+          Token Verifikasi Magic-Link
+        </label>
         <input
+          id="portal-token"
           v-model="token"
           type="text"
           required
-          class="mt-1.5 min-h-[44px] w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm focus:border-amber-500 focus:outline-none"
+          class="brutal-input min-h-[44px] font-mono text-sm"
         />
-      </label>
-      <div class="flex flex-wrap items-center gap-4">
-        <button
-          type="submit"
-          :disabled="loading"
-          class="inline-flex min-h-[44px] items-center rounded-lg bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
-        >
+      </div>
+      <div class="flex flex-wrap items-center gap-3">
+        <button type="submit" :disabled="loading" class="brutal-btn min-h-[44px] px-5 text-sm">
           {{ loading ? "Memverifikasi..." : "Verifikasi & Masuk" }}
         </button>
-        <button
-          type="button"
-          @click="step = 'request'"
-          class="min-h-[44px] text-sm text-slate-600 underline"
-        >
+        <button type="button" @click="step = 'request'" class="brutal-btn-secondary min-h-[44px]">
           Ganti Email
         </button>
       </div>
@@ -214,73 +291,74 @@ async function unlinkDevice(activationId: string) {
 
     <div v-else class="mt-6 space-y-4">
       <div
-        v-if="licenses.length === 0"
-        class="border-y border-slate-200 bg-white p-6 text-sm text-slate-600 sm:rounded-xl sm:border"
+        class="flex items-center justify-between border border-zinc-900/15 bg-white px-4 py-2.5 text-xs text-zinc-600"
       >
-        Belum ada lisensi aktif untuk <strong>{{ email }}</strong
+        <span
+          >Masuk sebagai <strong class="text-zinc-950">{{ email }}</strong></span
+        >
+        <span class="font-mono">{{ licenses.length }} lisensi</span>
+      </div>
+
+      <div v-if="licenses.length === 0" class="brutal-card p-6 text-sm text-zinc-600">
+        Belum ada lisensi terdaftar untuk <strong>{{ email }}</strong
         >.
       </div>
-      <div
-        v-for="lic in licenses"
-        :key="lic.id"
-        class="border-y border-slate-200 bg-white p-5 sm:rounded-xl sm:border sm:p-6"
-      >
+
+      <div v-for="lic in licenses" :key="lic.id" class="brutal-card p-5 sm:p-6">
         <div
-          class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4"
+          class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-900/15 pb-4"
         >
           <div>
-            <div class="flex items-center gap-2">
-              <p class="font-mono text-base font-bold text-slate-900">{{ lic.licenseKey }}</p>
+            <div class="flex flex-wrap items-center gap-2">
+              <p class="font-mono text-base font-bold text-zinc-950">{{ lic.licenseKey }}</p>
               <button
                 type="button"
                 @click="copyKey(lic.id, lic.licenseKey)"
-                class="inline-flex min-h-[36px] items-center gap-1 rounded border border-slate-200 px-2 py-1 text-xs text-slate-600 hover:bg-slate-50"
+                class="brutal-btn-secondary min-h-[36px] px-2.5 py-1"
               >
                 <AppIcon :name="copiedKeyId === lic.id ? 'check' : 'copy'" :size="13" />
                 <span>{{ copiedKeyId === lic.id ? "Disalin" : "Salin" }}</span>
               </button>
             </div>
-            <p class="mt-1 text-xs text-slate-500">
+            <p class="mt-1 font-mono text-xs text-zinc-500">
               App: {{ lic.appId }} • Maks {{ lic.maxSeats }} perangkat
             </p>
           </div>
           <span
-            class="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800"
+            class="border px-2.5 py-1 font-mono text-xs font-bold uppercase"
+            :class="statusBadgeClass(lic.status)"
           >
             {{ lic.status }}
           </span>
         </div>
 
         <div class="mt-4 space-y-2">
-          <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">
+          <p class="font-mono text-xs font-semibold uppercase tracking-wider text-zinc-500">
             Perangkat Terikat ({{ lic.activations.length }}/{{ lic.maxSeats }})
           </p>
-          <p v-if="lic.activations.length === 0" class="text-xs text-slate-500">
+          <p v-if="lic.activations.length === 0" class="text-xs text-zinc-500">
             Belum ada perangkat yang diaktivasi.
           </p>
           <div
             v-for="act in lic.activations"
             :key="act.id"
-            class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2.5 text-xs"
+            class="flex flex-wrap items-center justify-between gap-2 border border-zinc-900/20 bg-zinc-50 px-3 py-2.5 text-xs"
           >
             <div>
-              <p class="font-medium text-slate-800">
+              <p class="font-semibold text-zinc-900">
                 {{ act.deviceName || "Perangkat Terdaftar" }}
               </p>
-              <p class="font-mono text-[11px] text-slate-500">{{ act.hwidHash }}</p>
+              <p class="font-mono text-[11px] text-zinc-500">{{ act.hwidHash }}</p>
             </div>
             <div v-if="confirmUnlinkId === act.id" class="flex items-center gap-2">
               <button
                 @click="unlinkDevice(act.id)"
                 :disabled="loading"
-                class="min-h-[44px] rounded bg-red-600 px-3 text-xs font-semibold text-white hover:bg-red-700"
+                class="min-h-[44px] border-2 border-zinc-950 bg-rose-600 px-3 text-xs font-bold text-white shadow-[2px_2px_0_#09090b] hover:bg-rose-700"
               >
                 Konfirmasi Lepas
               </button>
-              <button
-                @click="confirmUnlinkId = null"
-                class="min-h-[44px] rounded border border-slate-300 bg-white px-3 text-xs text-slate-700"
-              >
+              <button @click="confirmUnlinkId = null" class="brutal-btn-secondary min-h-[44px]">
                 Batal
               </button>
             </div>
@@ -288,7 +366,7 @@ async function unlinkDevice(activationId: string) {
               v-else
               @click="confirmUnlinkId = act.id"
               :disabled="loading"
-              class="min-h-[44px] rounded border border-red-200 bg-white px-3 font-medium text-red-600 hover:bg-red-50"
+              class="min-h-[44px] border border-rose-600 bg-white px-3 font-semibold text-rose-700 hover:bg-rose-50"
             >
               Lepas HWID
             </button>

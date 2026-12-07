@@ -35,22 +35,39 @@ pub enum AppError {
 
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
-        let (status, code) = match &self {
-            AppError::BadRequest(_) => (StatusCode::BAD_REQUEST, "BAD_REQUEST"),
-            AppError::Unauthorized(_) => (StatusCode::UNAUTHORIZED, "UNAUTHORIZED"),
-            AppError::Forbidden(_) => (StatusCode::FORBIDDEN, "FORBIDDEN"),
-            AppError::NotFound(_) => (StatusCode::NOT_FOUND, "NOT_FOUND"),
-            AppError::Conflict(_) => (StatusCode::CONFLICT, "CONFLICT"),
-            AppError::Core(_) => (StatusCode::UNPROCESSABLE_ENTITY, "LICENSING_ERROR"),
-            AppError::Database(_) | AppError::Internal(_) => {
-                (StatusCode::INTERNAL_SERVER_ERROR, "INTERNAL_ERROR")
+        let (status, code, public_message) = match &self {
+            AppError::BadRequest(msg) => (StatusCode::BAD_REQUEST, "BAD_REQUEST", msg.clone()),
+            AppError::Unauthorized(msg) => (StatusCode::UNAUTHORIZED, "UNAUTHORIZED", msg.clone()),
+            AppError::Forbidden(msg) => (StatusCode::FORBIDDEN, "FORBIDDEN", msg.clone()),
+            AppError::NotFound(msg) => (StatusCode::NOT_FOUND, "NOT_FOUND", msg.clone()),
+            AppError::Conflict(msg) => (StatusCode::CONFLICT, "CONFLICT", msg.clone()),
+            AppError::Core(err) => (
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "LICENSING_ERROR",
+                err.to_string(),
+            ),
+            AppError::Database(err) => {
+                tracing::error!(error = %err, "Database operation failed");
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "INTERNAL_ERROR",
+                    "Operasi database gagal".to_string(),
+                )
+            }
+            AppError::Internal(err) => {
+                tracing::error!(error = %err, "Internal server error");
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "INTERNAL_ERROR",
+                    "Terjadi kesalahan internal pada server".to_string(),
+                )
             }
         };
 
         let body = Json(json!({
             "error": {
                 "code": code,
-                "message": self.to_string(),
+                "message": public_message,
             }
         }));
         (status, body).into_response()

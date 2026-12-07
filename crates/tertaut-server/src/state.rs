@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 
 use axum::extract::FromRef;
 use sqlx::PgPool;
@@ -17,6 +17,8 @@ impl AppState {
     pub fn new(db: PgPool, config: Config, auth: Arc<TertautAuth>) -> Self {
         let http = reqwest::Client::builder()
             .user_agent("Tertaut-Server/3.0")
+            .connect_timeout(Duration::from_secs(5))
+            .timeout(Duration::from_secs(20))
             .build()
             .expect("reqwest client");
         Self {

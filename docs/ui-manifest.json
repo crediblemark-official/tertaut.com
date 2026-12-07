@@ -12,6 +12,7 @@
     { "path": "/", "file": "web/src/pages/index.astro", "mode": "ssg" },
     { "path": "/pricing", "file": "web/src/pages/pricing.astro", "mode": "ssg" },
     { "path": "/portal", "file": "web/src/pages/portal.astro", "mode": "island" },
+    { "path": "/pay", "file": "web/src/pages/pay.astro", "mode": "island" },
     { "path": "/tools", "file": "web/src/pages/tools.astro", "mode": "island" },
     { "path": "/login", "file": "web/src/pages/login.astro", "mode": "spa" },
     { "path": "/dashboard", "file": "web/src/pages/dashboard/index.astro", "mode": "spa" }
@@ -21,6 +22,7 @@
     { "name": "SiteHeader", "file": "web/src/app/components/SiteHeader.vue" },
     { "name": "SiteFooter", "file": "web/src/app/components/SiteFooter.vue" },
     { "name": "PortalIsland", "file": "web/src/app/components/PortalIsland.vue" },
+    { "name": "PayCheckoutIsland", "file": "web/src/app/components/PayCheckoutIsland.vue" },
     { "name": "DevToolsIsland", "file": "web/src/app/components/DevToolsIsland.vue" },
     {
       "name": "GlobalProductsPanel",
