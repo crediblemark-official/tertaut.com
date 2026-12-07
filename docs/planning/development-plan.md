@@ -50,7 +50,9 @@ Dokumen ini menjadi acuan teknis tunggal agar pengembangan **Tertaut** tetap sel
 - [x] **Tauri Plugin (`tauri-plugin-tertaut`):** Plugin Tauri v2 (`crates/tauri-plugin-tertaut/` + `guest-js/index.ts`) dengan verifikasi Ed25519 offline, caching lease di `app_data_dir`, HWID binding, dan local-first usage metering. (Publikasi `tertaut-sdk` ke `crates.io` menunggu rilis).
 - [x] **Update `@tertaut/sdk` (TypeScript/Node.js):** Menambahkan `verifyEd25519LeaseOffline` berbasis WebCrypto (`crypto.subtle`) tanpa dependensi eksternal di `packages/sdk/src/modules/offlineEd25519.ts`.
 - [x] **Python SDK (`packages/sdk-python/`):** `TertautClient` & `verify_ed25519_lease_offline` dengan HWID blake2b, aktivasi, dan metering sync.
-- [ ] **SDK Lanjutan sesuai Blueprint:** C#/.NET, Swift (macOS/iOS), Go, Kotlin/Java (Android B2B/POS), dan C++/JUCE (VST3/AU).
+- [x] **JVM/Android SDK (`packages/sdk-jvm/`):** `TertautClient` & `TertautOfflineVerifier` zero-dependency (Java 17+ / Kotlin / Android B2B/POS, `java.security` Ed25519 + `HttpClient`).
+- [x] **C ABI & C++/JUCE SDK (`crates/tertaut-ffi/` + `packages/sdk-cpp/`):** `tertaut.h` (`cdylib` + `staticlib`) dan header C++17 (`tertaut.hpp`) + CMake untuk VST3/AU serta fondasi FFI bagi C#/.NET, Swift, dan Go.
+- [ ] **Wrapper Lanjutan (opsional via `tertaut-ffi`):** C#/.NET, Swift (macOS/iOS), dan Go.
 - [x] **Boilerplate Open-Source:** Template "Tauri v2 + Vue 3 + `tauri-plugin-tertaut` + Stripe/Mayar" di `examples/tauri-vue-tertaut/`.
 - [x] **Enterprise Self-Hosted Packaging:** Dockerfile single-binary + Helm Chart di `deploy/helm/tertaut/` (`Chart.yaml`, `values.yaml`, `templates/deployment.yaml`) + endpoint SAML/SCIM.
 - [x] **Native OS HWID Probe:** `collect_hardware_signals()` di `tertaut-core` & `fingerprint_current_device()` di `tertaut-sdk` (Linux/macOS/Windows tanpa dependensi C/C++).

@@ -6187,6 +6187,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "tertaut-ffi"
+version = "3.0.0"
+dependencies = [
+ "chrono",
+ "serde_json",
+ "tertaut-core",
+ "uuid",
+]
+
+[[package]]
 name = "tertaut-sdk"
 version = "3.0.0"
 dependencies = [
