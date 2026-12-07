@@ -91,3 +91,62 @@ pub fn verify_hwid_match(expected_primary: &str, expected_components: &[String],
         .count();
     matches >= 2
 }
+
+/// Collects deterministic OS-level hardware signals without external C/C++ dependencies.
+pub fn collect_hardware_signals() -> HardwareSignals {
+    let os_family = std::env::consts::OS.to_string();
+
+    #[cfg(target_os = "linux")]
+    let (motherboard_uuid, cpu_id, disk_serial, machine_id) = {
+        let mid = std::fs::read_to_string("/etc/machine-id")
+            .ok()
+            .or_else(|| std::fs::read_to_string("/var/lib/dbus/machine-id").ok());
+        let mb = std::fs::read_to_string("/sys/class/dmi/id/product_uuid").ok();
+        let cpu = std::fs::read_to_string("/proc/cpuinfo").ok().and_then(|txt| {
+            txt.lines()
+                .find(|l| l.starts_with("model name") || l.starts_with("Hardware"))
+                .and_then(|l| l.split(':').nth(1))
+                .map(|s| s.trim().to_string())
+        });
+        (mb, cpu, None, mid)
+    };
+
+    #[cfg(target_os = "macos")]
+    let (motherboard_uuid, cpu_id, disk_serial, machine_id) = {
+        let mid = std::process::Command::new("ioreg")
+            .args(["-rd1", "-c", "IOPlatformExpertDevice"])
+            .output()
+            .ok()
+            .and_then(|o| String::from_utf8(o.stdout).ok())
+            .and_then(|txt| {
+                txt.lines()
+                    .find(|l| l.contains("IOPlatformUUID"))
+                    .and_then(|l| l.split('"').nth(3))
+                    .map(|s| s.to_string())
+            });
+        (mid.clone(), Some("apple-darwin".into()), None, mid)
+    };
+
+    #[cfg(target_os = "windows")]
+    let (motherboard_uuid, cpu_id, disk_serial, machine_id) = {
+        let mb = std::process::Command::new("wmic")
+            .args(["csproduct", "get", "UUID"])
+            .output()
+            .ok()
+            .and_then(|o| String::from_utf8(o.stdout).ok())
+            .and_then(|txt| txt.lines().nth(1).map(|s| s.trim().to_string()));
+        (mb.clone(), None, None, mb)
+    };
+
+    #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
+    let (motherboard_uuid, cpu_id, disk_serial, machine_id) =
+        (None::<String>, None::<String>, None::<String>, None::<String>);
+
+    HardwareSignals {
+        motherboard_uuid,
+        cpu_id,
+        disk_serial,
+        machine_id,
+        os_family,
+    }
+}

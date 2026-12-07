@@ -4,8 +4,8 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use tertaut_core::{
     HardwareSignals, HwidFingerprint, LeaseFormat, OfflineVerifyContext, SignedLicenseLease,
-    TertautCoreError, UsageMeterBatch, UsageMeterEvent, VerifiedLease, compute_hwid_fingerprint,
-    verify_lease_offline, verifying_key_from_b64,
+    TertautCoreError, UsageMeterBatch, UsageMeterEvent, VerifiedLease, collect_hardware_signals,
+    compute_hwid_fingerprint, verify_lease_offline, verifying_key_from_b64,
 };
 use thiserror::Error;
 use uuid::Uuid;
@@ -75,6 +75,12 @@ impl TertautClient {
 
     pub fn fingerprint_device(&self, signals: &HardwareSignals) -> HwidFingerprint {
         compute_hwid_fingerprint(signals, &self.config.product_id)
+    }
+
+    /// Collects hardware signals from the current OS and computes a deterministic HWID.
+    pub fn fingerprint_current_device(&self) -> HwidFingerprint {
+        let signals = collect_hardware_signals();
+        compute_hwid_fingerprint(&signals, &self.config.product_id)
     }
 
     /// Zero-network Ed25519 offline verification (< 1 ms).
@@ -241,5 +247,8 @@ mod tests {
             .verify_offline(&loaded, Some(fp.primary_hash), None)
             .unwrap();
         assert_eq!(verified.payload.features, vec!["pro".to_string()]);
+
+        let native_fp = client.fingerprint_current_device();
+        assert!(native_fp.primary_hash.starts_with("hwid_"));
     }
 }

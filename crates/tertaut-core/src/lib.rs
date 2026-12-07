@@ -8,7 +8,10 @@ pub mod metering;
 pub use airgap::{AirGapChallenge, AirGapResponse};
 pub use crypto::{Ed25519KeyPair, sign_bytes, verify_bytes, verifying_key_from_b64};
 pub use error::TertautCoreError;
-pub use hwid::{HardwareSignals, HwidFingerprint, compute_hwid_fingerprint, verify_hwid_match};
+pub use hwid::{
+    HardwareSignals, HwidFingerprint, collect_hardware_signals, compute_hwid_fingerprint,
+    verify_hwid_match,
+};
 pub use lease::{
     LeaseFormat, LicenseLeasePayload, LicenseType, OfflineVerifyContext, SignedLicenseLease,
     VerifiedLease, sign_lease, verify_lease_offline,

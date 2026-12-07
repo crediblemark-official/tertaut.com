@@ -1,0 +1,6 @@
+apiVersion: v2
+name: tertaut
+description: Self-hosted Tertaut Software Licensing, Entitlement & Package Proxy Engine (Rust + Astro/Vue)
+type: application
+version: 3.0.0
+appVersion: "3.0.0"

@@ -51,7 +51,8 @@ Dokumen ini menjadi acuan teknis tunggal agar pengembangan **Tertaut** tetap sel
 - [x] **Update `@tertaut/sdk` (TypeScript/Node.js):** Menambahkan `verifyEd25519LeaseOffline` berbasis WebCrypto (`crypto.subtle`) tanpa dependensi eksternal di `packages/sdk/src/modules/offlineEd25519.ts`.
 - [ ] **SDK Lanjutan sesuai Blueprint:** C#/.NET, Swift (macOS/iOS), Go, Python, Kotlin/Java (Android B2B/POS), dan C++/JUCE (VST3/AU).
 - [ ] **Boilerplate Open-Source:** Template "Tauri + Vue + Tertaut + Stripe/Mayar" untuk penetrasi komunitas.
-- [ ] **Enterprise Compliance:** SAML SSO / SCIM dan Helm Chart untuk self-hosted Kubernetes.
+- [x] **Enterprise Self-Hosted Packaging:** Dockerfile single-binary + Helm Chart di `deploy/helm/tertaut/` (`Chart.yaml`, `values.yaml`, `templates/deployment.yaml`) + endpoint SAML/SCIM.
+- [x] **Native OS HWID Probe:** `collect_hardware_signals()` di `tertaut-core` & `fingerprint_current_device()` di `tertaut-sdk` (Linux/macOS/Windows tanpa dependensi C/C++).
 
 ---
 

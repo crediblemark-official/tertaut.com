@@ -81,4 +81,38 @@ let verified = client.verify_offline(&amp;lease, Some(hwid), None)?;</code></pre
       </div>
     </div>
   </section>
+
+  <!-- Multi-Ecosystem Quickstart -->
+  <section class="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+    <div class="max-w-2xl">
+      <p class="font-mono text-xs font-semibold uppercase tracking-widest text-amber-700">
+        10 Menit Pasang • Native SDK &amp; Package Proxy
+      </p>
+      <h2 class="mt-2 text-2xl font-bold tracking-tight text-slate-900">
+        Siap untuk Desktop, AI Lokal, Web Self-Hosted, &amp; Registry Komersial
+      </h2>
+    </div>
+    <div class="mt-8 grid gap-6 md:grid-cols-2">
+      <div class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <div class="border-b border-slate-100 px-4 py-2.5 font-mono text-xs font-semibold text-slate-700">
+          TypeScript / Node / Electron — @tertaut/sdk
+        </div>
+        <pre class="overflow-x-auto bg-slate-950 p-4 font-mono text-xs leading-relaxed text-slate-200"><code>import &#123; verifyEd25519LeaseOffline &#125; from "@tertaut/sdk";
+
+const res = await verifyEd25519LeaseOffline(lease, &#123;
+  publicKeyB64: process.env.TERTAUT_PUBKEY!,
+  currentHwid: deviceHwid,
+&#125;);
+if (!res.valid) throw new Error(res.reason);</code></pre>
+      </div>
+      <div class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <div class="border-b border-slate-100 px-4 py-2.5 font-mono text-xs font-semibold text-slate-700">
+          License-Gated Package Proxy — npm / Cargo / Docker
+        </div>
+        <pre class="overflow-x-auto bg-slate-950 p-4 font-mono text-xs leading-relaxed text-slate-200"><code># .npmrc pelanggan komersial
+@vendor:registry=https://api.tertaut.com/proxy/npm/app_ui_kit/
+//api.tertaut.com/proxy/npm/app_ui_kit/:_authToken=TT-XXXX-YYYY-ZZZZ</code></pre>
+      </div>
+    </div>
+  </section>
 </PublicLayout>
