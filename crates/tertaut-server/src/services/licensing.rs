@@ -363,6 +363,37 @@ pub async fn floating_heartbeat(
     })
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FloatingReleaseRequest {
+    pub license_key: String,
+    pub hwid_hash: String,
+    pub lease_key: String,
+}
+
+pub async fn floating_release(
+    db: &PgPool,
+    req: FloatingReleaseRequest,
+) -> Result<bool, AppError> {
+    let res = sqlx::query(
+        r#"
+        DELETE FROM license_leases ll
+        USING licenses l
+        WHERE ll.license_id = l.id
+          AND l.license_key = $1
+          AND ll.hwid_hash = $2
+          AND ll.lease_key = $3
+        "#,
+    )
+    .bind(req.license_key.trim())
+    .bind(&req.hwid_hash)
+    .bind(&req.lease_key)
+    .execute(db)
+    .await?;
+
+    Ok(res.rows_affected() > 0)
+}
+
 pub async fn airgap_exchange(db: &PgPool, challenge_token: &str) -> Result<String, AppError> {
     let challenge = AirGapChallenge::decode_token(challenge_token)?;
     let activated = activate_license(
@@ -456,6 +487,19 @@ pub async fn create_product(
     let app_id = format!("app_{}", &Uuid::new_v4().simple().to_string()[..12]);
     let api_key = format!("tt_live_{}", Uuid::new_v4().simple());
     let app_type = req.app_type.as_deref().unwrap_or("desktop_onprem");
+
+    sqlx::query(
+        r#"
+        INSERT INTO builders (id, api_key, email, name)
+        VALUES ($1, $2, $3, 'Vendor')
+        ON CONFLICT (id) DO NOTHING
+        "#,
+    )
+    .bind(req.builder_id)
+    .bind(format!("bld_{}", Uuid::new_v4().simple()))
+    .bind(format!("{}@tertaut.local", req.builder_id))
+    .execute(db)
+    .await?;
 
     sqlx::query(
         r#"

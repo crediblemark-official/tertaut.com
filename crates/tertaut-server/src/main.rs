@@ -1,21 +1,9 @@
-mod auth;
-mod config;
-mod error;
-mod routes;
-mod services;
-mod state;
-
 use std::net::SocketAddr;
 
 use sqlx::postgres::PgPoolOptions;
-use tower_http::{
-    compression::CompressionLayer,
-    cors::CorsLayer,
-    trace::TraceLayer,
-};
+use tertaut_server::{auth::init_auth, config::Config, routes::build_router, state::AppState};
+use tower_http::{compression::CompressionLayer, cors::CorsLayer, trace::TraceLayer};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
-
-use crate::{auth::init_auth, config::Config, routes::build_router, state::AppState};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {

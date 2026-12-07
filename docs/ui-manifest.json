@@ -1,0 +1,36 @@
+{
+  "style": "SIG-01",
+  "styleName": "Warm Amber Editorial",
+  "tokens": {
+    "background": "#FAF8F5",
+    "surface": "#FFFFFF",
+    "ink": "#0F172A",
+    "accent": "#D97706",
+    "border": "#E2E8F0"
+  },
+  "pages": [
+    { "path": "/", "file": "web/src/pages/index.astro", "mode": "ssg" },
+    { "path": "/pricing", "file": "web/src/pages/pricing.astro", "mode": "ssg" },
+    { "path": "/portal", "file": "web/src/pages/portal.astro", "mode": "island" },
+    { "path": "/tools", "file": "web/src/pages/tools.astro", "mode": "island" },
+    { "path": "/login", "file": "web/src/pages/login.astro", "mode": "spa" },
+    { "path": "/dashboard", "file": "web/src/pages/dashboard/index.astro", "mode": "spa" }
+  ],
+  "components": [
+    { "name": "SiteHeader", "file": "web/src/app/components/SiteHeader.vue" },
+    { "name": "SiteFooter", "file": "web/src/app/components/SiteFooter.vue" },
+    { "name": "PortalIsland", "file": "web/src/app/components/PortalIsland.vue" },
+    { "name": "DevToolsIsland", "file": "web/src/app/components/DevToolsIsland.vue" },
+    { "name": "LicensingPanel", "file": "web/src/app/components/dashboard/LicensingPanel.vue" },
+    { "name": "BillingPanel", "file": "web/src/app/components/dashboard/BillingPanel.vue" },
+    { "name": "MigratorPanel", "file": "web/src/app/components/dashboard/MigratorPanel.vue" },
+    {
+      "name": "ResellersDomainsPanel",
+      "file": "web/src/app/components/dashboard/ResellersDomainsPanel.vue"
+    },
+    {
+      "name": "AuditMeteringPanel",
+      "file": "web/src/app/components/dashboard/AuditMeteringPanel.vue"
+    }
+  ]
+}

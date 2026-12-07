@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { onMounted, ref } from "vue";
 
 interface ActivationItem {
   id: string;
@@ -25,6 +25,21 @@ const loading = ref(false);
 const message = ref("");
 const error = ref("");
 const licenses = ref<LicenseItem[]>([]);
+const brandName = ref<string | null>(null);
+
+onMounted(async () => {
+  try {
+    const res = await fetch("/v1/portal/branding");
+    if (res.ok) {
+      const data = await res.json();
+      if (data.customDomain && data.productName) {
+        brandName.value = data.productName;
+      }
+    }
+  } catch {
+    // ignore branding fallback
+  }
+});
 
 async function requestMagicLink() {
   loading.value = true;
@@ -94,7 +109,7 @@ async function unlinkDevice(activationId: string) {
 <template>
   <section class="mx-auto max-w-3xl px-4 py-16 sm:px-6">
     <p class="font-mono text-xs font-semibold uppercase tracking-widest text-amber-700">
-      Self-Serve Customer Portal
+      {{ brandName ? `${brandName} — Customer Portal` : "Self-Serve Customer Portal" }}
     </p>
     <h1 class="mt-2 text-3xl font-bold tracking-tight text-slate-900">
       Kelola Lisensi &amp; Perangkat Anda

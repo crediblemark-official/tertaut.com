@@ -138,3 +138,21 @@ pub async fn proxy_package_request(
         .body(Body::from(bytes))
         .unwrap())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::http::HeaderValue;
+
+    #[test]
+    fn extracts_license_key_from_bearer_or_basic() {
+        let mut h = HeaderMap::new();
+        h.insert("authorization", HeaderValue::from_static("Bearer TT-1111-2222-3333"));
+        assert_eq!(extract_license_key_from_headers(&h).as_deref(), Some("TT-1111-2222-3333"));
+
+        let mut h2 = HeaderMap::new();
+        let basic = STANDARD.encode("npm:TT-9999-8888");
+        h2.insert("authorization", HeaderValue::from_str(&format!("Basic {basic}")).unwrap());
+        assert_eq!(extract_license_key_from_headers(&h2).as_deref(), Some("TT-9999-8888"));
+    }
+}
