@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { authClient } from "../lib/auth";
 
 const router = useRouter();
+const route = useRoute();
 const mode = ref<"signin" | "signup">("signin");
 const name = ref("");
 const email = ref("");
@@ -29,7 +30,9 @@ async function submit() {
       });
       if (err) throw new Error(err.message || "Gagal mendaftar");
     }
-    await router.push("/dashboard/");
+    const redirectTo =
+      typeof route.query.redirect === "string" ? route.query.redirect : "/dashboard/";
+    await router.push(redirectTo);
   } catch (e: any) {
     error.value = e.message;
   } finally {
@@ -39,8 +42,8 @@ async function submit() {
 </script>
 
 <template>
-  <div class="flex min-h-screen items-center justify-center px-4">
-    <div class="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-6">
+  <div class="flex min-h-screen items-center justify-center sm:px-4">
+    <div class="w-full max-w-sm border-y border-slate-200 bg-white p-6 sm:rounded-xl sm:border">
       <div class="mb-6 flex items-center justify-between">
         <a href="/" class="flex items-center gap-2 font-semibold text-slate-900">
           <span
@@ -56,11 +59,13 @@ async function submit() {
         {{ mode === "signin" ? "Masuk ke Dashboard" : "Buat Akun Vendor" }}
       </h1>
 
-      <div
-        v-if="error"
-        class="mt-4 rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-700"
-      >
-        {{ error }}
+      <div role="alert" aria-live="polite">
+        <div
+          v-if="error"
+          class="mt-4 rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-700"
+        >
+          {{ error }}
+        </div>
       </div>
 
       <form @submit.prevent="submit" class="mt-5 space-y-4">
@@ -70,7 +75,7 @@ async function submit() {
             v-model="name"
             type="text"
             required
-            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            class="mt-1 min-h-[44px] w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
           />
         </label>
         <label class="block text-xs font-medium text-slate-700">
@@ -79,7 +84,7 @@ async function submit() {
             v-model="email"
             type="email"
             required
-            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            class="mt-1 min-h-[44px] w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
           />
         </label>
         <label class="block text-xs font-medium text-slate-700">
@@ -88,13 +93,13 @@ async function submit() {
             v-model="password"
             type="password"
             required
-            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            class="mt-1 min-h-[44px] w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
           />
         </label>
         <button
           type="submit"
           :disabled="loading"
-          class="w-full rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+          class="min-h-[44px] w-full rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
         >
           {{ loading ? "Memproses..." : mode === "signin" ? "Masuk" : "Daftar" }}
         </button>
@@ -103,7 +108,7 @@ async function submit() {
       <button
         type="button"
         @click="mode = mode === 'signin' ? 'signup' : 'signin'"
-        class="mt-4 w-full text-center text-xs text-slate-600 underline"
+        class="mt-4 min-h-[44px] w-full text-center text-xs text-slate-600 underline"
       >
         {{ mode === "signin" ? "Belum punya akun? Daftar" : "Sudah punya akun? Masuk" }}
       </button>

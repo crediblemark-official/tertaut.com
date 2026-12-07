@@ -457,7 +457,7 @@ pub async fn sync_metering_batch(db: &PgPool, batch: UsageMeterBatch) -> Result<
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateProductRequest {
-    pub builder_id: Uuid,
+    pub builder_id: Option<Uuid>,
     pub name: String,
     pub slug: String,
     pub app_type: Option<String>,
@@ -481,8 +481,9 @@ pub async fn create_product(
     db: &PgPool,
     req: CreateProductRequest,
 ) -> Result<serde_json::Value, AppError> {
+    let builder_id = req.builder_id.unwrap_or_else(Uuid::nil);
     let tier = PlanTier::from_str_or_default(req.plan_tier.as_deref());
-    crate::services::tier_guard::check_product_quota(db, req.builder_id, tier).await?;
+    crate::services::tier_guard::check_product_quota(db, builder_id, tier).await?;
 
     let app_id = format!("app_{}", &Uuid::new_v4().simple().to_string()[..12]);
     let api_key = format!("tt_live_{}", Uuid::new_v4().simple());
@@ -495,9 +496,9 @@ pub async fn create_product(
         ON CONFLICT (id) DO NOTHING
         "#,
     )
-    .bind(req.builder_id)
+    .bind(builder_id)
     .bind(format!("bld_{}", Uuid::new_v4().simple()))
-    .bind(format!("{}@tertaut.local", req.builder_id))
+    .bind(format!("{}@tertaut.local", builder_id))
     .execute(db)
     .await?;
 
@@ -509,7 +510,7 @@ pub async fn create_product(
     )
     .bind(&app_id)
     .bind(&api_key)
-    .bind(req.builder_id)
+    .bind(builder_id)
     .bind(req.name.trim())
     .bind(req.slug.trim().to_ascii_lowercase())
     .bind(app_type)
@@ -520,7 +521,7 @@ pub async fn create_product(
     let _ = record_audit_log(
         db,
         "vendor",
-        &req.builder_id.to_string(),
+        &builder_id.to_string(),
         Some(&app_id),
         "product.created",
         "project",

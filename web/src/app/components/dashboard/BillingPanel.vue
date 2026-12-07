@@ -38,15 +38,17 @@ async function saveBillingConnector() {
 </script>
 
 <template>
-  <div class="grid gap-6 md:grid-cols-2">
-    <form
-      @submit.prevent="saveBillingConnector"
-      class="rounded-xl border border-slate-200 bg-white p-6 space-y-3"
-    >
-      <h2 class="text-base font-semibold text-slate-900">Konfigurasi Konektor 1-Klik</h2>
+  <div class="grid gap-10 lg:grid-cols-2">
+    <form @submit.prevent="saveBillingConnector" class="space-y-3">
+      <div>
+        <h2 class="text-sm font-semibold text-slate-900">Konfigurasi Konektor 1-Klik</h2>
+        <p class="mt-0.5 text-xs text-slate-500">
+          Otomatis terbitkan atau cabut lisensi saat pembayaran sukses, refund, atau dispute.
+        </p>
+      </div>
       <select
         v-model="connProvider"
-        class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+        class="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
       >
         <option value="mayar">Mayar.id (Lokal ID — Indie tanpa PT/CV)</option>
         <option value="xendit">Xendit (Lokal ID — PT/CV)</option>
@@ -61,44 +63,56 @@ async function saveBillingConnector() {
         required
         type="password"
         placeholder="Webhook Secret / Verification Token"
-        class="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs"
+        class="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 font-mono text-sm"
       />
       <input
         v-model="connApiKey"
         type="password"
         placeholder="API Key (opsional)"
-        class="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs"
+        class="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 font-mono text-sm"
       />
-      <div class="flex items-center gap-3">
+      <div class="flex flex-wrap items-center gap-3">
         <button
           type="submit"
-          class="rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white"
+          class="min-h-[44px] rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white hover:bg-slate-800"
         >
           Simpan Konektor
         </button>
-        <span class="text-xs text-slate-600">{{ connStatus }}</span>
+        <span role="status" aria-live="polite" class="text-xs text-slate-600">{{
+          connStatus
+        }}</span>
       </div>
     </form>
 
-    <div class="rounded-xl border border-slate-200 bg-white p-6 space-y-4">
-      <h2 class="text-base font-semibold text-slate-900">
-        Webhook Endpoint &amp; Status ({{ connectors.length }})
-      </h2>
-      <code class="block rounded-lg bg-slate-100 p-3 font-mono text-xs text-slate-800">
+    <div class="space-y-4">
+      <div>
+        <h2 class="text-sm font-semibold text-slate-900">
+          Webhook Endpoint &amp; Status ({{ connectors.length }})
+        </h2>
+        <p class="mt-0.5 text-xs text-slate-500">
+          Tempel URL berikut ke dashboard payment gateway / MoR Anda.
+        </p>
+      </div>
+      <code
+        class="block rounded-lg border border-slate-200 bg-white p-3.5 font-mono text-xs text-slate-800"
+      >
         POST /v1/webhooks/{{ connProvider }}/{{ appId }}
       </code>
-      <ul class="space-y-2 text-xs">
-        <li
+      <p v-if="connectors.length === 0" class="text-xs text-slate-500">
+        Belum ada konektor tersimpan.
+      </p>
+      <div v-else class="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
+        <div
           v-for="c in connectors"
           :key="c.id"
-          class="flex justify-between rounded bg-slate-50 p-2"
+          class="flex items-center justify-between px-4 py-3 text-xs"
         >
-          <span class="font-semibold uppercase">{{ c.provider }}</span>
+          <span class="font-semibold uppercase text-slate-900">{{ c.provider }}</span>
           <span class="font-mono text-slate-600"
             >{{ c.track }} • {{ c.enabled ? "Aktif" : "Nonaktif" }}</span
           >
-        </li>
-      </ul>
+        </div>
+      </div>
     </div>
   </div>
 </template>

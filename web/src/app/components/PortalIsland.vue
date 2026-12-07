@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
+import AppIcon from "./AppIcon.vue";
 
 interface ActivationItem {
   id: string;
@@ -26,9 +27,17 @@ const message = ref("");
 const error = ref("");
 const licenses = ref<LicenseItem[]>([]);
 const brandName = ref<string | null>(null);
+const confirmUnlinkId = ref<string | null>(null);
+const copiedKeyId = ref<string | null>(null);
 
 onMounted(async () => {
   try {
+    const params = new URLSearchParams(window.location.search);
+    const urlTok = params.get("token");
+    if (urlTok) {
+      token.value = urlTok;
+      step.value = "verify";
+    }
     const res = await fetch("/v1/portal/branding");
     if (res.ok) {
       const data = await res.json();
@@ -40,6 +49,14 @@ onMounted(async () => {
     // ignore branding fallback
   }
 });
+
+async function copyKey(id: string, key: string) {
+  await navigator.clipboard.writeText(key);
+  copiedKeyId.value = id;
+  setTimeout(() => {
+    if (copiedKeyId.value === id) copiedKeyId.value = null;
+  }, 1500);
+}
 
 async function requestMagicLink() {
   loading.value = true;
@@ -98,6 +115,8 @@ async function unlinkDevice(activationId: string) {
       ...lic,
       activations: lic.activations.filter((a) => a.id !== activationId),
     }));
+    confirmUnlinkId.value = null;
+    message.value = "Ikatan perangkat berhasil dilepas.";
   } catch (e: any) {
     error.value = e.message;
   } finally {
@@ -107,35 +126,40 @@ async function unlinkDevice(activationId: string) {
 </script>
 
 <template>
-  <section class="mx-auto max-w-3xl px-4 py-16 sm:px-6">
-    <p class="font-mono text-xs font-semibold uppercase tracking-widest text-amber-700">
-      {{ brandName ? `${brandName} — Customer Portal` : "Self-Serve Customer Portal" }}
-    </p>
-    <h1 class="mt-2 text-3xl font-bold tracking-tight text-slate-900">
-      Kelola Lisensi &amp; Perangkat Anda
-    </h1>
-    <p class="mt-2 text-sm text-slate-600">
-      Masuk via Magic-Link untuk melihat perangkat aktif, memindahkan lisensi, atau melepas ikatan
-      HWID secara mandiri.
-    </p>
-
-    <div
-      v-if="error"
-      class="mt-6 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
-    >
-      {{ error }}
+  <section class="mx-auto max-w-3xl py-10 sm:px-6 sm:py-16">
+    <div class="px-4 sm:px-0">
+      <p class="font-mono text-xs font-semibold uppercase tracking-widest text-amber-700">
+        {{ brandName ? `${brandName} — Customer Portal` : "Self-Serve Customer Portal" }}
+      </p>
+      <h1 class="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+        Kelola Lisensi &amp; Perangkat Anda
+      </h1>
+      <p class="mt-2 text-sm text-slate-600">
+        Masuk via Magic-Link untuk melihat perangkat aktif, memindahkan lisensi, atau melepas ikatan
+        HWID secara mandiri.
+      </p>
     </div>
-    <div
-      v-if="message"
-      class="mt-6 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800"
-    >
-      {{ message }}
+
+    <div role="status" aria-live="polite" class="mt-6 px-4 sm:px-0">
+      <div
+        v-if="error"
+        class="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+      >
+        <AppIcon name="alert" :size="16" />
+        <span>{{ error }}</span>
+      </div>
+      <div
+        v-if="message"
+        class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800"
+      >
+        {{ message }}
+      </div>
     </div>
 
     <form
       v-if="step === 'request'"
       @submit.prevent="requestMagicLink"
-      class="mt-6 space-y-4 rounded-xl border border-slate-200 bg-white p-6"
+      class="mt-6 space-y-4 border-y border-slate-200 bg-white p-5 sm:rounded-xl sm:border sm:p-6"
     >
       <label class="block text-sm font-medium text-slate-700">
         Email Pembelian Lisensi
@@ -144,13 +168,13 @@ async function unlinkDevice(activationId: string) {
           type="email"
           required
           placeholder="nama@perusahaan.com"
-          class="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
+          class="mt-1.5 min-h-[44px] w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
         />
       </label>
       <button
         type="submit"
         :disabled="loading"
-        class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+        class="inline-flex min-h-[44px] items-center rounded-lg bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
       >
         {{ loading ? "Mengirim..." : "Kirim Magic-Link" }}
       </button>
@@ -159,7 +183,7 @@ async function unlinkDevice(activationId: string) {
     <form
       v-else-if="step === 'verify'"
       @submit.prevent="verifyToken"
-      class="mt-6 space-y-4 rounded-xl border border-slate-200 bg-white p-6"
+      class="mt-6 space-y-4 border-y border-slate-200 bg-white p-5 sm:rounded-xl sm:border sm:p-6"
     >
       <label class="block text-sm font-medium text-slate-700">
         Token Verifikasi Magic-Link
@@ -167,18 +191,22 @@ async function unlinkDevice(activationId: string) {
           v-model="token"
           type="text"
           required
-          class="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm focus:border-amber-500 focus:outline-none"
+          class="mt-1.5 min-h-[44px] w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm focus:border-amber-500 focus:outline-none"
         />
       </label>
-      <div class="flex items-center gap-4">
+      <div class="flex flex-wrap items-center gap-4">
         <button
           type="submit"
           :disabled="loading"
-          class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+          class="inline-flex min-h-[44px] items-center rounded-lg bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
         >
-          Verifikasi &amp; Masuk
+          {{ loading ? "Memverifikasi..." : "Verifikasi & Masuk" }}
         </button>
-        <button type="button" @click="step = 'request'" class="text-sm text-slate-600 underline">
+        <button
+          type="button"
+          @click="step = 'request'"
+          class="min-h-[44px] text-sm text-slate-600 underline"
+        >
           Ganti Email
         </button>
       </div>
@@ -187,7 +215,7 @@ async function unlinkDevice(activationId: string) {
     <div v-else class="mt-6 space-y-4">
       <div
         v-if="licenses.length === 0"
-        class="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600"
+        class="border-y border-slate-200 bg-white p-6 text-sm text-slate-600 sm:rounded-xl sm:border"
       >
         Belum ada lisensi aktif untuk <strong>{{ email }}</strong
         >.
@@ -195,14 +223,24 @@ async function unlinkDevice(activationId: string) {
       <div
         v-for="lic in licenses"
         :key="lic.id"
-        class="rounded-xl border border-slate-200 bg-white p-6"
+        class="border-y border-slate-200 bg-white p-5 sm:rounded-xl sm:border sm:p-6"
       >
         <div
-          class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4"
+          class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4"
         >
           <div>
-            <p class="font-mono text-base font-bold text-slate-900">{{ lic.licenseKey }}</p>
-            <p class="text-xs text-slate-500">
+            <div class="flex items-center gap-2">
+              <p class="font-mono text-base font-bold text-slate-900">{{ lic.licenseKey }}</p>
+              <button
+                type="button"
+                @click="copyKey(lic.id, lic.licenseKey)"
+                class="inline-flex min-h-[36px] items-center gap-1 rounded border border-slate-200 px-2 py-1 text-xs text-slate-600 hover:bg-slate-50"
+              >
+                <AppIcon :name="copiedKeyId === lic.id ? 'check' : 'copy'" :size="13" />
+                <span>{{ copiedKeyId === lic.id ? "Disalin" : "Salin" }}</span>
+              </button>
+            </div>
+            <p class="mt-1 text-xs text-slate-500">
               App: {{ lic.appId }} • Maks {{ lic.maxSeats }} perangkat
             </p>
           </div>
@@ -223,7 +261,7 @@ async function unlinkDevice(activationId: string) {
           <div
             v-for="act in lic.activations"
             :key="act.id"
-            class="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50 px-3 py-2 text-xs"
+            class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2.5 text-xs"
           >
             <div>
               <p class="font-medium text-slate-800">
@@ -231,10 +269,26 @@ async function unlinkDevice(activationId: string) {
               </p>
               <p class="font-mono text-[11px] text-slate-500">{{ act.hwidHash }}</p>
             </div>
+            <div v-if="confirmUnlinkId === act.id" class="flex items-center gap-2">
+              <button
+                @click="unlinkDevice(act.id)"
+                :disabled="loading"
+                class="min-h-[44px] rounded bg-red-600 px-3 text-xs font-semibold text-white hover:bg-red-700"
+              >
+                Konfirmasi Lepas
+              </button>
+              <button
+                @click="confirmUnlinkId = null"
+                class="min-h-[44px] rounded border border-slate-300 bg-white px-3 text-xs text-slate-700"
+              >
+                Batal
+              </button>
+            </div>
             <button
-              @click="unlinkDevice(act.id)"
+              v-else
+              @click="confirmUnlinkId = act.id"
               :disabled="loading"
-              class="rounded border border-red-200 bg-white px-2.5 py-1 font-medium text-red-600 hover:bg-red-50"
+              class="min-h-[44px] rounded border border-red-200 bg-white px-3 font-medium text-red-600 hover:bg-red-50"
             >
               Lepas HWID
             </button>

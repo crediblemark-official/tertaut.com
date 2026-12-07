@@ -85,12 +85,63 @@ const tiers = [
           </div>
           <a
             href="/dashboard/"
-            class="mt-6 block rounded-lg bg-slate-900 px-4 py-2 text-center text-xs font-semibold text-white hover:bg-slate-800"
+            class="mt-6 inline-flex min-h-[44px] items-center justify-center rounded-lg bg-slate-900 px-4 py-2.5 text-center text-xs font-semibold text-white hover:bg-slate-800"
           >
             Pilih Paket
           </a>
         </div>
       ))}
+    </div>
+
+    <!-- Peta Keunggulan Kompetitif -->
+    <div class="mt-16 border-t border-slate-200 pt-12">
+      <p class="font-mono text-xs font-semibold uppercase tracking-widest text-amber-700">
+        Perbandingan Kompetitif
+      </p>
+      <h2 class="mt-2 text-2xl font-bold text-slate-900">Mengapa Tim Modern Memilih Tertaut</h2>
+      <div class="mt-6 overflow-x-auto border-y border-slate-200 bg-white sm:rounded-xl sm:border">
+        <table class="w-full text-left text-xs">
+          <thead class="border-b border-slate-200 bg-slate-50 text-slate-600">
+            <tr>
+              <th class="px-4 py-3">Dimensi</th>
+              <th class="px-4 py-3 font-bold text-slate-900">Tertaut</th>
+              <th class="px-4 py-3">Cryptlex</th>
+              <th class="px-4 py-3">LicenseSpring</th>
+              <th class="px-4 py-3">Keygen</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-slate-600">
+            <tr>
+              <td class="px-4 py-3 font-medium text-slate-800">Harga Masuk &amp; Free Tier</td>
+              <td class="px-4 py-3 font-semibold text-emerald-700">$0 (250 aktivasi) / $29 Pro</td>
+              <td class="px-4 py-3">$100/bln (tanpa free tier)</td>
+              <td class="px-4 py-3">$199/bln (tanpa free tier)</td>
+              <td class="px-4 py-3">$100/bln (tanpa free tier)</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-3 font-medium text-slate-800">Metrik Pembatasan</td>
+              <td class="px-4 py-3 font-semibold text-slate-900">Aktivasi Perangkat Aktif</td>
+              <td class="px-4 py-3">Aktivasi &amp; Seats</td>
+              <td class="px-4 py-3">API Request (Maks 10.000)</td>
+              <td class="px-4 py-3">Request / Aktivasi</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-3 font-medium text-slate-800">SDK Native Rust + Ed25519</td>
+              <td class="px-4 py-3 font-semibold text-emerald-700">Ya (&lt;1 ms offline)</td>
+              <td class="px-4 py-3">Wrapper C/C++</td>
+              <td class="px-4 py-3">Tidak ada</td>
+              <td class="px-4 py-3">HTTP API mentah</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-3 font-medium text-slate-800">Customer Portal &amp; Custom Domain</td>
+              <td class="px-4 py-3 font-semibold text-emerald-700">Bawaan + Gratis di $99/bln</td>
+              <td class="px-4 py-3">Paket $300+/bln</td>
+              <td class="px-4 py-3">Add-on Enterprise</td>
+              <td class="px-4 py-3">+$995/tahun</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </div>
   </section>
 </PublicLayout>

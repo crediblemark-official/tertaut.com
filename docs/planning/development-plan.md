@@ -47,10 +47,11 @@ Dokumen ini menjadi acuan teknis tunggal agar pengembangan **Tertaut** tetap sel
 
 ### Prioritas 3 — Ekosistem SDK Multi-Bahasa & GTM
 
-- [ ] **Tauri Plugin (`tauri-plugin-tertaut`) & Publish `tertaut-sdk` ke `crates.io`.**
+- [x] **Tauri Plugin (`tauri-plugin-tertaut`):** Plugin Tauri v2 (`crates/tauri-plugin-tertaut/` + `guest-js/index.ts`) dengan verifikasi Ed25519 offline, caching lease di `app_data_dir`, HWID binding, dan local-first usage metering. (Publikasi `tertaut-sdk` ke `crates.io` menunggu rilis).
 - [x] **Update `@tertaut/sdk` (TypeScript/Node.js):** Menambahkan `verifyEd25519LeaseOffline` berbasis WebCrypto (`crypto.subtle`) tanpa dependensi eksternal di `packages/sdk/src/modules/offlineEd25519.ts`.
-- [ ] **SDK Lanjutan sesuai Blueprint:** C#/.NET, Swift (macOS/iOS), Go, Python, Kotlin/Java (Android B2B/POS), dan C++/JUCE (VST3/AU).
-- [ ] **Boilerplate Open-Source:** Template "Tauri + Vue + Tertaut + Stripe/Mayar" untuk penetrasi komunitas.
+- [x] **Python SDK (`packages/sdk-python/`):** `TertautClient` & `verify_ed25519_lease_offline` dengan HWID blake2b, aktivasi, dan metering sync.
+- [ ] **SDK Lanjutan sesuai Blueprint:** C#/.NET, Swift (macOS/iOS), Go, Kotlin/Java (Android B2B/POS), dan C++/JUCE (VST3/AU).
+- [x] **Boilerplate Open-Source:** Template "Tauri v2 + Vue 3 + `tauri-plugin-tertaut` + Stripe/Mayar" di `examples/tauri-vue-tertaut/`.
 - [x] **Enterprise Self-Hosted Packaging:** Dockerfile single-binary + Helm Chart di `deploy/helm/tertaut/` (`Chart.yaml`, `values.yaml`, `templates/deployment.yaml`) + endpoint SAML/SCIM.
 - [x] **Native OS HWID Probe:** `collect_hardware_signals()` di `tertaut-core` & `fingerprint_current_device()` di `tertaut-sdk` (Linux/macOS/Windows tanpa dependensi C/C++).
 

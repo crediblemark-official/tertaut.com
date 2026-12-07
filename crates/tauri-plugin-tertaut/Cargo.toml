@@ -1,0 +1,19 @@
+[package]
+name = "tauri-plugin-tertaut"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Official Tauri v2 plugin for Tertaut Software Licensing (Ed25519 offline verification, HWID binding, floating leases, and usage metering)"
+
+[dependencies]
+tertaut-sdk = { path = "../tertaut-sdk" }
+tauri = { version = "2", default-features = false }
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+thiserror.workspace = true
+uuid.workspace = true
+tokio = { workspace = true, features = ["sync"] }
+
+[dev-dependencies]
+tempfile = "3"

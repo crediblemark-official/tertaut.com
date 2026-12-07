@@ -41,7 +41,7 @@ pub async fn handle_create_product(
     State(state): State<AppState>,
     Json(mut req): Json<CreateProductRequest>,
 ) -> Result<Json<Value>, AppError> {
-    req.builder_id = builder_uuid_from_session(&session);
+    req.builder_id = Some(builder_uuid_from_session(&session));
     let product = create_product(&state.db, req).await?;
     Ok(Json(product))
 }

@@ -1,302 +1,403 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref, watch } from "vue";
+import AppIcon from "../AppIcon.vue";
 
 const props = defineProps<{
   appId: string;
+  publicKey: string;
   licenses: any[];
-  upstreams: any[];
+  upstreams?: any[];
+  proxyOnly?: boolean;
 }>();
 
 const emit = defineEmits<{
   refresh: [];
-  "update:appId": [value: string];
+  toast: [msg: string];
 }>();
 
-const publicKey = ref("");
-const newProdName = ref("");
-const newProdSlug = ref("");
-const newProdType = ref("desktop_onprem");
-const prodStatus = ref("");
+const search = ref("");
+const statusFilter = ref("all");
+const selectedId = ref<string | null>(props.licenses[0]?.id ?? null);
+const confirmRevoke = ref(false);
 
-const issueEmail = ref("");
-const issueType = ref("node_locked");
-const issueSeats = ref(3);
-const issueStatus = ref("");
+const inlineEmail = ref("");
+const inlineType = ref("node_locked");
+const issuing = ref(false);
 
 const proxyEco = ref("npm");
 const proxyUrl = ref("");
 const proxyToken = ref("");
 const proxyFeature = ref("");
-const proxyStatus = ref("");
+const proxyTestOut = ref("$ siap menguji akses registry...");
 
-async function createProduct() {
-  prodStatus.value = "Menyimpan...";
-  try {
-    const res = await fetch("/v1/products", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        builderId: "00000000-0000-0000-0000-000000000000",
-        name: newProdName.value,
-        slug: newProdSlug.value,
-        appType: newProdType.value,
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data?.error?.message || "Gagal membuat produk");
-    emit("update:appId", data.id);
-    publicKey.value = data.publicKeyB64;
-    prodStatus.value = `Dibuat: ${data.id}`;
-    newProdName.value = "";
-    newProdSlug.value = "";
-    emit("refresh");
-  } catch (e: any) {
-    prodStatus.value = e.message;
+watch(
+  () => props.licenses,
+  (list) => {
+    if (!list.some((l) => l.id === selectedId.value)) {
+      selectedId.value = list[0]?.id ?? null;
+    }
+    confirmRevoke.value = false;
   }
+);
+
+const filteredLicenses = computed(() => {
+  const q = search.value.toLowerCase();
+  return props.licenses.filter((l) => {
+    const matchQ =
+      l.licenseKey.toLowerCase().includes(q) || l.customerEmail.toLowerCase().includes(q);
+    const matchF = statusFilter.value === "all" || l.status === statusFilter.value;
+    return matchQ && matchF;
+  });
+});
+
+const selectedLicense = computed(
+  () =>
+    filteredLicenses.value.find((l) => l.id === selectedId.value) ||
+    filteredLicenses.value[0] ||
+    null
+);
+
+const inspectorPayload = computed(() => {
+  const lic = selectedLicense.value;
+  if (!lic) return "";
+  return JSON.stringify(
+    {
+      app_id: props.appId,
+      license_key: lic.licenseKey,
+      license_type: lic.licenseType,
+      max_seats: lic.maxSeats,
+      status: lic.status,
+      public_key: props.publicKey || "ed25519_key",
+      exp: lic.expiresAt || null,
+    },
+    null,
+    2
+  );
+});
+
+function copyText(text: string, msg: string) {
+  navigator.clipboard.writeText(text);
+  emit("toast", msg);
 }
 
-async function loadPublicKey() {
-  const res = await fetch(`/v1/products/${encodeURIComponent(props.appId)}/public-key`);
-  if (res.ok) {
-    publicKey.value = (await res.json()).publicKeyB64;
-  }
-}
-
-async function issueLicense() {
-  issueStatus.value = "Menerbitkan...";
+async function issueInline() {
+  issuing.value = true;
   try {
     const res = await fetch("/v1/licenses", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         appId: props.appId,
-        customerEmail: issueEmail.value,
-        licenseType: issueType.value,
-        maxSeats: issueSeats.value,
+        customerEmail: inlineEmail.value.trim(),
+        licenseType: inlineType.value,
+        maxSeats: 3,
       }),
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data?.error?.message || "Gagal menerbitkan lisensi");
-    issueStatus.value = `Terbit: ${data.licenseKey}`;
-    issueEmail.value = "";
+    if (!res.ok) throw new Error(data?.error?.message || "Gagal menerbitkan");
+    inlineEmail.value = "";
+    selectedId.value = data.id;
+    emit("toast", `Lisensi ${data.licenseKey} diterbitkan`);
     emit("refresh");
   } catch (e: any) {
-    issueStatus.value = e.message;
+    emit("toast", e.message);
+  } finally {
+    issuing.value = false;
   }
 }
 
-async function revokeLicense(id: string) {
+async function revokeSelected(id: string) {
   const res = await fetch(`/v1/licenses/${encodeURIComponent(id)}/revoke`, { method: "POST" });
-  if (res.ok) emit("refresh");
+  if (res.ok) {
+    confirmRevoke.value = false;
+    emit("toast", "Lisensi dicabut (REVOKED)");
+    emit("refresh");
+  }
 }
 
 async function saveProxyUpstream() {
-  proxyStatus.value = "Menyimpan...";
-  try {
-    const res = await fetch("/v1/proxy-upstreams", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        appId: props.appId,
-        ecosystem: proxyEco.value,
-        upstreamUrl: proxyUrl.value,
-        upstreamToken: proxyToken.value || undefined,
-        requiredFeature: proxyFeature.value || undefined,
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data?.error?.message || "Gagal menyimpan upstream");
-    proxyStatus.value = `Tersimpan (${data.ecosystem})`;
+  const res = await fetch("/v1/proxy-upstreams", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      appId: props.appId,
+      ecosystem: proxyEco.value,
+      upstreamUrl: proxyUrl.value,
+      upstreamToken: proxyToken.value || undefined,
+      requiredFeature: proxyFeature.value || undefined,
+    }),
+  });
+  const data = await res.json();
+  if (res.ok) {
     proxyUrl.value = "";
     proxyToken.value = "";
+    proxyTestOut.value = `$ npm install @${props.appId}/pkg --registry=https://tertaut.com/proxy/${data.ecosystem}/${props.appId}\n> Upstream tersimpan & siap verifikasi Ed25519.`;
+    emit("toast", `Proxy ${data.ecosystem} tersimpan`);
     emit("refresh");
-  } catch (e: any) {
-    proxyStatus.value = e.message;
+  } else {
+    emit("toast", data?.error?.message || "Gagal menyimpan proxy");
   }
 }
 </script>
 
 <template>
-  <div class="space-y-6">
-    <div class="grid gap-6 md:grid-cols-2">
-      <form
-        @submit.prevent="createProduct"
-        class="rounded-xl border border-slate-200 bg-white p-6 space-y-3"
-      >
-        <h2 class="text-base font-semibold text-slate-900">Buat Produk Baru</h2>
-        <div class="grid gap-2 sm:grid-cols-2">
-          <input
-            v-model="newProdName"
-            required
-            placeholder="Nama Produk"
-            class="rounded-lg border border-slate-300 px-3 py-2 text-xs"
-          />
-          <input
-            v-model="newProdSlug"
-            required
-            placeholder="slug-produk"
-            class="rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs"
-          />
-        </div>
-        <div class="flex items-center gap-3">
-          <select
-            v-model="newProdType"
-            class="rounded-lg border border-slate-300 px-3 py-2 text-xs"
-          >
-            <option value="desktop_onprem">Desktop / Plugin / AI Lokal</option>
-            <option value="saas_web">Web / SaaS / Self-Hosted</option>
-          </select>
-          <button
-            type="submit"
-            class="rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white"
-          >
-            Buat
-          </button>
-          <span class="font-mono text-xs text-slate-600">{{ prodStatus }}</span>
-        </div>
-      </form>
-
-      <div class="rounded-xl border border-slate-200 bg-white p-6 space-y-3">
-        <h2 class="text-base font-semibold text-slate-900">Ed25519 Offline Public Key</h2>
-        <p class="text-xs text-slate-500">
-          Embed public key ke SDK untuk verifikasi offline &lt;1 ms.
-        </p>
-        <button
-          @click="loadPublicKey"
-          class="rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white"
-        >
-          Ambil Key ({{ appId }})
-        </button>
-        <p
-          v-if="publicKey"
-          class="break-all rounded-lg bg-slate-950 p-3 font-mono text-xs text-amber-300"
-        >
-          {{ publicKey }}
+  <!-- PACKAGE PROXY VIEW -->
+  <div v-if="proxyOnly" class="grid gap-8 lg:grid-cols-2">
+    <form @submit.prevent="saveProxyUpstream" class="space-y-3">
+      <div class="border-b border-zinc-200 pb-2">
+        <h2 class="text-sm font-semibold text-zinc-950">Package Registry Proxy</h2>
+        <p class="mt-0.5 text-xs text-zinc-500">
+          Endpoint: <code class="font-mono">/proxy/{{ proxyEco }}/{{ appId }}/*</code>
         </p>
       </div>
-    </div>
-
-    <div class="grid gap-6 md:grid-cols-2">
-      <form
-        @submit.prevent="issueLicense"
-        class="rounded-xl border border-slate-200 bg-white p-6 space-y-3"
-      >
-        <h2 class="text-base font-semibold text-slate-900">Terbitkan Lisensi Baru</h2>
-        <div class="grid gap-2 sm:grid-cols-2">
-          <input
-            v-model="issueEmail"
-            type="email"
-            required
-            placeholder="customer@email.com"
-            class="rounded-lg border border-slate-300 px-3 py-2 text-xs"
-          />
-          <select v-model="issueType" class="rounded-lg border border-slate-300 px-3 py-2 text-xs">
-            <option value="node_locked">Node-Locked</option>
-            <option value="floating">Floating Lease</option>
-            <option value="perpetual_fallback">Perpetual Fallback</option>
-            <option value="domain_bound">Domain-Bound (Web)</option>
-            <option value="hardware_feature">Hardware Feature</option>
-          </select>
-        </div>
-        <div class="flex items-center gap-3">
-          <input
-            v-model.number="issueSeats"
-            type="number"
-            min="1"
-            class="w-24 rounded-lg border border-slate-300 px-3 py-2 text-xs"
-          />
-          <button
-            type="submit"
-            class="rounded-lg bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-700"
-          >
-            Terbitkan
-          </button>
-          <span class="font-mono text-xs text-slate-600">{{ issueStatus }}</span>
-        </div>
-      </form>
-
-      <form
-        @submit.prevent="saveProxyUpstream"
-        class="rounded-xl border border-slate-200 bg-white p-6 space-y-3"
-      >
-        <h2 class="text-base font-semibold text-slate-900">Package Registry Proxy</h2>
-        <div class="grid gap-2 sm:grid-cols-2">
-          <select v-model="proxyEco" class="rounded-lg border border-slate-300 px-3 py-2 text-xs">
-            <option value="npm">npm</option>
-            <option value="cargo">Cargo</option>
-            <option value="composer">Composer</option>
-            <option value="docker">Docker OCI</option>
-            <option value="github">GitHub Private Repo</option>
-          </select>
-          <input
-            v-model="proxyFeature"
-            placeholder="Feature flag (opsional)"
-            class="rounded-lg border border-slate-300 px-3 py-2 text-xs"
-          />
-        </div>
+      <div class="grid gap-2 sm:grid-cols-2">
+        <select
+          v-model="proxyEco"
+          class="rounded border border-zinc-200 bg-white px-3 py-1.5 text-xs"
+        >
+          <option value="npm">npm</option>
+          <option value="cargo">Cargo</option>
+          <option value="composer">Composer</option>
+          <option value="docker">Docker OCI</option>
+          <option value="github">GitHub Private Repo</option>
+        </select>
         <input
-          v-model="proxyUrl"
-          required
-          placeholder="https://registry.example.com"
-          class="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs"
+          v-model="proxyFeature"
+          placeholder="Feature flag (opsional)"
+          class="rounded border border-zinc-200 px-3 py-1.5 text-xs"
         />
-        <div class="flex items-center gap-3">
-          <input
-            v-model="proxyToken"
-            type="password"
-            placeholder="Upstream token (opsional)"
-            class="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-xs"
-          />
-          <button
-            type="submit"
-            class="rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white"
-          >
-            Simpan
-          </button>
-          <span class="text-xs text-slate-600">{{ proxyStatus }}</span>
-        </div>
-        <p v-if="upstreams.length" class="text-[11px] text-slate-500">
-          Terpasang: {{ upstreams.map((u) => `${u.ecosystem} (${u.appId})`).join(", ") }}
-        </p>
-      </form>
-    </div>
+      </div>
+      <input
+        v-model="proxyUrl"
+        required
+        placeholder="https://registry.example.com"
+        class="w-full rounded border border-zinc-200 px-3 py-1.5 font-mono text-xs"
+      />
+      <div class="flex gap-2">
+        <input
+          v-model="proxyToken"
+          type="password"
+          placeholder="Upstream token (opsional)"
+          class="flex-1 rounded border border-zinc-200 px-3 py-1.5 text-xs"
+        />
+        <button
+          type="submit"
+          class="rounded bg-zinc-950 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-zinc-800"
+        >
+          Simpan
+        </button>
+      </div>
+      <p v-if="upstreams?.length" class="font-mono text-[11px] text-zinc-500">
+        Terpasang: {{ upstreams.map((u) => `${u.ecosystem} (${u.appId})`).join(", ") }}
+      </p>
+    </form>
 
-    <div class="rounded-xl border border-slate-200 bg-white p-6">
-      <h2 class="text-base font-semibold text-slate-900">Daftar Lisensi ({{ licenses.length }})</h2>
-      <div class="mt-3 overflow-x-auto">
-        <table class="w-full text-left text-xs">
-          <thead>
-            <tr class="border-b border-slate-200 text-slate-500">
-              <th class="py-2">License Key</th>
-              <th class="py-2">Email</th>
-              <th class="py-2">Tipe</th>
-              <th class="py-2">Status</th>
-              <th class="py-2">Aksi</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="lic in licenses" :key="lic.id" class="border-b border-slate-100">
-              <td class="py-2 font-mono font-semibold text-slate-900">{{ lic.licenseKey }}</td>
-              <td class="py-2 text-slate-600">{{ lic.customerEmail }}</td>
-              <td class="py-2 text-slate-600">{{ lic.licenseType }} ({{ lic.maxSeats }} seats)</td>
-              <td
-                class="py-2 font-semibold"
-                :class="lic.status === 'ACTIVE' ? 'text-emerald-700' : 'text-red-600'"
+    <div class="space-y-3">
+      <div class="border-b border-zinc-200 pb-2">
+        <h2 class="text-sm font-semibold text-zinc-950">Terminal Uji Pull</h2>
+        <p class="mt-0.5 text-xs text-zinc-500">
+          Gunakan license key pada header Authorization: Bearer.
+        </p>
+      </div>
+      <div class="overflow-hidden rounded border border-zinc-800 bg-zinc-950">
+        <div class="border-b border-zinc-800 px-3 py-1.5 font-mono text-[10px] text-zinc-400">
+          bash · /proxy/{{ proxyEco }}/{{ appId }}
+        </div>
+        <pre class="min-h-[96px] overflow-x-auto p-3.5 font-mono text-xs text-emerald-400">{{
+          proxyTestOut
+        }}</pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- SPLIT-PANE LICENSING VIEW -->
+  <div v-else class="space-y-5">
+    <form
+      @submit.prevent="issueInline"
+      class="flex flex-col items-stretch gap-2 border-b border-zinc-200 pb-4 sm:flex-row sm:items-center"
+    >
+      <input
+        v-model="inlineEmail"
+        type="email"
+        required
+        placeholder="Ketik email pembeli + Enter untuk langsung terbit..."
+        class="flex-1 rounded border border-zinc-200 px-3 py-1.5 text-xs focus:border-zinc-950 focus:outline-none sm:text-sm"
+      />
+      <select
+        v-model="inlineType"
+        class="rounded border border-zinc-200 bg-white px-2.5 py-1.5 font-mono text-xs text-zinc-700 focus:border-zinc-950 focus:outline-none sm:text-sm"
+      >
+        <option value="node_locked">node_locked</option>
+        <option value="floating">floating</option>
+        <option value="perpetual_fallback">perpetual_fallback</option>
+        <option value="domain_bound">domain_bound</option>
+        <option value="hardware_feature">hardware_feature</option>
+      </select>
+      <button
+        type="submit"
+        :disabled="issuing"
+        class="inline-flex shrink-0 items-center justify-center gap-1.5 rounded bg-zinc-950 px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-zinc-800 sm:text-sm"
+      >
+        <AppIcon name="plus" :size="14" />
+        <span>{{ issuing ? "Menerbitkan..." : "Terbitkan" }}</span>
+      </button>
+    </form>
+
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <!-- Left: Filter + Compact Table -->
+      <div class="space-y-3 lg:col-span-7 lg:border-r lg:border-zinc-200 lg:pr-6">
+        <div class="flex items-center gap-2">
+          <div class="relative flex-1">
+            <AppIcon
+              name="search"
+              :size="14"
+              class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400"
+            />
+            <input
+              v-model="search"
+              type="text"
+              placeholder="Filter kunci atau email..."
+              class="w-full rounded border border-zinc-200 bg-white py-1.5 pl-8 pr-3 text-xs focus:border-zinc-950 focus:outline-none"
+            />
+          </div>
+          <select
+            v-model="statusFilter"
+            class="rounded border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-700 focus:border-zinc-950 focus:outline-none"
+          >
+            <option value="all">Semua</option>
+            <option value="ACTIVE">ACTIVE</option>
+            <option value="REVOKED">REVOKED</option>
+          </select>
+        </div>
+
+        <div class="overflow-x-auto border-y border-zinc-200">
+          <table class="w-full border-collapse text-left">
+            <thead>
+              <tr
+                class="border-b border-zinc-200 text-[11px] font-medium uppercase tracking-wider text-zinc-400"
               >
-                {{ lic.status }}
-              </td>
-              <td class="py-2">
+                <th class="px-2 py-2">Kunci</th>
+                <th class="px-2 py-2">Pelanggan</th>
+                <th class="px-2 py-2">Model</th>
+                <th class="px-2 py-2 text-right">Status</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-zinc-200/80 text-xs">
+              <tr v-if="filteredLicenses.length === 0">
+                <td colspan="4" class="py-8 text-center text-xs text-zinc-400">
+                  Belum ada lisensi yang cocok.
+                </td>
+              </tr>
+              <tr
+                v-for="l in filteredLicenses"
+                :key="l.id"
+                @click="
+                  selectedId = l.id;
+                  confirmRevoke = false;
+                "
+                :class="selectedLicense?.id === l.id ? 'bg-zinc-100/90' : 'hover:bg-zinc-50'"
+                class="cursor-pointer transition-colors"
+              >
+                <td class="px-2 py-2.5">
+                  <div class="inline-flex items-center gap-1.5">
+                    <span class="font-mono font-medium text-zinc-950">{{ l.licenseKey }}</span>
+                    <button
+                      type="button"
+                      @click.stop="copyText(l.licenseKey, `Kunci ${l.licenseKey} disalin`)"
+                      class="rounded p-0.5 text-zinc-400 hover:text-zinc-950"
+                      title="Salin kunci"
+                    >
+                      <AppIcon name="copy" :size="12" />
+                    </button>
+                  </div>
+                </td>
+                <td class="max-w-[140px] truncate px-2 py-2.5 text-zinc-600">
+                  {{ l.customerEmail }}
+                </td>
+                <td class="px-2 py-2.5 font-mono text-zinc-500">{{ l.licenseType }}</td>
+                <td class="px-2 py-2.5 text-right">
+                  <span
+                    class="inline-flex items-center gap-1.5 font-mono text-[11px]"
+                    :class="l.status === 'ACTIVE' ? 'text-emerald-700' : 'text-rose-600'"
+                  >
+                    <span
+                      class="h-1.5 w-1.5 rounded-full"
+                      :class="l.status === 'ACTIVE' ? 'bg-emerald-500' : 'bg-rose-500'"
+                    ></span>
+                    {{ l.status }}
+                  </span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Right: Split Inspector -->
+      <div class="space-y-5 lg:col-span-5">
+        <div
+          v-if="!selectedLicense"
+          class="rounded border border-dashed border-zinc-200 py-10 text-center text-xs text-zinc-400"
+        >
+          Pilih lisensi di kiri atau terbitkan lisensi baru.
+        </div>
+        <template v-else>
+          <div class="flex items-center justify-between border-b border-zinc-200 pb-3">
+            <div>
+              <div class="font-mono text-sm font-semibold text-zinc-950">
+                {{ selectedLicense.licenseKey }}
+              </div>
+              <div class="text-xs text-zinc-500">
+                {{ selectedLicense.customerEmail }} · {{ selectedLicense.maxSeats }} seats
+              </div>
+            </div>
+            <template v-if="selectedLicense.status === 'ACTIVE'">
+              <div v-if="confirmRevoke" class="flex items-center gap-1.5">
                 <button
-                  v-if="lic.status === 'ACTIVE'"
-                  @click="revokeLicense(lic.id)"
-                  class="rounded border border-red-200 px-2 py-0.5 text-[11px] text-red-600 hover:bg-red-50"
+                  @click="revokeSelected(selectedLicense.id)"
+                  class="rounded bg-rose-600 px-2.5 py-1 text-xs font-medium text-white"
                 >
-                  Revoke
+                  Yakin Revoke
                 </button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+                <button
+                  @click="confirmRevoke = false"
+                  class="rounded border border-zinc-200 px-2 py-1 text-xs text-zinc-600"
+                >
+                  Batal
+                </button>
+              </div>
+              <button
+                v-else
+                @click="confirmRevoke = true"
+                class="rounded border border-zinc-200 px-2.5 py-1 text-xs font-medium text-rose-600 hover:border-rose-300"
+              >
+                Revoke
+              </button>
+            </template>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-medium uppercase tracking-wider text-zinc-400"
+                >Ed25519 Offline Lease Preview</span
+              >
+              <button
+                @click="copyText(inspectorPayload, 'Payload JSON disalin')"
+                class="text-xs font-medium text-zinc-600 hover:text-zinc-950"
+              >
+                Salin JSON
+              </button>
+            </div>
+            <div class="overflow-hidden rounded border border-zinc-800 bg-zinc-950">
+              <div class="border-b border-zinc-800 px-3 py-1 font-mono text-[10px] text-zinc-400">
+                json · signed_lease
+              </div>
+              <pre class="overflow-x-auto p-3 font-mono text-[11px] text-emerald-400">{{
+                inspectorPayload
+              }}</pre>
+            </div>
+          </div>
+        </template>
       </div>
     </div>
   </div>

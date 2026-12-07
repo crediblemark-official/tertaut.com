@@ -4,6 +4,7 @@ members = [
     "crates/tertaut-core",
     "crates/tertaut-server",
     "crates/tertaut-sdk",
+    "crates/tauri-plugin-tertaut",
 ]
 
 [workspace.package]
