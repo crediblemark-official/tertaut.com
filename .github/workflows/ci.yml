@@ -29,8 +29,26 @@ jobs:
         run: bun run build:docs
 
   rust-workspace:
-    name: Rust Build & Unit Tests
+    name: Rust Build, Integration & Unit Tests
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: tertaut
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/tertaut
+      BETTER_AUTH_SECRET: ci-test-secret-key-minimum-32-characters
+      TERTAUT_SANDBOX_MODE: "true"
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -51,6 +69,12 @@ jobs:
             ~/.cargo/git/db/
             target/
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Check formatting
+        run: cargo fmt --check
+
+      - name: Run Clippy
+        run: cargo clippy --workspace --all-targets
 
       - name: Run Rust Workspace Tests
         run: cargo test --workspace

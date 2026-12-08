@@ -13,3 +13,4 @@ src/server/db/migrations/
 docs/.vitepress/cache/
 docs/.vitepress/dist/
 .agents/
+deploy/helm/*/templates/

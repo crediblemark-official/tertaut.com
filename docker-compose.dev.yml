@@ -6,15 +6,15 @@ services:
     container_name: tertaut_db_dev
     restart: unless-stopped
     environment:
-      POSTGRES_USER: tertautuser
-      POSTGRES_PASSWORD: doaayyjfjvbd1ml1
-      POSTGRES_DB: tertautname
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-tertaut}
     ports:
       - "5432:5432"
     volumes:
       - tertaut_db_dev_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U tertautuser -d tertautname"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-tertaut}"]
       interval: 5s
       timeout: 3s
       retries: 10

@@ -19,6 +19,8 @@ spec:
           ports:
             - containerPort: 3000
           env:
+            - name: APP_ENV
+              value: {{ .Values.env.APP_ENV | default "production" | quote }}
             - name: PORT
               value: {{ .Values.env.PORT | quote }}
             - name: WEB_DIST_DIR
@@ -35,6 +37,12 @@ spec:
                 secretKeyRef:
                   name: {{ .Release.Name }}-tertaut-secret
                   key: betterAuthSecret
+            - name: RESEND_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Release.Name }}-tertaut-secret
+                  key: resendApiKey
+                  optional: true
           livenessProbe:
             httpGet:
               path: /health
