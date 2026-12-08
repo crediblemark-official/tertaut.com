@@ -115,19 +115,60 @@ class TertautClient:
 
     def fingerprint_current_device(self, machine_id_override: str | None = None) -> str:
         """Compute a deterministic cross-SDK SHA-256 device HWID bound to product_id."""
-        machine_id = machine_id_override or ""
-        if not machine_id:
-            for path in ("/etc/machine-id", "/var/lib/dbus/machine-id"):
-                if os.path.exists(path):
-                    try:
-                        with open(path, "r", encoding="utf-8") as fh:
-                            machine_id = fh.read().strip()
-                        break
-                    except OSError:
-                        pass
         os_family = platform.system().lower()
         if os_family == "darwin":
             os_family = "macos"
+
+        machine_id = machine_id_override or ""
+        if not machine_id:
+            if os_family == "linux":
+                for path in ("/etc/machine-id", "/var/lib/dbus/machine-id"):
+                    if os.path.exists(path):
+                        try:
+                            with open(path, "r", encoding="utf-8") as fh:
+                                machine_id = fh.read().strip()
+                            break
+                        except OSError:
+                            pass
+            elif os_family == "macos":
+                import subprocess
+
+                try:
+                    out = subprocess.check_output(
+                        ["ioreg", "-rd1", "-c", "IOPlatformExpertDevice"],
+                        text=True,
+                        timeout=3,
+                    )
+                    for line in out.splitlines():
+                        if "IOPlatformUUID" in line and '"' in line:
+                            parts = line.split('"')
+                            if len(parts) >= 4:
+                                machine_id = parts[3].strip()
+                                break
+                except Exception:
+                    pass
+            elif os_family == "windows":
+                import subprocess
+
+                try:
+                    out = subprocess.check_output(
+                        [
+                            "reg",
+                            "query",
+                            r"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography",
+                            "/v",
+                            "MachineGuid",
+                        ],
+                        text=True,
+                        timeout=3,
+                    )
+                    for line in out.splitlines():
+                        if "MachineGuid" in line:
+                            machine_id = line.split()[-1].strip()
+                            break
+                except Exception:
+                    pass
+
         raw = "|".join(
             [
                 self.config.product_id.strip(),

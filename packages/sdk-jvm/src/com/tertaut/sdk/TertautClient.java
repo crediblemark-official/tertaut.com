@@ -28,13 +28,48 @@ public final class TertautClient {
     }
 
     public String fingerprintDevice() {
+        String osName = System.getProperty("os.name", "unknown").toLowerCase();
         String machineId = "";
-        for (String path : new String[]{"/etc/machine-id", "/var/lib/dbus/machine-id"}) {
+        if (osName.contains("linux")) {
+            for (String path : new String[]{"/etc/machine-id", "/var/lib/dbus/machine-id"}) {
+                try {
+                    java.nio.file.Path p = java.nio.file.Path.of(path);
+                    if (java.nio.file.Files.exists(p)) {
+                        machineId = java.nio.file.Files.readString(p).trim();
+                        break;
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+        } else if (osName.contains("mac")) {
             try {
-                java.nio.file.Path p = java.nio.file.Path.of(path);
-                if (java.nio.file.Files.exists(p)) {
-                    machineId = java.nio.file.Files.readString(p).trim();
-                    break;
+                Process p = new ProcessBuilder("ioreg", "-rd1", "-c", "IOPlatformExpertDevice").start();
+                String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+                for (String line : out.split("\n")) {
+                    if (line.contains("IOPlatformUUID") && line.contains("\"")) {
+                        String[] parts = line.split("\"");
+                        if (parts.length >= 4) {
+                            machineId = parts[3].trim();
+                            break;
+                        }
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        } else if (osName.contains("win")) {
+            try {
+                Process p = new ProcessBuilder(
+                    "reg", "query", "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Cryptography", "/v", "MachineGuid"
+                ).start();
+                String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+                for (String line : out.split("\n")) {
+                    if (line.contains("MachineGuid")) {
+                        String[] parts = line.trim().split("\\s+");
+                        if (parts.length > 0) {
+                            machineId = parts[parts.length - 1].trim();
+                            break;
+                        }
+                    }
                 }
             } catch (Exception ignored) {
             }

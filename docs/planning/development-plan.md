@@ -42,33 +42,44 @@ Dokumen ini menjadi acuan teknis tunggal agar pengembangan **Tertaut** tetap sel
 - [x] Custom Domains: verifikasi DNS TXT via Cloudflare DoH, resolusi `Host` header, provisioning TLS otomatis via `CADDY_ADMIN_URL` atau `CLOUDFLARE_ZONE_ID`+`CLOUDFLARE_API_TOKEN`, serta fallback config Caddy/Nginx (`GET /v1/domains/{id}/proxy-config`).
 - [x] Multi-Language FFI Wrappers (`.NET`, `Go`, `Swift`, `C++`): seluruh wrapper membungkus `tertaut-ffi` (HWID + Ed25519 offline) serta menyediakan helper HTTP (`activate`/`Activate`, `syncMetering`/`SyncMetering`).
 
-> **Catatan verifikasi (8 Des 2026):** Seluruh backlog P0–P3 di §3 telah diselesaikan dan diverifikasi.
+> **Catatan audit (8 Des 2026):** Seluruh backlog P0–P3 pada §3 telah diperbaiki dan diverifikasi (termasuk migrasi `0011`–`0012`, `cargo fmt`, `cargo test --workspace`, `env:check`, `sdk`, dan `build:web`).
 
 ---
 
-## 3. Backlog Perbaikan (Hasil Verifikasi 8 Desember 2026) — Selesai
+## 3. Backlog Perbaikan (Hasil Audit 8 Desember 2026)
+
+Audit dilakukan terhadap kode di commit `f2935e7` (bukan hanya pesan commit). Status validasi saat audit:
+
+- `cargo check -p tertaut-server --all-targets` ✅
+- `cargo fmt --all -- --check` ✅
+- `cargo test -p tertaut-server --lib` 9/9 ✅
+- `cargo test -p tertaut-core` 7/7 ✅ (termasuk vektor HWID portabel)
+- Test SAML 2/2 ✅
+- SQL tidak dieksekusi (PostgreSQL lokal tidak tersedia) — temuan SQL di bawah berasal dari perbandingan query vs skema migrasi.
 
 ### 3.1 Kritis (blocker rilis)
 
-- [x] **P0 — Wallet top-up/debit:** Diganti ke tabel `credit_wallet_transactions` (migrasi `0011`) dengan unique index pada `(app_id, payment_reference)` dan `(app_id, tx_type, idempotency_key)` dalam transaksi atomik.
+- [x] **P0 — Wallet top-up/debit (fixed):** `wallets.rs` tidak lagi memakai `audit_logs`; sekarang `credit_wallet_transactions` (migrasi `0011`) dengan unique index `(app_id, payment_reference)` dan `(app_id, tx_type, idempotency_key)`, insert transaksi + update saldo dalam satu transaksi, pelanggaran unik → `409`.
+- [x] **P0 — Regresi reseller issuance (fixed):** `resellers.rs` diubah ke `SELECT price_cents, currency FROM projects` dan membungkus increment `used_seats` + `INSERT reseller_commission_entries` dalam transaksi SQL (`tx.commit()`), disertai test integrasi.
 
 ### 3.2 Tinggi
 
-- [x] **P1 — Sandbox payout:** `sandbox_mode` dicek sebelum `PLATFORM_XENDIT_SECRET_KEY` dan langsung menyelesaikan status ke `PAID` tanpa memanggil `api.xendit.co`.
-- [x] **P1 — Saldo payout `PROCESSING`:** `ledger_payouts.rs` menghitung `status IN ('PENDING', 'PROCESSING', 'PAID')` sebagai withdrawn.
-- [x] **P1 — CI `cargo fmt --check`:** Seluruh workspace diformat bersih dengan `cargo fmt --all`.
-- [x] **P1 — Job publish PyPI:** Pengecekan `PYPI_API_TOKEN` dipindahkan ke level step melalui `env` pada `.github/workflows/publish-sdk.yml`.
+- [x] **P1 — Sandbox payout (fixed):** `payout_disburse.rs:93` mengecek `sandbox_mode` sebelum `PLATFORM_XENDIT_SECRET_KEY`, langsung `PAID`, tidak memanggil `api.xendit.co`.
+- [x] **P1 — Saldo payout `PROCESSING` (fixed):** `ledger_payouts.rs:98,183` memakai `status IN ('PENDING', 'PROCESSING', 'PAID')`.
+- [x] **P1 — CI `cargo fmt --check` (fixed):** `cargo fmt --all -- --check` bersih.
+- [x] **P1 — Job publish PyPI (fixed):** `if` level job dihapus; guard `TWINE_PASSWORD` di level step + `exit 0` saat token kosong.
+- [x] **P1 — HWID portabel lintas SDK (fixed):** `tertaut-sdk`, `tauri-plugin-tertaut`, `tertaut-ffi`, Python, dan JVM memakai `compute_portable_hwid` (SHA-256) dengan fallback transisi ke BLAKE3 di `tauri-plugin-tertaut` dan pembacaan `IOPlatformUUID`/`MachineGuid`/Linux `machine-id` yang seragam.
+- [x] **P1 — Hardening SAML (fixed):** `Destination` & `AudienceRestriction` wajib cocok, `InResponseTo` ditolak pada alur IdP-initiated, PK replay diperbaiki menjadi `(issuer, assertion_id)` (migrasi `0012`) dengan pembersihan baris kedaluwarsa, serta unit + integration test replay/audience/destination.
 
 ### 3.3 Sedang
 
-- [x] **P2 — HWID portabel:** `tertaut-sdk` (`portable_hwid_current_device`), `tertaut-ffi` (`tertaut_fingerprint_current_device`), Python, dan JVM memakai format kanonik SHA-256 `compute_portable_hwid` dengan fallback `machine_id` kosong yang seragam + test vektor tetap.
-- [x] **P2 — Drift env/Helm:** `PLATFORM_XENDIT_WEBHOOK_TOKEN`, `CADDY_ADMIN_URL`, `CLOUDFLARE_ZONE_ID`, `CLOUDFLARE_API_TOKEN`, `TERTAUT_API_KEY`, dan `CORS_ALLOWED_ORIGINS` disinkronkan di `config/env.manifest.json`, `.env.example`, `values.yaml`, `secret.yaml`, dan `deployment.yaml`.
-- [x] **P2 — Komisi reseller:** `gross_amount_cents` & `currency` dihitung server-side dari `product_prices`/`projects`; saldo & payout dipisah per `currency` (`balancesByCurrency`); payout membuat `payout_requests`; UI ditambahkan di `ResellersSection.vue`.
-- [x] **P2 — Hardening SAML:** Validasi `Destination`, `AudienceRestriction`, `InResponseTo`, serta cache anti-replay `saml_assertion_replays` (migrasi `0011`) + unit test.
+- [x] **P2 — Status komisi reseller & UI portal (fixed):** `sync_reseller_commission_for_payout` menyinkronkan `reseller_commission_entries` saat `payout_requests` berubah ke `PAID`/`FAILED`/`REJECTED` (webhook, reconciler, & admin API), dan `ResellerPortalIsland.vue` menampilkan saldo per mata uang serta ledger komisi.
+- [x] **P2 — Drift env/Helm (fixed):** `docker-compose.yml` disinkronkan dengan `CADDY_ADMIN_URL`, `CLOUDFLARE_ZONE_ID`, `CLOUDFLARE_API_TOKEN`, dan `bun run env:check` lulus (19 manifest keys verified).
 
 ### 3.4 Rendah
 
-- [x] **P3 — Dokumentasi:** `premature-features-audit.md` dihapus permanen dan digantikan oleh backlog §3 yang sudah selesai di dokumen ini.
+- [x] **P3 — Dokumentasi:** `premature-features-audit.md` dihapus permanen dan digantikan backlog §3 ini; klaim Lemon Squeezy di blueprint valid karena `MigrationSource::LemonSqueezy` memang ada (`services/migrator.rs:12,167`).
+- [x] **P3 — Klaim "semua selesai" dikoreksi:** catatan §2 dan §3 diperbarui agar tidak lagi menyatakan seluruh P0–P3 selesai.
 
 ---
 

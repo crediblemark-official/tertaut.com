@@ -90,9 +90,16 @@ impl TertautPluginState {
         persist: bool,
     ) -> Result<LicenseStatusDto, PluginError> {
         let fp = self.client.fingerprint_current_device();
-        let verified = self
+        let verified = match self
             .client
-            .verify_offline(signed, Some(fp.primary_hash.clone()), None)?;
+            .verify_offline(signed, Some(fp.primary_hash.clone()), None)
+        {
+            Ok(v) => v,
+            Err(_) => {
+                let legacy = self.client.legacy_hwid_current_device();
+                self.client.verify_offline(signed, Some(legacy), None)?
+            }
+        };
 
         if persist {
             if let Some(parent) = self.lease_path.parent() {

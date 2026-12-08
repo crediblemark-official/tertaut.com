@@ -176,6 +176,42 @@ pub async fn handle_reseller_issue(
 
     let seats = req.max_seats.unwrap_or(1).max(1);
 
+    let (gross_amount_cents, currency) = {
+        let price_row = sqlx::query(
+            "SELECT amount_idr, amount_usd_cents FROM product_prices WHERE app_id = $1 AND active = TRUE ORDER BY sort_order ASC LIMIT 1",
+        )
+        .bind(&req.app_id)
+        .fetch_optional(&state.db)
+        .await?;
+        if let Some(pr) = price_row {
+            let idr: i64 = pr.get("amount_idr");
+            let usd: i64 = pr.get("amount_usd_cents");
+            if idr > 0 {
+                (idr.saturating_mul(i64::from(seats)), "IDR".to_string())
+            } else {
+                (usd.saturating_mul(i64::from(seats)), "USD".to_string())
+            }
+        } else {
+            let proj_row =
+                sqlx::query("SELECT price_cents, currency FROM projects WHERE id = $1 LIMIT 1")
+                    .bind(&req.app_id)
+                    .fetch_optional(&state.db)
+                    .await?;
+            if let Some(p) = proj_row {
+                let price: i64 = p.get("price_cents");
+                let cur: String = p.get("currency");
+                (
+                    price.max(0).saturating_mul(i64::from(seats)),
+                    cur.trim().to_ascii_uppercase(),
+                )
+            } else {
+                (0, "IDR".to_string())
+            }
+        }
+    };
+
+    let mut tx = state.db.begin().await?;
+
     let updated = sqlx::query(
         r#"
         UPDATE reseller_orgs
@@ -188,7 +224,7 @@ pub async fn handle_reseller_issue(
     .bind(&reseller_id)
     .bind(builder_id)
     .bind(seats)
-    .fetch_optional(&state.db)
+    .fetch_optional(&mut *tx)
     .await?
     .ok_or_else(|| AppError::Forbidden("reseller seat quota exceeded or org not found".into()))?;
 
@@ -210,41 +246,6 @@ pub async fn handle_reseller_issue(
         },
     )
     .await?;
-
-    let (gross_amount_cents, currency) = {
-        let price_row = sqlx::query(
-            "SELECT amount_idr, amount_usd_cents FROM product_prices WHERE app_id = $1 AND active = TRUE ORDER BY sort_order ASC LIMIT 1",
-        )
-        .bind(&req.app_id)
-        .fetch_optional(&state.db)
-        .await?;
-        if let Some(pr) = price_row {
-            let idr: i64 = pr.get("amount_idr");
-            let usd: i64 = pr.get("amount_usd_cents");
-            if idr > 0 {
-                (idr.saturating_mul(i64::from(seats)), "IDR".to_string())
-            } else {
-                (usd.saturating_mul(i64::from(seats)), "USD".to_string())
-            }
-        } else {
-            let proj_row = sqlx::query(
-                "SELECT default_price_cents, currency FROM projects WHERE id = $1 LIMIT 1",
-            )
-            .bind(&req.app_id)
-            .fetch_optional(&state.db)
-            .await?;
-            if let Some(p) = proj_row {
-                let price: i64 = p.get("default_price_cents");
-                let cur: String = p.get("currency");
-                (
-                    price.max(0).saturating_mul(i64::from(seats)),
-                    cur.trim().to_ascii_uppercase(),
-                )
-            } else {
-                (0, "IDR".to_string())
-            }
-        }
-    };
 
     let commission_amount_cents =
         gross_amount_cents.saturating_mul(i64::from(commission_bps)) / 10_000;
@@ -271,8 +272,10 @@ pub async fn handle_reseller_issue(
     .bind(commission_amount_cents)
     .bind(&currency)
     .bind(license_key.as_deref())
-    .execute(&state.db)
+    .execute(&mut *tx)
     .await?;
+
+    tx.commit().await?;
 
     let _ = crate::services::audit::record_audit_log(
         &state.db,

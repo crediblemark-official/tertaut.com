@@ -574,18 +574,21 @@ fn verify_saml_assertion(
         .ok_or_else(|| AppError::Unauthorized("SAML <Assertion> wajib memiliki atribut ID".into()))?
         .to_string();
 
-    if let Some(dest) = root.attribute("Destination").map(str::trim)
-        && dest != expected_acs_url
-    {
+    let dest = root
+        .attribute("Destination")
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| {
+            AppError::Unauthorized("SAMLResponse wajib menyertakan atribut Destination".into())
+        })?;
+    if dest != expected_acs_url {
         return Err(AppError::Unauthorized(
             "SAMLResponse Destination tidak cocok dengan ACS URL".into(),
         ));
     }
-    if let Some(in_resp_to) = root.attribute("InResponseTo")
-        && in_resp_to.trim().is_empty()
-    {
+    if root.attribute("InResponseTo").is_some() {
         return Err(AppError::Unauthorized(
-            "SAMLResponse InResponseTo tidak boleh kosong".into(),
+            "SAMLResponse InResponseTo tidak didukung pada alur IdP-initiated tanpa AuthnRequest SP".into(),
         ));
     }
 
@@ -626,17 +629,21 @@ fn verify_saml_assertion(
         replay_expires_at = ts + chrono::Duration::minutes(5);
     }
 
+    let mut audience_matched = false;
     for aud_restr in direct_children(conditions, "AudienceRestriction") {
         let audiences: Vec<&str> = direct_children(aud_restr, "Audience")
             .into_iter()
             .filter_map(|n| n.text().map(str::trim))
             .filter(|s| !s.is_empty())
             .collect();
-        if !audiences.is_empty() && !audiences.contains(&expected_sp_entity_id) {
-            return Err(AppError::Unauthorized(
-                "SAML AudienceRestriction tidak cocok dengan SP Entity ID".into(),
-            ));
+        if audiences.contains(&expected_sp_entity_id) {
+            audience_matched = true;
         }
+    }
+    if !audience_matched {
+        return Err(AppError::Unauthorized(
+            "SAML <Conditions> wajib menyertakan <AudienceRestriction><Audience> yang cocok dengan SP Entity ID".into(),
+        ));
     }
 
     let subject = find_direct_child(assertion, "Subject").ok_or_else(|| {
@@ -705,11 +712,15 @@ pub async fn handle_saml_acs_callback(
         &expected_sp_entity_id,
     )?;
 
+    let _ = sqlx::query("DELETE FROM saml_assertion_replays WHERE expires_at < NOW()")
+        .execute(&state.db)
+        .await;
+
     let replay_inserted: Option<String> = sqlx::query_scalar(
         r#"
         INSERT INTO saml_assertion_replays (assertion_id, issuer, expires_at)
         VALUES ($1, $2, $3)
-        ON CONFLICT (assertion_id) DO NOTHING
+        ON CONFLICT (issuer, assertion_id) DO NOTHING
         RETURNING assertion_id
         "#,
     )
@@ -882,7 +893,7 @@ mod tests {
     ) -> String {
         let assertion_id = "_assert123";
         let unsigned_assertion = format!(
-            r#"<saml:Assertion xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" ID="{assertion_id}" IssueInstant="2026-12-08T00:00:00Z" Version="2.0"><saml:Issuer>https://idp.example.com</saml:Issuer><saml:Subject><saml:NameID>{email}</saml:NameID></saml:Subject><saml:Conditions NotBefore="{not_before}" NotOnOrAfter="{not_on_or_after}"></saml:Conditions></saml:Assertion>"#
+            r#"<saml:Assertion xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" ID="{assertion_id}" IssueInstant="2026-12-08T00:00:00Z" Version="2.0"><saml:Issuer>https://idp.example.com</saml:Issuer><saml:Subject><saml:NameID>{email}</saml:NameID></saml:Subject><saml:Conditions NotBefore="{not_before}" NotOnOrAfter="{not_on_or_after}"><saml:AudienceRestriction><saml:Audience>http://localhost:3000/v1/enterprise/saml/metadata</saml:Audience></saml:AudienceRestriction></saml:Conditions></saml:Assertion>"#
         );
         let doc = Document::parse(&unsigned_assertion).unwrap();
         let canon_assertion =
@@ -904,7 +915,7 @@ mod tests {
         let sig_b64 = B64_STD.encode(signer.sign_to_vec().unwrap());
 
         format!(
-            r#"<samlp:Response xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" ID="_resp123" Version="2.0"><saml:Issuer xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion">https://idp.example.com</saml:Issuer><saml:Assertion xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" ID="{assertion_id}" IssueInstant="2026-12-08T00:00:00Z" Version="2.0"><saml:Issuer>https://idp.example.com</saml:Issuer><ds:Signature xmlns:ds="http://www.w3.org/2000/09/xmldsig#">{signed_info_xml}<ds:SignatureValue>{sig_b64}</ds:SignatureValue></ds:Signature><saml:Subject><saml:NameID>{email}</saml:NameID></saml:Subject><saml:Conditions NotBefore="{not_before}" NotOnOrAfter="{not_on_or_after}"></saml:Conditions></saml:Assertion></samlp:Response>"#
+            r#"<samlp:Response xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" ID="_resp123" Destination="http://localhost:3000/api/auth/sso/saml2/callback" Version="2.0"><saml:Issuer xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion">https://idp.example.com</saml:Issuer><saml:Assertion xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" ID="{assertion_id}" IssueInstant="2026-12-08T00:00:00Z" Version="2.0"><saml:Issuer>https://idp.example.com</saml:Issuer><ds:Signature xmlns:ds="http://www.w3.org/2000/09/xmldsig#">{signed_info_xml}<ds:SignatureValue>{sig_b64}</ds:SignatureValue></ds:Signature><saml:Subject><saml:NameID>{email}</saml:NameID></saml:Subject><saml:Conditions NotBefore="{not_before}" NotOnOrAfter="{not_on_or_after}"><saml:AudienceRestriction><saml:Audience>http://localhost:3000/v1/enterprise/saml/metadata</saml:Audience></saml:AudienceRestriction></saml:Conditions></saml:Assertion></samlp:Response>"#
         )
     }
 
@@ -953,8 +964,8 @@ mod tests {
 
         // Wrong Destination attribute
         let wrong_dest = xml.replace(
-            r#"ID="_resp123""#,
-            r#"ID="_resp123" Destination="https://evil.example.com/acs""#,
+            r#"Destination="http://localhost:3000/api/auth/sso/saml2/callback""#,
+            r#"Destination="https://evil.example.com/acs""#,
         );
         let doc_dest = Document::parse(&wrong_dest).unwrap();
         let (rd, ad, idd) = parse_and_extract_saml_metadata(&doc_dest).unwrap();
@@ -963,6 +974,37 @@ mod tests {
                 rd,
                 ad,
                 idd,
+                &cert_pem,
+                "http://localhost:3000/api/auth/sso/saml2/callback",
+                "http://localhost:3000/v1/enterprise/saml/metadata",
+            )
+            .is_err()
+        );
+
+        // Wrong SP Entity ID (Audience mismatch)
+        let doc_aud = Document::parse(&xml).unwrap();
+        let (ra, aa, ia) = parse_and_extract_saml_metadata(&doc_aud).unwrap();
+        assert!(
+            verify_saml_assertion(
+                ra,
+                aa,
+                ia,
+                &cert_pem,
+                "http://localhost:3000/api/auth/sso/saml2/callback",
+                "https://other-sp.example.com/metadata",
+            )
+            .is_err()
+        );
+
+        // Unexpected InResponseTo on IdP-initiated response
+        let with_irt = xml.replace(r#"ID="_resp123""#, r#"ID="_resp123" InResponseTo="_req_1""#);
+        let doc_irt = Document::parse(&with_irt).unwrap();
+        let (ri, ai, ii) = parse_and_extract_saml_metadata(&doc_irt).unwrap();
+        assert!(
+            verify_saml_assertion(
+                ri,
+                ai,
+                ii,
                 &cert_pem,
                 "http://localhost:3000/api/auth/sso/saml2/callback",
                 "http://localhost:3000/v1/enterprise/saml/metadata",

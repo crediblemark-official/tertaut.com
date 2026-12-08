@@ -278,6 +278,13 @@ pub async fn handle_update_payout_status(
     .await?
     .ok_or_else(|| AppError::NotFound("payout request tidak ditemukan".into()))?;
 
+    super::payout_disburse::sync_reseller_commission_for_payout(
+        &state.db,
+        payout_id,
+        normalized_status,
+    )
+    .await;
+
     let user_id: String = updated.get("user_id");
     let _ = record_audit_log(
         &state.db,

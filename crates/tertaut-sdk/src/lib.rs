@@ -77,10 +77,23 @@ impl TertautClient {
         compute_hwid_fingerprint(signals, &self.config.product_id)
     }
 
-    /// Collects hardware signals from the current OS and computes a deterministic HWID.
+    /// Collects hardware signals from the current OS and computes a deterministic HWID
+    /// whose `primary_hash` uses the cross-SDK portable SHA-256 format.
     pub fn fingerprint_current_device(&self) -> HwidFingerprint {
         let signals = collect_hardware_signals();
-        compute_hwid_fingerprint(&signals, &self.config.product_id)
+        let mut fp = compute_hwid_fingerprint(&signals, &self.config.product_id);
+        fp.primary_hash = compute_portable_hwid(
+            &self.config.product_id,
+            &signals.os_family,
+            signals.machine_id.as_deref().unwrap_or(""),
+        );
+        fp
+    }
+
+    /// Legacy BLAKE3 primary hash for transition compatibility with pre-v3.0.1 leases.
+    pub fn legacy_hwid_current_device(&self) -> String {
+        let signals = collect_hardware_signals();
+        compute_hwid_fingerprint(&signals, &self.config.product_id).primary_hash
     }
 
     /// Computes a cross-SDK portable SHA-256 HWID matching Python, JVM, and FFI SDKs.

@@ -249,6 +249,20 @@ pub async fn handle_disburse_payout(
     })))
 }
 
+pub async fn sync_reseller_commission_for_payout(
+    db: &sqlx::PgPool,
+    payout_id: Uuid,
+    new_status: &str,
+) {
+    let _ = sqlx::query(
+        "UPDATE reseller_commission_entries SET status = $2 WHERE entry_type = 'PAYOUT' AND reference_id = $1",
+    )
+    .bind(payout_id.to_string())
+    .bind(new_status)
+    .execute(db)
+    .await;
+}
+
 fn map_xendit_disbursement_status(raw: &str) -> Option<&'static str> {
     match raw.trim().to_ascii_uppercase().as_str() {
         "COMPLETED" => Some("PAID"),
@@ -307,6 +321,7 @@ pub async fn handle_xendit_disbursement_webhook(
     .await?;
 
     if let Some(row) = updated {
+        sync_reseller_commission_for_payout(&state.db, payout_id, new_status).await;
         let user_id: String = row.get("user_id");
         let _ = record_audit_log(
             &state.db,
@@ -378,6 +393,7 @@ pub async fn run_payout_reconciler(
                 if let Ok(r) = res
                     && r.rows_affected() > 0
                 {
+                    sync_reseller_commission_for_payout(&db, payout_id, new_status).await;
                     let _ = record_audit_log(
                         &db,
                         "payout_reconciler",

@@ -512,9 +512,9 @@ async fn end_to_end_licensing_webhook_floating_airgap_and_portal() {
     // Signed SAMLResponse must succeed with 303 redirect + Set-Cookie
     let nb = (chrono::Utc::now() - chrono::Duration::minutes(1)).to_rfc3339();
     let noa = (chrono::Utc::now() + chrono::Duration::minutes(10)).to_rfc3339();
-    let assertion_id = "_assert_int_1";
+    let assertion_id = format!("_assert_int_{}", Uuid::new_v4().simple());
     let canonical_assertion = format!(
-        "<saml:Assertion xmlns:saml=\"urn:oasis:names:tc:SAML:2.0:assertion\" ID=\"{assertion_id}\" Version=\"2.0\"><saml:Issuer>{idp_entity}</saml:Issuer><saml:Subject><saml:NameID>{saml_email}</saml:NameID></saml:Subject><saml:Conditions NotBefore=\"{nb}\" NotOnOrAfter=\"{noa}\"></saml:Conditions></saml:Assertion>"
+        "<saml:Assertion xmlns:saml=\"urn:oasis:names:tc:SAML:2.0:assertion\" ID=\"{assertion_id}\" Version=\"2.0\"><saml:Issuer>{idp_entity}</saml:Issuer><saml:Subject><saml:NameID>{saml_email}</saml:NameID></saml:Subject><saml:Conditions NotBefore=\"{nb}\" NotOnOrAfter=\"{noa}\"><saml:AudienceRestriction><saml:Audience>http://localhost:3000/v1/enterprise/saml/metadata</saml:Audience></saml:AudienceRestriction></saml:Conditions></saml:Assertion>"
     );
     let digest_b64 = B64.encode(
         openssl::hash::hash(MessageDigest::sha256(), canonical_assertion.as_bytes()).unwrap(),
@@ -527,7 +527,7 @@ async fn end_to_end_licensing_webhook_floating_airgap_and_portal() {
     let sig_b64 = B64.encode(signer.sign_to_vec().unwrap());
 
     let saml_xml = format!(
-        "<samlp:Response xmlns:samlp=\"urn:oasis:names:tc:SAML:2.0:protocol\" ID=\"_resp_int_1\" Version=\"2.0\"><saml:Issuer xmlns:saml=\"urn:oasis:names:tc:SAML:2.0:assertion\">{idp_entity}</saml:Issuer><saml:Assertion xmlns:saml=\"urn:oasis:names:tc:SAML:2.0:assertion\" ID=\"{assertion_id}\" Version=\"2.0\"><saml:Issuer>{idp_entity}</saml:Issuer><ds:Signature xmlns:ds=\"http://www.w3.org/2000/09/xmldsig#\">{signed_info}<ds:SignatureValue>{sig_b64}</ds:SignatureValue></ds:Signature><saml:Subject><saml:NameID>{saml_email}</saml:NameID></saml:Subject><saml:Conditions NotBefore=\"{nb}\" NotOnOrAfter=\"{noa}\"></saml:Conditions></saml:Assertion></samlp:Response>"
+        "<samlp:Response xmlns:samlp=\"urn:oasis:names:tc:SAML:2.0:protocol\" ID=\"_resp_int_1\" Destination=\"http://localhost:3000/api/auth/sso/saml2/callback\" Version=\"2.0\"><saml:Issuer xmlns:saml=\"urn:oasis:names:tc:SAML:2.0:assertion\">{idp_entity}</saml:Issuer><saml:Assertion xmlns:saml=\"urn:oasis:names:tc:SAML:2.0:assertion\" ID=\"{assertion_id}\" Version=\"2.0\"><saml:Issuer>{idp_entity}</saml:Issuer><ds:Signature xmlns:ds=\"http://www.w3.org/2000/09/xmldsig#\">{signed_info}<ds:SignatureValue>{sig_b64}</ds:SignatureValue></ds:Signature><saml:Subject><saml:NameID>{saml_email}</saml:NameID></saml:Subject><saml:Conditions NotBefore=\"{nb}\" NotOnOrAfter=\"{noa}\"><saml:AudienceRestriction><saml:Audience>http://localhost:3000/v1/enterprise/saml/metadata</saml:Audience></saml:AudienceRestriction></saml:Conditions></saml:Assertion></samlp:Response>"
     );
     let saml_b64 = B64.encode(saml_xml.as_bytes());
     let form_body = format!(
@@ -541,7 +541,7 @@ async fn end_to_end_licensing_webhook_floating_airgap_and_portal() {
         .method("POST")
         .uri("/api/auth/sso/saml2/callback")
         .header("content-type", "application/x-www-form-urlencoded")
-        .body(Body::from(form_body))
+        .body(Body::from(form_body.clone()))
         .unwrap();
     let saml_resp = app.clone().oneshot(saml_req).await.unwrap();
     assert_eq!(saml_resp.status(), StatusCode::SEE_OTHER);
@@ -558,6 +558,16 @@ async fn end_to_end_licensing_webhook_floating_airgap_and_portal() {
         .and_then(|v| v.to_str().ok())
         .unwrap_or("");
     assert!(set_cookie.contains("session_token="));
+
+    // Replaying the exact same SAMLResponse must be rejected (401)
+    let replay_req = Request::builder()
+        .method("POST")
+        .uri("/api/auth/sso/saml2/callback")
+        .header("content-type", "application/x-www-form-urlencoded")
+        .body(Body::from(form_body.clone()))
+        .unwrap();
+    let replay_resp = app.clone().oneshot(replay_req).await.unwrap();
+    assert_eq!(replay_resp.status(), StatusCode::UNAUTHORIZED);
 
     // 11. Reseller self-serve issue via x-tertaut-reseller-key & commission_bps
     let reseller_id = format!("rsl_int_{}", &Uuid::new_v4().simple().to_string()[..8]);
@@ -600,6 +610,7 @@ async fn end_to_end_licensing_webhook_floating_airgap_and_portal() {
     assert_eq!(status, StatusCode::OK, "reseller issue: {rsl_issue}");
     assert_eq!(rsl_issue["commissionBps"], 2500);
     assert_eq!(rsl_issue["usedSeats"], 2);
+    assert!(rsl_issue["commissionAmountCents"].as_i64().unwrap_or(0) > 0);
 
     // 12. Auth providers discovery & Google OAuth sign-in URL generation (when configured)
     let (status, providers) = json_req(&app, "GET", "/v1/auth/providers", None).await;
