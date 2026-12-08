@@ -42,20 +42,22 @@ Dokumen ini menjadi acuan teknis tunggal agar pengembangan **Tertaut** tetap sel
 - [x] Custom Domains: verifikasi DNS TXT via Cloudflare DoH, resolusi `Host` header, provisioning TLS otomatis via `CADDY_ADMIN_URL` atau `CLOUDFLARE_ZONE_ID`+`CLOUDFLARE_API_TOKEN`, serta fallback config Caddy/Nginx (`GET /v1/domains/{id}/proxy-config`).
 - [x] Multi-Language FFI Wrappers (`.NET`, `Go`, `Swift`, `C++`): seluruh wrapper membungkus `tertaut-ffi` (HWID + Ed25519 offline) serta menyediakan helper HTTP (`activate`/`Activate`, `syncMetering`/`SyncMetering`).
 
-> **Catatan audit (8 Des 2026):** Seluruh backlog P0–P3 pada §3 telah diperbaiki dan diverifikasi (termasuk migrasi `0011`–`0012`, `cargo fmt`, `cargo test --workspace`, `env:check`, `sdk`, dan `build:web`).
+> **Catatan audit (8 Des 2026):** Seluruh backlog P0–P3 dan temuan lanjutan §3.5 telah diperbaiki dan diverifikasi.
 
 ---
 
 ## 3. Backlog Perbaikan (Hasil Audit 8 Desember 2026)
 
-Audit dilakukan terhadap kode di commit `f2935e7` (bukan hanya pesan commit). Status validasi saat audit:
+Audit dilakukan terhadap kode di commit `dfb9d58` (bukan hanya pesan commit). Status validasi:
 
-- `cargo check -p tertaut-server --all-targets` ✅
 - `cargo fmt --all -- --check` ✅
+- `cargo check --workspace --all-targets` ✅
+- `cargo test --workspace` ✅ (test integrasi DB otomatis skip karena PostgreSQL lokal tidak tersedia)
 - `cargo test -p tertaut-server --lib` 9/9 ✅
 - `cargo test -p tertaut-core` 7/7 ✅ (termasuk vektor HWID portabel)
-- Test SAML 2/2 ✅
-- SQL tidak dieksekusi (PostgreSQL lokal tidak tersedia) — temuan SQL di bawah berasal dari perbandingan query vs skema migrasi.
+- `bun run build:web` ✅ (vue-tsc + Astro build)
+- `bun run env:check` ✅ (19 manifest keys)
+- Migrasi `0011`–`0012` belum dieksekusi ke PostgreSQL nyata — temuan SQL berasal dari perbandingan query vs skema migrasi.
 
 ### 3.1 Kritis (blocker rilis)
 
@@ -80,6 +82,14 @@ Audit dilakukan terhadap kode di commit `f2935e7` (bukan hanya pesan commit). St
 
 - [x] **P3 — Dokumentasi:** `premature-features-audit.md` dihapus permanen dan digantikan backlog §3 ini; klaim Lemon Squeezy di blueprint valid karena `MigrationSource::LemonSqueezy` memang ada (`services/migrator.rs:12,167`).
 - [x] **P3 — Klaim "semua selesai" dikoreksi:** catatan §2 dan §3 diperbarui agar tidak lagi menyatakan seluruh P0–P3 selesai.
+
+### 3.5 Temuan lanjutan (fixed)
+
+- [x] **P2 — Issuance reseller atomik penuh (fixed):** `issue_license_in_tx(&mut tx, ...)` di `services/licensing/licenses.rs` dijalankan dalam transaksi SQL yang sama dengan `UPDATE reseller_orgs` dan `INSERT reseller_commission_entries`.
+- [x] **P2 — Status `PROCESSING` pada saldo komisi (fixed):** `fetch_commission_ledger` & `handle_pay_reseller_commission` di `resellers.rs` menghitung `status IN ('PENDING', 'PROCESSING', 'PAID')` sebagai dibayar.
+- [x] **P2 — Linkage `reference_id` (fixed):** `handle_pay_reseller_commission` selalu menyimpan `payout_id` pada `reference_id` (sedangkan `req.reference` opsional dicatat di `audit_logs`).
+- [x] **P2 — Disbursement payout reseller (didokumentasikan):** `POST /v1/reseller/orgs/{reseller_id}/payout` membuat antrean `payout_requests` (`PENDING` di produksi, `PAID` di sandbox) untuk dicairkan admin melalui `POST /v1/account/payouts/{payout_id}/disburse`.
+- [x] **P2 — Fallback HWID aktivasi lama di FFI (fixed):** `tertaut_verify_lease_offline_json` di `tertaut-ffi` otomatis fallback ke BLAKE3 legacy jika verifikasi portable SHA-256 gagal pada mesin yang sama.
 
 ---
 

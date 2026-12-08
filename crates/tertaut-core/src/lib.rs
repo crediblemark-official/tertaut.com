@@ -14,7 +14,7 @@ pub use hwid::{
 };
 pub use lease::{
     LeaseFormat, LicenseLeasePayload, LicenseType, OfflineVerifyContext, SignedLicenseLease,
-    VerifiedLease, sign_lease, verify_lease_offline,
+    VerifiedLease, decode_verified_payload, sign_lease, verify_lease_offline,
 };
 pub use metering::{UsageMeterBatch, UsageMeterEvent};
 

@@ -15,7 +15,7 @@ use crate::{
     error::AppError,
     routes::products::{assert_product_owner, resolve_builder_id, resolve_builder_id_from_user},
     services::{
-        licensing::{IssueLicenseRequest, issue_license},
+        licensing::{IssueLicenseRequest, issue_license_in_tx},
         tier_guard::{enforce_feature_tier, resolve_vendor_tier},
     },
     state::AppState,
@@ -230,8 +230,8 @@ pub async fn handle_reseller_issue(
 
     let commission_bps: i32 = updated.get("commission_bps");
 
-    let issued = issue_license(
-        &state.db,
+    let issued = issue_license_in_tx(
+        &mut tx,
         IssueLicenseRequest {
             app_id: req.app_id.clone(),
             customer_email: req.customer_email.clone(),
@@ -383,7 +383,7 @@ async fn fetch_commission_ledger(db: &sqlx::PgPool, reseller_id: &str) -> Result
         SELECT
             currency,
             COALESCE(SUM(CASE WHEN entry_type = 'EARNED' AND status != 'CANCELLED' THEN commission_amount_cents ELSE 0 END), 0)::BIGINT AS earned,
-            COALESCE(SUM(CASE WHEN entry_type = 'PAYOUT' AND status IN ('PENDING', 'PAID') THEN ABS(commission_amount_cents) ELSE 0 END), 0)::BIGINT AS paid
+            COALESCE(SUM(CASE WHEN entry_type = 'PAYOUT' AND status IN ('PENDING', 'PROCESSING', 'PAID') THEN ABS(commission_amount_cents) ELSE 0 END), 0)::BIGINT AS paid
         FROM reseller_commission_entries
         WHERE reseller_id = $1
         GROUP BY currency
@@ -532,7 +532,7 @@ pub async fn handle_pay_reseller_commission(
         r#"
         SELECT
             COALESCE(SUM(CASE WHEN entry_type = 'EARNED' AND status != 'CANCELLED' THEN commission_amount_cents ELSE 0 END), 0)::BIGINT AS earned,
-            COALESCE(SUM(CASE WHEN entry_type = 'PAYOUT' AND status IN ('PENDING', 'PAID') THEN ABS(commission_amount_cents) ELSE 0 END), 0)::BIGINT AS paid
+            COALESCE(SUM(CASE WHEN entry_type = 'PAYOUT' AND status IN ('PENDING', 'PROCESSING', 'PAID') THEN ABS(commission_amount_cents) ELSE 0 END), 0)::BIGINT AS paid
         FROM reseller_commission_entries
         WHERE reseller_id = $1 AND currency = $2
         "#,
@@ -575,13 +575,7 @@ pub async fn handle_pay_reseller_commission(
     .execute(&mut *tx)
     .await?;
 
-    let ref_str = req
-        .reference
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(str::to_string)
-        .unwrap_or_else(|| payout_id.to_string());
+    let payout_ref = payout_id.to_string();
 
     sqlx::query(
         r#"
@@ -598,7 +592,7 @@ pub async fn handle_pay_reseller_commission(
     .bind(-req.amount_cents)
     .bind(&currency)
     .bind(payout_status)
-    .bind(&ref_str)
+    .bind(&payout_ref)
     .execute(&mut *tx)
     .await?;
 
@@ -618,7 +612,7 @@ pub async fn handle_pay_reseller_commission(
             "amountCents": req.amount_cents,
             "currency": currency,
             "status": payout_status,
-            "reference": ref_str,
+            "reference": req.reference,
         }),
     )
     .await;

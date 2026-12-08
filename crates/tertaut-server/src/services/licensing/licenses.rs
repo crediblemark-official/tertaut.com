@@ -35,6 +35,39 @@ pub async fn issue_license(
     db: &PgPool,
     req: IssueLicenseRequest,
 ) -> Result<serde_json::Value, AppError> {
+    let val = insert_license_with_executor(db, &req).await?;
+    let lic_id = val.get("id").and_then(|v| v.as_str()).unwrap_or("");
+    let license_type = val
+        .get("licenseType")
+        .and_then(|v| v.as_str())
+        .unwrap_or("node_locked");
+    let max_seats = val.get("maxSeats").and_then(|v| v.as_i64()).unwrap_or(3);
+    let mode = val.get("mode").and_then(|v| v.as_str()).unwrap_or("live");
+    let _ = record_audit_log(
+        db,
+        "vendor",
+        "dashboard",
+        Some(&req.app_id),
+        "license.issued",
+        "license",
+        lic_id,
+        serde_json::json!({ "licenseType": license_type, "maxSeats": max_seats, "mode": mode }),
+    )
+    .await;
+    Ok(val)
+}
+
+pub async fn issue_license_in_tx(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    req: IssueLicenseRequest,
+) -> Result<serde_json::Value, AppError> {
+    insert_license_with_executor(&mut **tx, &req).await
+}
+
+async fn insert_license_with_executor<'e, E: sqlx::PgExecutor<'e>>(
+    executor: E,
+    req: &IssueLicenseRequest,
+) -> Result<serde_json::Value, AppError> {
     let lic_id = format!("lic_{}", Uuid::now_v7());
     let lease_uuid = Uuid::new_v5(&Uuid::NAMESPACE_OID, lic_id.as_bytes());
     let raw = Uuid::new_v4().simple().to_string().to_uppercase();
@@ -63,6 +96,7 @@ pub async fn issue_license(
         .map(|days| Utc::now() + Duration::days(days.max(1)));
     let features = req
         .features
+        .clone()
         .unwrap_or_else(|| serde_json::json!({ "pro": true }));
 
     sqlx::query(
@@ -85,20 +119,8 @@ pub async fn issue_license(
     .bind(&req.domain_binding)
     .bind(lease_uuid)
     .bind(mode)
-    .execute(db)
+    .execute(executor)
     .await?;
-
-    let _ = record_audit_log(
-        db,
-        "vendor",
-        "dashboard",
-        Some(&req.app_id),
-        "license.issued",
-        "license",
-        &lic_id,
-        serde_json::json!({ "licenseType": license_type, "maxSeats": max_seats, "mode": mode }),
-    )
-    .await;
 
     Ok(serde_json::json!({
         "id": lic_id,

@@ -100,6 +100,24 @@ pub fn sign_lease(
     })
 }
 
+pub fn decode_verified_payload(
+    verifying_key: &VerifyingKey,
+    lease: &SignedLicenseLease,
+) -> Result<LicenseLeasePayload, TertautCoreError> {
+    let raw = URL_SAFE_NO_PAD
+        .decode(lease.payload_b64.trim())
+        .map_err(|e| TertautCoreError::InvalidEncoding(e.to_string()))?;
+
+    verify_bytes(verifying_key, &raw, &lease.signature_b64)?;
+
+    match lease.format {
+        LeaseFormat::Json => serde_json::from_slice(&raw)
+            .map_err(|e| TertautCoreError::InvalidEncoding(e.to_string())),
+        LeaseFormat::MessagePack => rmp_serde::from_slice(&raw)
+            .map_err(|e| TertautCoreError::InvalidEncoding(e.to_string())),
+    }
+}
+
 pub fn verify_lease_offline(
     verifying_key: &VerifyingKey,
     lease: &SignedLicenseLease,

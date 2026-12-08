@@ -4,8 +4,8 @@ use std::os::raw::c_char;
 use chrono::Utc;
 use serde_json::json;
 use tertaut_core::{
-    OfflineVerifyContext, SignedLicenseLease, collect_hardware_signals, compute_portable_hwid,
-    verify_lease_offline, verifying_key_from_b64,
+    OfflineVerifyContext, SignedLicenseLease, collect_hardware_signals, compute_hwid_fingerprint,
+    compute_portable_hwid, decode_verified_payload, verify_lease_offline, verifying_key_from_b64,
 };
 
 fn cstr_to_opt(ptr: *const c_char) -> Option<String> {
@@ -54,18 +54,51 @@ pub extern "C" fn tertaut_verify_lease_offline_json(
             serde_json::from_str(&lease_str).map_err(|e| format!("INVALID_LEASE_JSON:{e}"))?;
         let vk = verifying_key_from_b64(&pub_b64).map_err(|e| format!("INVALID_PUBLIC_KEY:{e}"))?;
 
-        let verified = verify_lease_offline(
+        let cur_hwid = cstr_to_opt(current_hwid);
+        let cur_domain = cstr_to_opt(current_domain);
+        let verified = match verify_lease_offline(
             &vk,
             &lease,
             &OfflineVerifyContext {
                 now: Utc::now(),
-                current_hwid: cstr_to_opt(current_hwid),
-                current_domain: cstr_to_opt(current_domain),
+                current_hwid: cur_hwid.clone(),
+                current_domain: cur_domain.clone(),
                 last_known_clock: None,
                 app_build_date: None,
             },
-        )
-        .map_err(|e| e.to_string())?;
+        ) {
+            Ok(v) => v,
+            Err(primary_err) => {
+                // Transition fallback: if caller passed portable SHA-256 HWID for this device,
+                // also accept pre-v3.0.1 BLAKE3 HWID leases on the same machine.
+                let decoded =
+                    decode_verified_payload(&vk, &lease).map_err(|_| primary_err.to_string())?;
+                let signals = collect_hardware_signals();
+                let portable_hwid = compute_portable_hwid(
+                    &decoded.tenant_id,
+                    &signals.os_family,
+                    signals.machine_id.as_deref().unwrap_or(""),
+                );
+                if cur_hwid.as_deref() == Some(portable_hwid.as_str()) {
+                    let legacy_hwid =
+                        compute_hwid_fingerprint(&signals, &decoded.tenant_id).primary_hash;
+                    verify_lease_offline(
+                        &vk,
+                        &lease,
+                        &OfflineVerifyContext {
+                            now: Utc::now(),
+                            current_hwid: Some(legacy_hwid),
+                            current_domain: cur_domain,
+                            last_known_clock: None,
+                            app_build_date: None,
+                        },
+                    )
+                    .map_err(|_| primary_err.to_string())?
+                } else {
+                    return Err(primary_err.to_string());
+                }
+            }
+        };
 
         Ok(json!({
             "valid": true,
