@@ -1,6 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="8" fill="#111111"/>
-  <text x="16" y="21.5" font-family="ui-monospace, Menlo, monospace" font-size="15" font-weight="900" fill="#ffffff" text-anchor="middle">T</text>
-  <circle cx="24" cy="24" r="3" fill="#D4AF37"/>
-  <circle cx="24" cy="24" r="5.5" fill="none" stroke="#D4AF37" stroke-opacity="0.5"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none">
+  <rect x="4" y="4" width="26" height="26" fill="#09090B"/>
+  <rect x="1" y="1" width="26" height="26" fill="#FCD34D" stroke="#09090B" stroke-width="2"/>
+  <rect x="6" y="7" width="16" height="4.5" fill="#09090B"/>
+  <rect x="7.5" y="8.5" width="4" height="1.5" fill="#FCD34D"/>
+  <rect x="16.5" y="8.5" width="4" height="1.5" fill="#FCD34D"/>
+  <rect x="12" y="11.5" width="4" height="11.5" fill="#09090B"/>
+  <rect x="16" y="17.5" width="3.5" height="2" fill="#09090B"/>
+  <rect x="16" y="21" width="2.5" height="2" fill="#09090B"/>
 </svg>

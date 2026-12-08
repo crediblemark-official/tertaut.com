@@ -1,114 +1,81 @@
-# Environment Client (SDK Integration)
+# Environment & Keamanan Kredensial
 
-Panduan ini ditujukan bagi **pengembang yang mengintegrasikan SDK tertaut.com ke aplikasi klien** — mencakup tata cara penyimpanan dan penyediaan kredensial pada environment aplikasi frontend/klien.
+Panduan penyimpanan variabel environment pada aplikasi **klien** dan **backend server-to-server (S2S)** untuk **Tertaut v3.0**.
 
-## Ringkasan: Variabel Konfigurasi
+---
 
-| Nilai         | Contoh                | Sifat       | Dari mana                                                                            |
-| :------------ | :-------------------- | :---------- | :----------------------------------------------------------------------------------- |
-| `apiKey`      | `tt_live_xxxx...`     | **Publik**  | Publishable API key aplikasi — dashboard → **Aplikasi** / **Developer**              |
-| `appId`       | `app_xxxx`            | Publik      | ID aplikasi (dashboard → Aplikasi)                                                   |
-| `baseUrl`     | `https://tertaut.com` | Publik      | Server API tertaut (trailing `/api/v1` otomatis dinormalisasi)                       |
-| `slug`        | `kasir-sirka-pos`     | Publik      | Slug produk untuk kasir checkout resmi (`https://tertaut.com/pay/:slug`)             |
-| `targetPrice` | `135000`              | Publik      | Harga resmi produk untuk tampilan UI aplikasi                                        |
-| `secretKey`   | `tt_secret_xxxx...`   | **RAHASIA** | Secret key backend (dashboard → Developer). **Hanya untuk backend / script CLI S2S** |
+## Ringkasan 4 Variabel Utama
 
-- SDK tidak membaca variabel environment secara otomatis — aplikasi Anda meneruskan nilai ini ke konstruktor.
-- `environment` (production/sandbox) **diturunkan secara otomatis dari prefiks `apiKey`**: `tt_live_` = produksi, `tt_test_` = sandbox. Tidak memerlukan konfigurasi flag tambahan.
-- Untuk pengujian/staging, gunakan key `tt_test_...` tanpa mengubah baseUrl.
+Seluruh nilai ini tersedia di satu tempat pada **Dashboard → Workspace Produk → Ringkasan → Kredensial Developer** (klik **Salin `.env`**):
 
-> **Ketentuan Validasi**: `apiKey` wajib berformat `tt_live_...` atau `tt_test_...`; `appId` tidak boleh kosong; `baseUrl` harus berupa URL valid berprotokol `http(s)://...` (karakter trailing slash `/` otomatis dinormalisasi).
+| Variabel             | Contoh Value              | Sifat       | Kegunaan                                                               |
+| :------------------- | :------------------------ | :---------- | :--------------------------------------------------------------------- |
+| `TERTAUT_BASE_URL`   | `https://api.tertaut.id`  | **Publik**  | Base URL server Tertaut (lokal: `http://localhost:3000`)               |
+| `TERTAUT_APP_ID`     | `app_studio_pro`          | **Publik**  | ID produk untuk checkout & manajemen lisensi                           |
+| `TERTAUT_PUBLIC_KEY` | `MCowBQYDK2VwAyEA...`     | **Publik**  | Ed25519 Public Key (Base64) untuk verifikasi offline `<1 ms` di client |
+| `TERTAUT_API_KEY`    | `tt_live_9f8a7b6c5d4e...` | **RAHASIA** | Bearer token khusus backend untuk `POST /v1/licenses/issue` & otomasi  |
 
-## Menyimpan di Env Aplikasi Client
+---
 
-### Vite / Desktop App (Tauri & Electron)
+## 1. Aplikasi Client (Desktop Tauri/Electron, CLI, Plugin, Web Publik)
+
+Aplikasi client **tidak membutuhkan** `TERTAUT_API_KEY`. Cukup tanamkan `BASE_URL`, `APP_ID`, dan `PUBLIC_KEY` untuk mengaktifkan kunci lisensi dan memverifikasi tanda tangan Ed25519 secara lokal:
+
+### Vite / Tauri / Electron
 
 ```sh
-# .env (Klien Publik - terekspos di bundle frontend)
-VITE_TERTAUT_PUBLISHABLE_KEY=tt_live_xxxxxxxxxxxxxxxx
-VITE_TERTAUT_APP_ID=app_xxxx
-VITE_TERTAUT_BASE_URL=https://tertaut.com
-VITE_TERTAUT_SLUG=kasir-sirka-pos
-VITE_TERTAUT_PRICE=135000
+# .env (aman dibundle ke sisi client)
+VITE_TERTAUT_BASE_URL=https://api.tertaut.id
+VITE_TERTAUT_APP_ID=app_studio_pro
+VITE_TERTAUT_PUBLIC_KEY=MCowBQYDK2VwAyEA...
+```
 
-# Server-to-Server (Rahasia Developer untuk script CLI seperti `bun run license:issue`)
-# JANGAN berikan awalan VITE_ agar TIDAK bocor ke binary aplikasi
-TERTAUT_SECRET_KEY=tt_secret_xxxxxxxxxxxxxxxx
-TERTAUT_APP_ID=app_xxxx
-TERTAUT_BASE_URL=https://tertaut.com
+### Next.js
+
+```sh
+# .env.local (hanya variabel publik yang memakai NEXT_PUBLIC_)
+NEXT_PUBLIC_TERTAUT_BASE_URL=https://api.tertaut.id
+NEXT_PUBLIC_TERTAUT_APP_ID=app_studio_pro
+NEXT_PUBLIC_TERTAUT_PUBLIC_KEY=MCowBQYDK2VwAyEA...
+```
+
+---
+
+## 2. Backend Server-to-Server (Node / Bun / Rust / Go / Python)
+
+Jika backend Anda menerbitkan lisensi secara terprogram (`POST /v1/licenses/issue`) di luar Hosted Checkout / Payment Webhook, simpan keempat variabel di `.env` server **tanpa** prefiks `VITE_` atau `NEXT_PUBLIC_`:
+
+```sh
+TERTAUT_BASE_URL=https://api.tertaut.id
+TERTAUT_APP_ID=app_studio_pro
+TERTAUT_PUBLIC_KEY=MCowBQYDK2VwAyEA...
+TERTAUT_API_KEY=tt_live_9f8a7b6c5d4e...
 ```
 
 ```ts
-import { Tertaut } from "@tertaut/sdk";
-
-const tertaut = new Tertaut({
-  apiKey: import.meta.env.VITE_TERTAUT_PUBLISHABLE_KEY || import.meta.env.VITE_TERTAUT_API_KEY,
-  appId: import.meta.env.VITE_TERTAUT_APP_ID,
-  baseUrl: import.meta.env.VITE_TERTAUT_BASE_URL,
+const resp = await fetch(`${process.env.TERTAUT_BASE_URL}/v1/licenses/issue`, {
+  method: "POST",
+  headers: {
+    Authorization: `Bearer ${process.env.TERTAUT_API_KEY}`,
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    appId: process.env.TERTAUT_APP_ID,
+    customerEmail: "pembeli@perusahaan.id",
+    licenseType: "node_locked",
+    maxSeats: 2,
+  }),
 });
 ```
 
-### Next.js (`next.config` / `.env.local`)
+---
 
-```sh
-NEXT_PUBLIC_TERTAUT_API_KEY=tt_live_xxxxxxxxxxxxxxxx
-NEXT_PUBLIC_TERTAUT_APP_ID=app_xxxx
-NEXT_PUBLIC_TERTAUT_BASE_URL=https://tertaut.com
-```
+## 3. Rotasi Key Jika Terjadi Kebocoran
 
-```ts
-import { Tertaut } from "@tertaut/sdk";
-
-const tertaut = new Tertaut({
-  apiKey: process.env.NEXT_PUBLIC_TERTAUT_API_KEY!,
-  appId: process.env.NEXT_PUBLIC_TERTAUT_APP_ID!,
-  baseUrl: process.env.NEXT_PUBLIC_TERTAUT_BASE_URL!,
-});
-```
-
-> Hanya variabel dengan prefiks `NEXT_PUBLIC_` yang dapat diakses oleh browser, sehingga publishable key aman diekspos tanpa membocorkan kredensial server.
-
-### SvelteKit (`src/.env` — prefiks `PUBLIC_`)
-
-```sh
-PUBLIC_TERTAUT_API_KEY=tt_live_xxxxxxxxxxxxxxxx
-PUBLIC_TERTAUT_APP_ID=app_xxxx
-PUBLIC_TERTAUT_BASE_URL=https://tertaut.com
-```
-
-### Node.js / Bun (server-side, tanpa prefiks)
-
-```sh
-TERTAUT_API_KEY=tt_live_xxxxxxxxxxxxxxxx
-TERTAUT_APP_ID=app_xxxx
-TERTAUT_BASE_URL=https://tertaut.com
-```
-
-```ts
-const tertaut = new Tertaut({
-  apiKey: process.env.TERTAUT_API_KEY!,
-  appId: process.env.TERTAUT_APP_ID!,
-  baseUrl: process.env.TERTAUT_BASE_URL!,
-});
-```
-
-## Kapan Pakai Key Sandbox vs Live
-
-| Skenario              | Key           | `baseUrl`                                 |
-| --------------------- | ------------- | ----------------------------------------- |
-| Development / testing | `tt_test_...` | `https://tertaut.com` atau server staging |
-| Production / rilis    | `tt_live_...` | `https://tertaut.com`                     |
-
-Ganti .env (mis. per-build via env CI) — tidak perlu ubah kode: `.env.development`/`.env.production` di Vite/Next langsung meresolusi nilai yang benar.
-
-## Keamanan
-
-- Ketiga nilai **publik** — aman di frontend/commit (pola publishable-key). Tidak ada rahasia yang bocor.
-- **Jangan pernah** meletakkan Secret API key (`tt_secret_...`) di env browser/frontend. Secret hanya untuk backend Anda mengakses `/api/v1/s2s*`.
-
-## API Key untuk Apa?
-
-| Key                           | Dipakai untuk                               | Tempat               |
-| ----------------------------- | ------------------------------------------- | -------------------- |
-| `tt_live_...` / `tt_test_...` | SDK (checkout, lisensi) di frontend/backend | Env aplikasi client  |
-| `tt_secret_...`               | Server-to-Server (`/api/v1/s2s*`)           | Env **backend** saja |
+1. **S2S API Key bocor (`TERTAUT_API_KEY`):**
+   - Buka **Dashboard → Workspace Produk → Ringkasan → Kredensial Developer**.
+   - Klik **Regenerate API Key** lalu **Konfirmasi Regenerate** (`POST /v1/products/{app_id}/rotate-api-key`).
+   - Key lama langsung tidak berlaku dan key baru tampil sekali untuk disimpan ke `.env` backend Anda.
+2. **Ed25519 Signing Key perlu dirotasi:**
+   - Buka **Dashboard → Workspace Produk → Lisensi → Air-Gap & Signing Key** untuk melakukan rotasi pasangan kunci penandatanganan Ed25519 (`POST /v1/products/{app_id}/rotate-key`).
+   - Perbarui nilai `TERTAUT_PUBLIC_KEY` pada rilis aplikasi berikutnya.

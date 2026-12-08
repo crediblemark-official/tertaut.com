@@ -1,4 +1,7 @@
+using System.Net.Http;
 using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.Json;
 
 namespace Tertaut.Sdk;
 
@@ -42,4 +45,39 @@ public static class TertautClient
         string? currentHwid = null,
         string? currentDomain = null
     ) => ConsumePtr(tertaut_verify_lease_offline_json(signedLeaseJson, publicKeyB64, currentHwid, currentDomain));
+
+    private static readonly HttpClient SharedHttp = new();
+
+    public static async Task<string> ActivateLicenseAsync(
+        string baseUrl,
+        string licenseKey,
+        string hwidHash,
+        string deviceName = "Desktop"
+    )
+    {
+        var payload = JsonSerializer.Serialize(new
+        {
+            licenseKey,
+            hwidHash,
+            deviceName,
+            format = "json"
+        });
+        using var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        var resp = await SharedHttp.PostAsync($"{baseUrl.TrimEnd('/')}/v1/licenses/activate", content);
+        var body = await resp.Content.ReadAsStringAsync();
+        if (!resp.IsSuccessStatusCode)
+            throw new HttpRequestException($"Tertaut activate failed ({(int)resp.StatusCode}): {body}");
+        return body;
+    }
+
+    public static async Task<string> SyncMeteringAsync(string baseUrl, object batchPayload)
+    {
+        var payload = JsonSerializer.Serialize(batchPayload);
+        using var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        var resp = await SharedHttp.PostAsync($"{baseUrl.TrimEnd('/')}/v1/metering/sync", content);
+        var body = await resp.Content.ReadAsStringAsync();
+        if (!resp.IsSuccessStatusCode)
+            throw new HttpRequestException($"Tertaut metering sync failed ({(int)resp.StatusCode}): {body}");
+        return body;
+    }
 }

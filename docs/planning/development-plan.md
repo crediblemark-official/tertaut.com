@@ -1,6 +1,6 @@
 # Tertaut v3.0 — Dokumen Pengembangan & Checklist Blueprint
 
-Dokumen ini menjadi acuan teknis tunggal agar pengembangan **Tertaut** tetap selaras dengan [Blueprint SaaS Software Licensing (Tertaut)](./blueprint.md) dan [Arsitektur & Referensi API](./architecture.md).
+Dokumen ini menjadi acuan teknis tunggal agar pengembangan **Tertaut** tetap selaras dengan [Blueprint SaaS Software Licensing (Tertaut)](./blueprint.md), [Arsitektur & Referensi API](./architecture.md), dan hasil audit di [premature-features-audit.md](./premature-features-audit.md).
 
 ---
 
@@ -8,58 +8,48 @@ Dokumen ini menjadi acuan teknis tunggal agar pengembangan **Tertaut** tetap sel
 
 - **Backend (`crates/tertaut-server`):** Rust (`axum` + `sqlx` + PostgreSQL + `better-auth.rs`), 1 container (`tertaut_app`) di port `3000`, terhubung ke PostgreSQL eksternal via `DATABASE_URL`.
 - **Shared Core (`crates/tertaut-core`):** Pure-Rust Ed25519 signing/verification (`<1 ms`), JSON/MessagePack lease, HWID fingerprinting (`blake3`), air-gapped challenge-response (`TAUT-REQ` / `TAUT-RES`), dan local-first usage metering.
-- **Native Rust SDK (`crates/tertaut-sdk`):** `TertautClient` untuk `crates.io` & plugin Tauri.
-- **Frontend (`web/`):** 1 proyek **Astro + Vue 3** (`web/` $\rightarrow$ `dist/`), melayani halaman publik SSG (`/`, `/pricing`, `/portal`, `/tools`) + Vue 3 SPA shell (`/login`, `/dashboard`).
+- **Native Rust SDK (`crates/tertaut-sdk`):** `TertautClient` untuk Rust & plugin Tauri.
+- **Frontend (`web/`):** 1 proyek **Astro + Vue 3** (`web/` $\rightarrow$ `dist/`), melayani halaman publik SSG (`/`, `/pricing`, `/portal`, `/tools`) + Vue 3 SPA shell (`/login`, `/dashboard`, `/pay`).
 - **Deployment VPS:** CI/CD GitHub Actions (`.github/workflows/docker-publish.yml`) build & push ke `ghcr.io/crediblemark-official/tertaut.com:latest`, ditarik oleh VPS via `docker-compose.yml`.
 
 ---
 
 ## 2. Status Implementasi Saat Ini
 
-### Sudah Selesai & Terverifikasi
+### Production-Ready & Terverifikasi
 
-- [x] Cargo workspace (`tertaut-core`, `tertaut-server`, `tertaut-sdk`) + backup kode lama di branch `backup/v2.3-bun-elysia`.
-- [x] Skema & migrasi SQLx (`crates/tertaut-server/migrations/0001_tertaut_v3_upgrade.sql`).
+- [x] Cargo workspace (`tertaut-core`, `tertaut-server`, `tertaut-sdk`, `tertaut-ffi`, `tauri-plugin-tertaut`).
+- [x] Skema & migrasi SQLx (`crates/tertaut-server/migrations/0001..0009`), termasuk `Mode Test` per produk (`tt_test_` vs `tt_live_`) dan isolasi saldo payout (`is_test = FALSE`).
+- [x] Keamanan outbound HTTP anti-Redirect-SSRF (`Policy::none()` + `validate_safe_external_url`).
 - [x] Ed25519 offline lease signing/verification (JSON & MessagePack), grace period, clock rollback detection, & HWID drift tolerance.
-- [x] Air-gapped challenge-response (`TAUT-REQ` / `TAUT-RES`) & local-first usage metering batch sync.
-- [x] `better-auth.rs` terintegrasi di Axum (`/api/auth/*`) + Vue client (`better-auth/vue`).
-- [x] Control Plane CRUD: `/v1/products`, `/v1/licenses`, `/v1/licenses/{id}/revoke`, `/v1/licenses/activate`, `/v1/licenses/floating/heartbeat`.
-- [x] Dual-Track Billing Webhook handler (`/v1/webhooks/{provider}/{app_id}`) untuk Mayar.id, Xendit, Midtrans, Stripe, Polar.sh, Paddle, Creem.io (HMAC verification + idempotency + auto-issue/auto-revoke).
-- [x] 1-Click Migrator (`/v1/migrator/import`) untuk Lemon Squeezy, Polar.sh, Keygen tanpa ganti kunci.
-- [x] License-Gated Package Proxy (`/proxy/{ecosystem}/{app_id}/*`) untuk npm, Cargo, Composer, Docker, GitHub.
-- [x] White-Label Customer Portal (`/portal` + Magic-Link + reset HWID), Free Dev Utilities (`/tools`), Reseller Orgs API, Custom Domains API, & Immutable Audit Logs.
+- [x] Air-gapped challenge-response (`TAUT-REQ` / `TAUT-RES`) dengan opsi format `json` / `msgpack` & local-first usage metering batch sync (terhubung ke pengurangan `credit_wallets`).
+- [x] `better-auth.rs` terintegrasi di Axum (`/api/auth/*`) + Vue client (`better-auth/vue`), Google OAuth (`OAuthPlugin`), Reset Password (`PasswordManagementPlugin`), & Verifikasi Email via Resend API.
+- [x] Control Plane CRUD: `/v1/products`, `/v1/licenses`, `/v1/licenses/{id}/revoke`, `/v1/licenses/activate`, `/v1/licenses/floating/heartbeat`, `/v1/licenses/floating/release`.
+- [x] Dual-Track Billing Webhook handler (`/v1/webhooks/{provider}/{app_id}`) dengan verifikasi signature wajib untuk Mayar.id, Xendit, Midtrans, Stripe, Polar.sh, Paddle, dan Creem.io + idempotency + auto-issue sesuai `product_prices`.
+- [x] Customer Portal (`/portal` + Magic-Link Resend + reset HWID), Free Dev Utilities (`/tools`), & Immutable Audit Logs.
+- [x] PostgreSQL Integration Test Suite (`crates/tertaut-server/tests/api_integration.rs`) & CI Postgres service.
+- [x] Outbound Webhooks dengan durable `PENDING` outbox di `outbound_webhook_deliveries`, retry inline 3x + HMAC-SHA256, & startup recovery (`retry_pending_deliveries`).
+- [x] Releases Ed25519 signing & Tauri `GET /v1/releases/{app_id}/latest.json` (metadata + signature + `pub_date`; artifact hosting eksternal).
+- [x] Platform SaaS Subscription Webhook (`POST /v1/webhooks/platform/{provider}`) untuk aktivasi/pembatalan `vendor_subscriptions` via webhook terverifikasi.
+- [x] Package Proxy Streaming (`GET`/`HEAD` + `Range` header forwarding via `bytes_stream()`, tanpa buffer 50 MB di RAM; 1 upstream per ekosistem).
+- [x] Immutable Audit Chain verification penuh dengan batch pagination (tanpa batas 5000 baris).
+- [x] SAML SSO ACS Callback (`POST /api/auth/sso/saml2/callback`) & SCIM → `better-auth.rs` user/session sync.
+- [x] Xendit SaaS Subscription Checkout (`POST /v1/account/plan/checkout`) & Payout Status API (`POST /v1/account/payouts/{payout_id}/status`).
+- [x] 1-Click Migrator pagination penuh (hingga 500 halaman / 50.000 lisensi) & CI `cargo fmt --check` + `cargo clippy`.
+- [x] Xendit SaaS Checkout UI (`GlobalOrdersPayoutPanel.vue` → `POST /v1/account/plan/checkout`) & Reseller Self-Serve Key + `commission_bps` (`POST /v1/reseller/orgs/{id}/issue` via `x-tertaut-reseller-key`).
+- [x] `@tertaut/sdk` selaras ke endpoint `/v1/*` (`hwidHash`, `signedLease`, `airgapExchange`, `syncMetering`).
+
+### BETA (Fungsional Terbatas / API-Only)
+
+- [ ] **Custom Domains (`BETA`):** Verifikasi DNS TXT via Cloudflare DoH + resolusi `Host` header + generator config reverse proxy Caddy/Nginx (`GET /v1/domains/{id}/proxy-config`); TLS/edge routing dikelola oleh reverse proxy pengguna.
+- [ ] **Reseller Orgs (`BETA`):** API kuota, penerbitan self-serve (`x-tertaut-reseller-key`), pelacakan `commission_bps`, & UI Portal Mitra (`/reseller/` + `GET /v1/reseller/me`) sudah aktif.
+- [ ] **Payout Requests (`BETA`):** Pencatatan antrean `PENDING`, API status `PROCESSING`/`PAID`/`REJECTED`, & `POST /v1/account/payouts/{id}/disburse` (Xendit Disbursement / sandbox).
+- [ ] **Multi-Language FFI Wrappers (`BETA` — `.NET`, `Go`, `Swift`, `C++`):** `.NET`, `Go`, dan `Swift` memiliki helper HTTP stdlib (`Activate`, `SyncMetering`) selain `tertaut-ffi`; `C++` tetap offline-only (HWID + Ed25519).
+- [ ] **SAML SSO (`BETA`):** `POST /api/auth/sso/saml2/callback` memverifikasi `Issuer` + `NameID` + `NotBefore`/`NotOnOrAfter` + status SCIM; verifikasi tanda tangan XML-DSig X.509 penuh belum dipasang.
 
 ---
 
-## 3. Backlog Pengembangan Berikutnya (Sesuai Blueprint)
+## 3. Aturan Kerja & Commit
 
-### Prioritas 1 — Production Hardening & Integration Testing
-
-- [x] **Auth Middleware di Endpoint Vendor:** Extractor `CurrentSession<AppAuthSchema>` dari `better-auth.rs` terpasang pada `/v1/products`, `/v1/licenses`, `/v1/licenses/{id}/revoke`, `/v1/migrator/import`, `/v1/reseller/orgs`, `/v1/domains`, `/v1/audit-logs`, `/v1/billing-connectors`, dan `/v1/proxy-upstreams`.
-- [x] **Transactional Email (Resend):** Pengiriman token Magic-Link Customer Portal terhubung ke Resend API (`RESEND_API_KEY`, `MAIL_FROM`, `EMAIL_REPLY_TO`).
-- [x] **PostgreSQL Integration Test Suite:** Integration test end-to-end di `crates/tertaut-server/tests/api_integration.rs` (health, auth 401 guard, webhook Mayar + deduplikasi, aktivasi + verifikasi Ed25519 offline, floating heartbeat/release, air-gap exchange, magic-link portal + unlink).
-
-### Prioritas 2 — Kelengkapan Dashboard & Portal
-
-- [x] **UI Manajemen Produk & Billing Connectors:** Form di `DashboardView.vue` untuk membuat produk baru, mengatur `billing_connectors` (webhook secret & track lokal/global), konfigurasi `package_proxy_upstreams`, serta menambah reseller & custom domain.
-- [x] **Verifikasi DNS Custom Domain:** Endpoint `POST /v1/domains/{domain_id}/verify` (Cloudflare DoH TXT check) + tombol verifikasi di dashboard.
-- [x] **Local-First Usage Metering Analytics:** Endpoint `GET /v1/metering/summary` + ringkasan metrik pemakaian di dashboard.
-
-### Prioritas 3 — Ekosistem SDK Multi-Bahasa & GTM
-
-- [x] **Tauri Plugin (`tauri-plugin-tertaut`):** Plugin Tauri v2 (`crates/tauri-plugin-tertaut/` + `guest-js/index.ts`) dengan verifikasi Ed25519 offline, caching lease di `app_data_dir`, HWID binding, dan local-first usage metering. (Publikasi `tertaut-sdk` ke `crates.io` menunggu rilis).
-- [x] **Update `@tertaut/sdk` (TypeScript/Node.js):** Menambahkan `verifyEd25519LeaseOffline` berbasis WebCrypto (`crypto.subtle`) tanpa dependensi eksternal di `packages/sdk/src/modules/offlineEd25519.ts`.
-- [x] **Python SDK (`packages/sdk-python/`):** `TertautClient` & `verify_ed25519_lease_offline` dengan HWID blake2b, aktivasi, dan metering sync.
-- [x] **JVM/Android SDK (`packages/sdk-jvm/`):** `TertautClient` & `TertautOfflineVerifier` zero-dependency (Java 17+ / Kotlin / Android B2B/POS, `java.security` Ed25519 + `HttpClient`).
-- [x] **C ABI & C++/JUCE SDK (`crates/tertaut-ffi/` + `packages/sdk-cpp/`):** `tertaut.h` (`cdylib` + `staticlib`) dan header C++17 (`tertaut.hpp`) + CMake untuk VST3/AU serta fondasi FFI bagi C#/.NET, Swift, dan Go.
-- [x] **Wrapper FFI Multi-Bahasa (`tertaut-ffi`):** C#/.NET (`packages/sdk-dotnet/`), Swift macOS/iOS (`packages/sdk-swift/`), dan Go (`packages/sdk-go/`).
-- [x] **Boilerplate Open-Source:** Template "Tauri v2 + Vue 3 + `tauri-plugin-tertaut` + Stripe/Mayar" di `examples/tauri-vue-tertaut/`.
-- [x] **Enterprise Self-Hosted Packaging:** Dockerfile single-binary + Helm Chart di `deploy/helm/tertaut/` (`Chart.yaml`, `values.yaml`, `templates/deployment.yaml`) + endpoint SAML/SCIM.
-- [x] **Native OS HWID Probe:** `collect_hardware_signals()` di `tertaut-core` & `fingerprint_current_device()` di `tertaut-sdk` (Linux/macOS/Windows tanpa dependensi C/C++).
-
----
-
-## 4. Aturan Kerja & Commit
-
-- Setiap perubahan backend/frontend wajib lulus `cargo test --workspace` dan `bun run build:web` sebelum commit.
+- Setiap perubahan backend/frontend wajib lulus `cargo test --workspace`, `cd packages/sdk && bun test && bun run typecheck`, dan `bun run build:web` sebelum commit.
 - Selalu konfirmasi ke pemilik proyek sebelum menjalankan `git commit` di akhir sesi.

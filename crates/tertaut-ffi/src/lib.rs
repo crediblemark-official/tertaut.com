@@ -12,7 +12,10 @@ fn cstr_to_opt(ptr: *const c_char) -> Option<String> {
     if ptr.is_null() {
         return None;
     }
-    let s = unsafe { CStr::from_ptr(ptr) }.to_string_lossy().trim().to_string();
+    let s = unsafe { CStr::from_ptr(ptr) }
+        .to_string_lossy()
+        .trim()
+        .to_string();
     if s.is_empty() { None } else { Some(s) }
 }
 
@@ -81,6 +84,7 @@ pub extern "C" fn tertaut_verify_lease_offline_json(
 }
 
 /// Frees a C string allocated by `tertaut-ffi`.
+#[allow(clippy::not_unsafe_ptr_arg_deref)]
 #[unsafe(no_mangle)]
 pub extern "C" fn tertaut_free_string(ptr: *mut c_char) {
     if !ptr.is_null() {
@@ -101,7 +105,10 @@ mod tests {
     fn ffi_verifies_lease_and_computes_hwid() {
         let pid = CString::new("app_cpp_vst").unwrap();
         let hwid_ptr = tertaut_fingerprint_current_device(pid.as_ptr());
-        let hwid = unsafe { CStr::from_ptr(hwid_ptr) }.to_str().unwrap().to_string();
+        let hwid = unsafe { CStr::from_ptr(hwid_ptr) }
+            .to_str()
+            .unwrap()
+            .to_string();
         tertaut_free_string(hwid_ptr);
         assert!(hwid.starts_with("hwid_"));
 
@@ -134,7 +141,10 @@ mod tests {
             hwid_c.as_ptr(),
             std::ptr::null(),
         );
-        let out_str = unsafe { CStr::from_ptr(out_ptr) }.to_str().unwrap().to_string();
+        let out_str = unsafe { CStr::from_ptr(out_ptr) }
+            .to_str()
+            .unwrap()
+            .to_string();
         tertaut_free_string(out_ptr);
 
         let parsed: serde_json::Value = serde_json::from_str(&out_str).unwrap();

@@ -157,10 +157,7 @@ impl TertautClient {
     }
 
     #[cfg(feature = "online")]
-    pub async fn sync_metering(
-        &self,
-        events: Vec<UsageMeterEvent>,
-    ) -> Result<(), TertautSdkError> {
+    pub async fn sync_metering(&self, events: Vec<UsageMeterEvent>) -> Result<(), TertautSdkError> {
         let url = format!(
             "{}/v1/metering/sync",
             self.config.server_url.trim_end_matches('/')

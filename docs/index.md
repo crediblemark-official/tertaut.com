@@ -1,24 +1,27 @@
 # Tertaut v3.0 — Unified Licensing, Entitlement & MoR Connector
 
-**"10 menit pasang, jalan offline tanpa server dengan Ed25519, terhubung otomatis ke Mayar/Xendit/Stripe/Polar/Paddle/Creem, tanpa jebakan kuota API."**
+**"10 menit pasang, jalan offline tanpa server dengan Ed25519, terhubung otomatis ke Midtrans/Xendit/Duitku/Mayar/Stripe/Polar/Paddle/Creem, tanpa jebakan kuota API."**
 
 ---
 
-## 8 Fitur Lisensi Inti di Tertaut
+## Fitur Utama Tertaut v3.0
 
-1. **Multi-Model Lisensi:** Mendukung _Node-Locked_ (batas perangkat tetap), _Floating / Concurrent_ (batas pemakai bersamaan dengan _heartbeat_), _Perpetual + Maintenance Expiry_ (beli putus dengan batas pembaruan versi), serta _Subscription_ & _Trial_ berbatas waktu.
-2. **Validasi _Offline_ & _Air-Gapped_ (Ed25519):** Verifikasi kunci lokal dalam `<1 ms` tanpa internet menggunakan _signed lease_ **Ed25519**, lengkap dengan _grace period_ dan aktivasi berbasis file/QR (`TAUT-REQ` / `TAUT-RES`) untuk lingkungan tanpa jaringan.
-3. **Smart HWID, Domain & Device Binding:** Mengikat lisensi ke _hardware fingerprint_ (desktop Windows/macOS/Linux), _domain/server-ID_ (web _self-hosted_ & _game server_), atau `ANDROID_ID` (APK B2B/POS), plus deteksi _virtual machine_ opsional (`detect_virtual_machine`).
-4. **Feature Flags & Entitlements:** Mengatur modul atau fitur spesifik apa saja yang terbuka pada suatu paket (misalnya `ai_pro`, `export_4k`, `max_seats`) langsung dari konfigurasi lisensi.
-5. **Local-First Usage Metering:** Mencatat dan membatasi kuota pemakaian berbasis konsumsi (misalnya jumlah _render_, _inference_ AI, atau ekspor) secara lokal dan menyinkronkannya secara _batch_ saat online.
-6. **Self-Serve HWID Reset (Portal Pelanggan):** Halaman khusus (`/portal`) bagi pembeli untuk melihat perangkat yang sedang terhubung dan melepaskan (_deactivate_) perangkat lama secara mandiri.
-7. **License-Gated Package Proxy:** Mengubah kunci lisensi menjadi token autentikasi (`/proxy/{ecosystem}/{app_id}/*`) untuk mengunduh paket privat (`npm`, `Composer`, `Cargo`, `Docker`, atau repo GitHub _private_).
-8. **Otomatisasi Penerbitan & Pencabutan (`Revoke`):** Terbit otomatis lewat _Checkout_ Tertaut (`/pay/`), _Webhook_ (Mayar/Xendit/Midtrans/Stripe/Polar/Paddle/Creem), atau _Server API_ (`POST /v1/licenses/issue`), serta otomatis tercabut saat terjadi _refund_, _chargeback_, atau langganan berakhir.
+1. **Kartu Kredensial Developer Terpadu:** Semua identitas produk (**App ID**, **Ed25519 Public Key**, dan **S2S Secret API Key**) ada di tab **Ringkasan** workspace produk — lengkap dengan rotasi API Key (`POST /v1/products/{app_id}/rotate-api-key`), tombol **Salin `.env`**, dan **SDK Quickstart** interaktif.
+2. **Multi-Model Lisensi & Kupon Harga:** Mendukung _Node-Locked_ (batas perangkat tetap), _Floating / Concurrent_ (batas pemakai bersamaan dengan _heartbeat_), _Perpetual + Maintenance Expiry_, _Subscription_, serta manajemen paket harga bertingkat (**Multi-Plan Pricing**) & **Kupon Diskon** untuk Hosted Checkout (`/pay/?app={app_id}`).
+3. **Validasi _Offline_ & _Air-Gapped_ (Ed25519):** Verifikasi kunci lokal dalam `<1 ms` tanpa internet menggunakan _signed lease_ **Ed25519**, lengkap dengan _grace period_ dan pertukaran challenge _air-gap_ (`TAUT-REQ` / `TAUT-RES`) untuk jaringan terisolasi.
+4. **Releases & Updater (Maintenance-Gated):** Publikasikan rilis installer (`version`, `platform`, `artifactUrl`, `sha256`, changelog) dan lindungi akses pembaruan versi otomatis (`GET /v1/releases/{app_id}/check`) hanya bagi lisensi yang masa maintenance-nya masih aktif.
+5. **Smart HWID, Domain & Device Binding:** Mengikat lisensi ke _hardware fingerprint_ (`blake3` CPU/motherboard/machine-id dengan toleransi drift), _domain/server-ID_, atau `ANDROID_ID`, dengan opsi deteksi _virtual machine_.
+6. **Local-First Usage Metering & Prepaid Credit Wallets:** Mencatat kuota pemakaian secara lokal (`/v1/metering/sync`) serta mendukung saldo kredit prabayar (`topup` / `debit`) untuk fitur AI atau konsumsi API.
+7. **Self-Serve Customer Portal & Package Proxy:** Halaman pembeli (`/portal/`) untuk manajemen perangkat & **Reset HWID** mandiri, serta _License-Gated Package Proxy_ (`/proxy/{ecosystem}/{app_id}/*`) untuk repo `npm`, `Composer`, `Cargo`, `Docker`, atau GitHub _private_.
+8. **Dual-Track MoR & Outbound Webhooks:** Otomatis menerbitkan dan mencabut lisensi dari webhook pembayaran (`/v1/webhooks/{provider}/{app_id}`) serta mengirim notifikasi event real-time ke server Anda via **Outbound Webhook** bertanda tangan HMAC-SHA256.
 
 ---
 
 ## Dokumentasi Cepat
 
-- [Panduan Fitur & Integrasi Developer](/guide/developer-guide)
+- [Panduan Mulai Cepat (Getting Started)](/guide/getting-started)
+- [Panduan Fitur & Arsitektur Developer](/guide/developer-guide)
+- [Konfigurasi Environment (.env)](/guide/environment)
 - [Server-to-Server & Control Plane API](/api/server-to-server)
 - [Ekosistem SDK (Rust, Tauri, TS, Python, JVM, C++, Go, C#, Swift)](/api/sdk)
+- [Hosted Checkout & Sandbox Simulator](/reference/demo-checkout)

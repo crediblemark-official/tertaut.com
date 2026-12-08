@@ -32,4 +32,43 @@ public final class TertautClient {
         defer { tertaut_free_string(ptr) }
         return String(cString: ptr)
     }
+
+    public func activateLicense(
+        baseURL: URL,
+        licenseKey: String,
+        hwidHash: String,
+        deviceName: String = "macOS"
+    ) async throws -> Data {
+        var req = URLRequest(url: baseURL.appendingPathComponent("v1/licenses/activate"))
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let body: [String: Any] = [
+            "licenseKey": licenseKey,
+            "hwidHash": hwidHash,
+            "deviceName": deviceName,
+            "format": "json"
+        ]
+        req.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        if let httpResp = resp as? HTTPURLResponse, httpResp.statusCode >= 400 {
+            throw NSError(domain: "TertautSDK", code: httpResp.statusCode, userInfo: [
+                NSLocalizedDescriptionKey: String(data: data, encoding: .utf8) ?? "Activate error"
+            ])
+        }
+        return data
+    }
+
+    public func syncMetering(baseURL: URL, batchJSON: Data) async throws -> Data {
+        var req = URLRequest(url: baseURL.appendingPathComponent("v1/metering/sync"))
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = batchJSON
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        if let httpResp = resp as? HTTPURLResponse, httpResp.statusCode >= 400 {
+            throw NSError(domain: "TertautSDK", code: httpResp.statusCode, userInfo: [
+                NSLocalizedDescriptionKey: String(data: data, encoding: .utf8) ?? "Metering sync error"
+            ])
+        }
+        return data
+    }
 }

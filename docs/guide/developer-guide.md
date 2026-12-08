@@ -1,101 +1,90 @@
-# Panduan Fitur & Integrasi Developer — Tertaut
+# Panduan Fitur & Integrasi Developer — Tertaut v3.0
 
-Dokumentasi Arsitektur, Kriptografi Lisensi, Alur Komersial, dan Implementasi SDK.
+Dokumentasi Arsitektur, Kriptografi Lisensi, Struktur Dashboard, Alur Komersial, dan Implementasi SDK.
 
 ## 1. Gambaran Umum Arsitektur Tertaut
 
-Tertaut adalah platform **Unified Licensing, Entitlement & MoR (Merchant of Record) Connector** yang dirancang untuk menjembatani ekosistem monetisasi produk perangkat lunak modern.
+Tertaut adalah platform **Unified Licensing, Entitlement & MoR (Merchant of Record) Connector** yang dibangun di atas tiga lapisan modular:
 
-Arsitektur Tertaut dibangun di atas tiga lapisan modular yang saling terhubung:
+- **Lapisan Komersial (Hosted Checkout, Multi-Plan & Payment Connector):** Halaman kasir `/pay/?app={app_id}`, paket harga & kupon diskon, settlement ledger, payout, serta webhook pembayaran lokal (`mayar`, `xendit`, `midtrans`, `duitku`) dan MoR global (`stripe`, `polar`, `paddle`, `creem`).
+- **Lapisan Inti (Tertaut Core & Ed25519 Signer):** Pengelolaan lisensi, batas perangkat HWID/domain, floating seat, air-gap, prepaid credit wallet, pembaruan versi (Releases & Updater), outbound webhook HMAC, dan engine kriptografi Ed25519.
+- **Lapisan Klien (SDK Multi-Bahasa & Package Proxy):** Pustaka ringan untuk TypeScript/JS, Rust/Tauri, Python, JVM/Android, Go, C#/.NET, Swift, C++17, serta proxy paket privat (`npm`, `Composer`, `Cargo`, `Docker`, `GitHub`).
 
-- **Lapisan Komersial (MoR & Payment Connector):** Gateway pemrosesan webhook yang terhubung ke kanal pembayaran lokal Indonesia (Mayar.id, Xendit, Midtrans) dan penyedia MoR global (Polar.sh, Creem.io, Paddle, Stripe).
-- **Lapisan Inti (Tertaut Core & Ed25519 Signer):** Pusat pengelolaan state produk, penegakan hak akses (_entitlement_), konfigurasi alokasi perangkat (HWID), metering kuota dinamis, serta engine kriptografi asimetris Ed25519.
-- **Lapisan Klien (Native SDK & Package Proxy):** Pustaka ringan untuk aplikasi desktop, backend mandiri, Android B2B, atau proxy autentikasi paket (`npm`, `Composer`, `Cargo`, `Docker`).
-
-| Lapisan Arsitektur | Komponen Utama              | Protokol / Standar          | Fungsi Utama                                                                            |
-| :----------------- | :-------------------------- | :-------------------------- | :-------------------------------------------------------------------------------------- |
-| Komersial          | MoR & Payment Connector     | Webhook, HTTPS REST         | Otomatisasi siklus hidup lisensi dari status invoice dan pembayaran.                    |
-| Inti               | Core & Cryptographic Signer | Ed25519, Asymmetric Keypair | Pengelolaan hak entitlement, penegakan limit HWID, dan penandatanganan token.           |
-| Klien              | Native SDK & Package Proxy  | In-memory verification, CLI | Verifikasi tanda tangan lokal (`<1 ms`), pelacakan kuota offline, dan gatekeeper paket. |
+| Lapisan Arsitektur | Komponen Utama              | Protokol / Standar          | Fungsi Utama                                                                           |
+| :----------------- | :-------------------------- | :-------------------------- | :------------------------------------------------------------------------------------- |
+| Komersial          | Checkout & MoR Connector    | Webhook HMAC, HTTPS REST    | Pembayaran multi-plan/kupon, settlement ledger, penerbitan & pencabutan lisensi        |
+| Inti               | Core & Cryptographic Signer | Ed25519, Asymmetric Keypair | Validasi entitlement, HWID/seat guard, updater maintenance check, dan signing lease    |
+| Klien              | Native SDK & Package Proxy  | In-memory verify, HTTP API  | Verifikasi tanda tangan lokal (`<1 ms`), metering lokal, air-gap, & package gatekeeper |
 
 ---
 
-## 2. Fitur Utama & Cara Kerja Teknisnya
+## 2. Struktur Menu Dashboard (Licensing-First IA)
+
+### Menu Global
+
+- **Produk:** Daftar workspace produk dan tombol **+ Produk Baru**.
+- **Pesanan:** Riwayat transaksi dan lisensi yang terbit lintas produk.
+- **Payout:** Ringkasan settlement ledger, konektor MoR, dan permintaan penarikan saldo.
+- **Akun & Billing:** Info paket langganan (`Free`, `Indie Pro`, `Scale`, `Enterprise`), kuota aktivasi, dan manajemen sesi.
+
+### Menu Workspace Produk (`/dashboard/p/{appId}/...`)
+
+1. **Ringkasan:** Strip KPI, **Simulator Pembelian Sandbox**, kartu **Kredensial Developer** terpadu (`App ID`, `Ed25519 Public Key`, `S2S API Key` preview + rotasi + `Salin .env`), dan **SDK Quickstart** interaktif 5 bahasa.
+2. **Lisensi:**
+   - _Kunci & Perangkat_ (terbitkan, cabut, perpanjang, kelola aktivasi HWID)
+   - _Air-Gap & Signing Key_ (tukar `TAUT-REQ`/`TAUT-RES` & rotasi Ed25519 key)
+   - _Metering & Kredit_ (log pemakaian & **Prepaid Credit Wallets** `topup`/`debit`)
+   - _Reseller & Seat_ (alokasi kuota seat reseller B2B)
+3. **Harga & Kupon:** Manajemen paket harga bertingkat (`product_prices`) dan kupon diskon (`product_coupons`) untuk Hosted Checkout.
+4. **Distribusi & Webhook:**
+   - _Payment Webhook_ (konektor Mayar, Xendit, Midtrans, Duitku, Stripe, Polar, Paddle, Creem)
+   - _Outbound Webhook_ (`BETA` — kirim event HMAC ke server Anda, lengkap dengan delivery log & tombol uji coba)
+   - _Package Proxy_ (`npm`, `Composer`, `Cargo`, `Docker`, `GitHub`)
+   - _Releases & Updater_ (`BETA` — kelola versi rilis dan proteksi update berdasarkan masa maintenance lisensi)
+5. **Pengaturan:**
+   - _Umum & Harga Default_ (ubah nama, harga default, tipe aplikasi, atau hapus produk)
+   - _Impor / Migrator_ (impor lisensi legacy via JSON/CSV atau tarik dari Keygen/Gumroad/LemonSqueezy)
+   - _Custom Domain_ (daftarkan domain portal/checkout kustom & verifikasi DNS TXT)
+   - _Audit Log_ (riwayat aktivitas & verifikasi hash-chain)
+   - _SAML & SCIM_ (`LAB` — metadata SP SAML 2.0 & bearer token SCIM)
+
+---
+
+## 3. Fitur Teknis Utama
 
 ### A. Validasi Offline-First dengan Ed25519 Signed Lease
 
-1. **Aktivasi Awal (Online Handshake):** Klien mengirimkan kunci lisensi beserta fingerprint perangkat keras (`hwid`). Server Tertaut memvalidasi kuota slot dan menerbitkan payload JSON/MessagePack bertanda tangan Ed25519.
-2. **Verifikasi Lokal (`<1 ms`):** SDK menyimpan token lease secara lokal dan memverifikasi tanda tangan digital menggunakan **Public Key Ed25519** produk tanpa koneksi jaringan.
-3. **Grace Period & Air-Gapped:** Mendukung tenggang waktu offline (_grace period_) dan alur _challenge-response_ (`TAUT-REQ` / `TAUT-RES`) untuk lingkungan terisolasi (_air-gapped_).
+1. **Aktivasi Online (`POST /v1/licenses/activate`):** Client mengirim `licenseKey` dan `hwidHash`. Server memvalidasi kuota slot dan mengembalikan `signedLease` bertanda tangan Ed25519.
+2. **Verifikasi Lokal (`<1 ms`):** SDK memverifikasi tanda tangan dengan **Ed25519 Public Key** (`TERTAUT_PUBLIC_KEY`) tanpa panggilan jaringan, lengkap dengan dukungan _grace period_.
+3. **Air-Gapped (`POST /v1/licenses/airgap/exchange`):** Pertukaran file challenge `TAUT-REQ` menjadi sertifikat `TAUT-RES` untuk mesin tanpa akses internet.
 
-### B. Smart Hardware Fingerprinting (HWID) & 3 Model Lisensi
+### B. Releases & Updater (Maintenance-Gated)
 
-- **`node_locked`:** Mengikat perangkat menggunakan hash `blake3` dari CPU, UUID motherboard, dan `machine-id` OS dengan toleransi drift pembaruan OS.
-- **`floating` (Concurrent Seats):** Pola _lease + heartbeat_ berkala untuk kursi tim simultan; slot otomatis dibebaskan jika heartbeat timeout.
-- **`usage_metered` (Local-First AI / Compute Metering):** Pencatatan kuota lokal atomik lalu disinkronkan secara batch ke `/v1/metering/sync`.
+Vendor mengunggah metadata rilis (`version`, `platform`, `artifactUrl`, `sha256`, `requiresActiveMaintenance`) dari tab **Distribusi & Webhook → Releases & Updater**. Aplikasi client mengecek pembaruan melalui `GET /v1/releases/{app_id}/check?platform=...&currentVersion=...&licenseKey=...`. Jika `requiresActiveMaintenance` aktif, server memastikan status lisensi `ACTIVE` dan `maintenance_expires_at` / `expires_at` belum terlewati sebelum mengirim URL unduhan.
 
-### C. Dual-Track MoR & Payment Connector
+### C. Outbound Webhooks & Settlement
 
-- Menerima webhook pembayaran lokal (`mayar`, `xendit`, `midtrans`) dan global (`stripe`, `polar`, `paddle`, `creem`) di `/v1/webhooks/{provider}/{app_id}`.
-- Otomatis menerbitkan lisensi, mencatat **Settlement Ledger**, dan mengirim email berisi kunci lisensi ke pembeli via Resend, serta otomatis mencabut (`REVOKED`) saat refund/chargeback.
-
-### D. License-Gated Package & Repo Proxy
-
-- Endpoint `/proxy/{ecosystem}/{app_id}/*` memverifikasi kunci lisensi sebagai Bearer/Basic token sebelum meneruskan paket dari registry `npm`, `composer`, `cargo`, `docker`, atau `github`.
-
-### E. White-Label Self-Serve Customer Portal
-
-- Portal mandiri (`/portal`) dengan autentikasi magic-link via email untuk melihat perangkat aktif dan melakukan **Reset HWID** mandiri.
+Saat lisensi diterbitkan, diaktivasi, atau dicabut, Tertaut mendispatch payload JSON bertanda tangan **HMAC-SHA256** ke endpoint eksternal Anda secara asinkron dengan pencatatan status pengiriman di `outbound_webhook_deliveries`.
 
 ---
 
-## 3. Panduan Integrasi End-to-End untuk Developer
+## 4. Integrasi Cepat (4 Langkah)
 
-### Langkah 1: Buat Produk & Ambil Kredensial di Dashboard
-
-1. Buka `/dashboard/`, klik **+ Produk Baru**, isi nama produk, slug, dan model lisensi (`desktop_onprem`, `floating_seat`, `ai_metered`, `proxy_only`).
-2. Masuk ke **Workspace Produk**, salin **App ID** dan klik **Salin Ed25519 Key** di topbar.
-
-### Langkah 2: Hubungkan Jalur Pembayaran
-
-1. Buka tab **Integrasi** untuk menghubungkan Mayar.id, Xendit, Midtrans, Stripe, Polar.sh, Paddle, atau Creem.io.
-2. Tempelkan Webhook URL `/v1/webhooks/{provider}/{app_id}` ke penyedia pembayaran Anda.
-3. Uji alur otomatis dari tab **Ringkasan** menggunakan tombol **Simulasi Pembelian**.
-
-### Langkah 3: Tanamkan SDK ke Aplikasi Klien
-
-```ts
-import { Tertaut } from "@tertaut/sdk";
-
-const client = new Tertaut({
-  serverUrl: "https://api.tertaut.id",
-  appId: "app_a1b2c3",
-  publicKey: "BASE64_ED25519_PUBLIC_KEY",
-  gracePeriodDays: 7,
-});
-
-await client.activate(userInputKey);
-const status = await client.verifyOfflineOrOnline();
-if (!status.active) {
-  throw new Error("Lisensi tidak valid atau kedaluwarsa.");
-}
-```
-
-### Langkah 4: 3 Jalur Otomatisasi Penerbitan Lisensi
-
-1. **Checkout / MoR Bawaan Tertaut (Zero-Code)**
-2. **Webhook Payment Gateway / MoR Sendiri (No-Code):** `/v1/webhooks/{provider}/{app_id}`
-3. **Server API Kustom:**
+1. **Ambil Kredensial:** Buka **Workspace Produk → Ringkasan → Kredensial Developer** dan salin `App ID`, `Ed25519 Public Key`, dan (bila memakai S2S) `S2S Secret API Key`.
+2. **Hubungkan Pembayaran:** Aktifkan Hosted Checkout (`/pay/?app={app_id}`) atau pasang webhook `/v1/webhooks/{provider}/{app_id}`.
+3. **Pasang SDK di Client:** Panggil `POST /v1/licenses/activate` sekali saat aktivasi, simpan `signedLease`, dan verifikasi offline pada setiap startup.
+4. **Otomasi Backend S2S (Opsional):**
 
 ```http
 POST /v1/licenses/issue
-Authorization: Bearer trt_live_xxxxxxxxxxxx
+Authorization: Bearer tt_live_xxxxxxxxxxxx
 Content-Type: application/json
 
 {
-  "app_id": "app_a1b2c3",
-  "customer_email": "pembeli@mail.com",
-  "model": "node_locked",
-  "max_devices": 2
+  "appId": "app_studio_pro",
+  "customerEmail": "pembeli@mail.com",
+  "licenseType": "node_locked",
+  "maxSeats": 2,
+  "maintenanceDays": 365
 }
 ```

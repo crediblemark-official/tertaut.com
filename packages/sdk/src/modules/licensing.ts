@@ -56,29 +56,37 @@ export class LicensingModule {
   constructor(private ctx: LicensingExecutor) {}
 
   public async validate(options: LicenseValidateOptions): Promise<LicenseValidateResult> {
-    return this.ctx.requestJson<LicenseValidateResult>("/api/v1/licensing/validate", {
+    const res = await this.ctx.requestJson<any>("/v1/licenses/activate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         licenseKey: options.licenseKey,
-        appId: this.ctx.appId,
-        hardwareId: options.hardwareId,
-        appVersion: options.appVersion,
-        platform: options.platform,
+        hwidHash: options.hardwareId,
+        format: "json",
       }),
     });
+    return {
+      valid: Boolean(res?.signedLease),
+      status: "ACTIVE",
+      ...res,
+    };
   }
 
   public async verify(options: LicenseVerifyOptions): Promise<LicenseVerifyResult> {
-    return this.ctx.requestJson<LicenseVerifyResult>("/api/v1/licensing/verify", {
+    const res = await this.ctx.requestJson<any>("/v1/licenses/activate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         licenseKey: options.licenseKey,
-        hwid: options.hwid,
-        appVersion: options.appVersion,
+        hwidHash: options.hwid,
+        format: "json",
       }),
     });
+    return {
+      valid: Boolean(res?.signedLease),
+      status: "ACTIVE",
+      ...res,
+    };
   }
 
   public async entitlements(options: {
@@ -86,15 +94,11 @@ export class LicensingModule {
     hwid?: string;
     appVersion?: string;
   }): Promise<LicenseEntitlementsResult> {
-    const data = await this.ctx.requestJson<any>("/api/v1/licensing/verify", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        licenseKey: options.licenseKey,
-        hwid: options.hwid,
-        appVersion: options.appVersion,
-      }),
-    });
+    const data = (await this.verify({
+      licenseKey: options.licenseKey,
+      hwid: options.hwid,
+      appVersion: options.appVersion,
+    })) as any;
     const feats = (data.entitlements || {}) as Record<string, any>;
     const helpers = createFeatureHelpers(feats);
     return {
@@ -110,45 +114,87 @@ export class LicensingModule {
   }
 
   public async activate(options: LicenseActivateOptions): Promise<LicenseActivateResult> {
-    return this.ctx.requestJson<LicenseActivateResult>("/api/v1/licensing/activate", {
+    return this.ctx.requestJson<LicenseActivateResult>("/v1/licenses/activate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        appId: this.ctx.appId,
         licenseKey: options.licenseKey,
-        hwid: options.hwid,
+        hwidHash: options.hwid,
         deviceName: options.deviceName || "UserDevice",
+        format: "json",
       }),
     });
   }
 
   public async deactivate(options: LicenseDeactivateOptions): Promise<LicenseDeactivateResult> {
-    return this.ctx.requestJson<LicenseDeactivateResult>("/api/v1/licensing/deactivate", {
+    return this.ctx.requestJson<LicenseDeactivateResult>("/v1/licenses/floating/release", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         licenseKey: options.licenseKey,
-        hwid: options.hwid,
+        hwidHash: options.hwid,
+        leaseKey: (options as any).leaseKey || "",
       }),
     });
   }
 
   public async heartbeat(options: LicenseHeartbeatOptions): Promise<LicenseHeartbeatResult> {
-    const res = await this.ctx.requestJson<any>("/api/v1/licensing/heartbeat", {
+    const res = await this.ctx.requestJson<any>("/v1/licenses/floating/heartbeat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        appId: this.ctx.appId || undefined,
         licenseKey: options.licenseKey,
-        hwid: options.hwid,
+        hwidHash: options.hwid,
         leaseKey: options.leaseKey,
-        deviceName: options.deviceName,
       }),
     });
 
-    // Server mengirim `leaseExpiresAt`; normalisasi ke `expiresAt` agar konsumen
-    // lama yang membaca `expiresAt` tetap bekerja.
-    return res?.success ? { ...res, expiresAt: res.expiresAt ?? res.leaseExpiresAt } : res;
+    // Server mengirim `leaseExpiresAt` atau `expiresAt`; normalisasi agar konsumen tetap bekerja.
+    return res?.leaseKey || res?.success
+      ? { ...res, success: true, expiresAt: res.expiresAt ?? res.leaseExpiresAt }
+      : res;
+  }
+
+  public async airgapExchange(
+    challengeToken: string,
+    format: "json" | "msgpack" = "json"
+  ): Promise<{ responseToken: string }> {
+    return this.ctx.requestJson<{ responseToken: string }>("/v1/licenses/airgap/exchange", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ challengeToken, format }),
+    });
+  }
+
+  public async syncMetering(batch: {
+    events: Array<{
+      eventId: string;
+      licenseId: string;
+      hwid?: string;
+      metricKey: string;
+      delta: number;
+      recordedAt: string;
+    }>;
+    clientTimestamp?: string;
+  }): Promise<{ ok: boolean; syncedEvents: number }> {
+    return this.ctx.requestJson<{ ok: boolean; syncedEvents: number }>("/v1/metering/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        events: batch.events,
+        clientTimestamp: batch.clientTimestamp || new Date().toISOString(),
+      }),
+    });
+  }
+
+  public async getPublicKey(appId?: string): Promise<{ publicKeyB64: string }> {
+    const targetApp = appId || this.ctx.appId;
+    if (!targetApp) {
+      throw new Error("[Tertaut SDK] appId is required to fetch public key.");
+    }
+    return this.ctx.requestJson<{ publicKeyB64: string }>(
+      `/v1/products/${encodeURIComponent(targetApp)}/public-key`
+    );
   }
 
   public startHeartbeatSession(options: HeartbeatSessionOptions): HeartbeatSession {
@@ -374,11 +420,9 @@ export class LicensingModule {
   }
 
   public async getJwks(): Promise<{ keys: JsonWebKey[] }> {
-    const data = await this.ctx.requestJson<{ keys: JsonWebKey[] }>("/.well-known/jwks.json");
-    if (data?.keys?.length) {
-      setCachedJwks(data);
-    }
-    return data;
+    throw new Error(
+      "[Tertaut SDK] JWKS endpoint (/.well-known/jwks.json) is not used in Tertaut v3. Use getPublicKey() + verifyEd25519LeaseOffline() instead."
+    );
   }
 
   /**
@@ -400,19 +444,9 @@ export class LicensingModule {
     });
   }
 
-  /**
-   * Verifikasi offline token secara online. Tidak seperti `verifyOfflineToken`,
-   * endpoint ini mengecek JTI denylist dan status lisensi terkini di server,
-   * sehingga dapat menangkap token yang sudah dicabut.
-   */
-  public async verifyOfflineTokenOnline(token: string): Promise<OnlineOfflineTokenVerifyResult> {
-    return this.ctx.requestJson<OnlineOfflineTokenVerifyResult>(
-      "/api/v1/licensing/verify-offline-token",
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token }),
-      }
+  public async verifyOfflineTokenOnline(_token: string): Promise<OnlineOfflineTokenVerifyResult> {
+    throw new Error(
+      "[Tertaut SDK] verifyOfflineTokenOnline is not available in Tertaut v3. Use licensing.activate() to refresh your signedLease."
     );
   }
 
@@ -430,14 +464,9 @@ export class LicensingModule {
       : (defaultValue as T);
   }
 
-  /**
-   * Verifikasi customer API key yang diterbitkan otomatis saat checkout.
-   */
-  public async verifyApiKey(apiKey: string): Promise<any> {
-    return this.ctx.requestJson("/api/v1/licensing/api-key/verify", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ apiKey }),
-    });
+  public async verifyApiKey(_apiKey: string): Promise<any> {
+    throw new Error(
+      "[Tertaut SDK] verifyApiKey (/api/v1/licensing/api-key/verify) is not available in Tertaut v3."
+    );
   }
 }

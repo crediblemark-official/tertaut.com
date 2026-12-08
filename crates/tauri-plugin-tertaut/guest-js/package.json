@@ -1,0 +1,14 @@
+{
+  "name": "tauri-plugin-tertaut-api",
+  "version": "3.0.0",
+  "description": "TypeScript guest bindings for tauri-plugin-tertaut",
+  "type": "module",
+  "main": "./index.ts",
+  "types": "./index.ts",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "peerDependencies": {
+    "@tauri-apps/api": "^2.0.0"
+  }
+}

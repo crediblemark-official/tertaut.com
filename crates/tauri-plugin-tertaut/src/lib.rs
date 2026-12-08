@@ -158,7 +158,9 @@ fn status_from_verified(verified: &VerifiedLease, hwid_hash: String) -> LicenseS
 }
 
 #[tauri::command]
-async fn get_device_hwid(state: State<'_, TertautPluginState>) -> Result<HwidFingerprint, PluginError> {
+async fn get_device_hwid(
+    state: State<'_, TertautPluginState>,
+) -> Result<HwidFingerprint, PluginError> {
     Ok(state.client.fingerprint_current_device())
 }
 
@@ -244,10 +246,10 @@ pub fn init<R: Runtime>(config: TertautPluginConfig) -> TauriPlugin<R> {
 mod tests {
     use super::*;
     use chrono::Duration;
-    use uuid::Uuid;
     use tertaut_sdk::tertaut_core::{
         Ed25519KeyPair, LeaseFormat, LicenseLeasePayload, LicenseType, sign_lease,
     };
+    use uuid::Uuid;
 
     #[tokio::test]
     async fn plugin_state_persists_and_verifies_offline_lease() {

@@ -13,7 +13,12 @@ export default defineConfig({
     ["link", { rel: "apple-touch-icon", href: "/docs/favicon.png?v=3" }],
   ],
   themeConfig: {
-    logo: "/docs/brand.svg",
+    siteTitle: false,
+    logo: {
+      light: "/docs/logo-full.svg",
+      dark: "/docs/logo-full-dark.svg",
+      alt: "Tertaut",
+    },
     nav: [
       { text: "Beranda", link: "/" },
       { text: "Panduan Developer", link: "/guide/developer-guide" },

@@ -3,6 +3,8 @@
 Tertaut menyediakan SDK untuk verifikasi **Ed25519 offline (`<1 ms`)**, fingerprinting perangkat (**HWID**), aktivasi, dan local-first usage metering di berbagai platform.
 
 > Untuk panggilan HTTP langsung dari backend Anda, lihat **[Server-to-Server API](/api/server-to-server)**.
+>
+> **Catatan HWID & FFI**: Algoritma HWID bersifat per-SDK (`blake3` di Rust/FFI, `blake2b` di Python, `SHA-256` di JVM) sehingga aktivasi dan verifikasi offline harus menggunakan SDK yang sama pada perangkat tersebut. Wrapper FFI (`C++`, `Go`, `C#/.NET`, `Swift`) saat ini berfokus pada fingerprinting + verifikasi lease offline.
 
 ---
 

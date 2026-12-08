@@ -42,7 +42,11 @@ fn hash_component(label: &str, value: &str, salt: &str) -> String {
 pub fn compute_hwid_fingerprint(signals: &HardwareSignals, salt: &str) -> HwidFingerprint {
     let mut components = Vec::new();
 
-    if let Some(mb) = signals.motherboard_uuid.as_deref().and_then(normalize_signal) {
+    if let Some(mb) = signals
+        .motherboard_uuid
+        .as_deref()
+        .and_then(normalize_signal)
+    {
         components.push(("mb", mb));
     }
     if let Some(cpu) = signals.cpu_id.as_deref().and_then(normalize_signal) {
@@ -77,7 +81,11 @@ pub fn compute_hwid_fingerprint(signals: &HardwareSignals, salt: &str) -> HwidFi
 
 /// Verifies HWID either by exact primary hash or >=2 matching hardware component hashes
 /// (allows tolerating single component / OS upgrade drift).
-pub fn verify_hwid_match(expected_primary: &str, expected_components: &[String], actual: &HwidFingerprint) -> bool {
+pub fn verify_hwid_match(
+    expected_primary: &str,
+    expected_components: &[String],
+    actual: &HwidFingerprint,
+) -> bool {
     if expected_primary == actual.primary_hash {
         return true;
     }
@@ -102,12 +110,14 @@ pub fn collect_hardware_signals() -> HardwareSignals {
             .ok()
             .or_else(|| std::fs::read_to_string("/var/lib/dbus/machine-id").ok());
         let mb = std::fs::read_to_string("/sys/class/dmi/id/product_uuid").ok();
-        let cpu = std::fs::read_to_string("/proc/cpuinfo").ok().and_then(|txt| {
-            txt.lines()
-                .find(|l| l.starts_with("model name") || l.starts_with("Hardware"))
-                .and_then(|l| l.split(':').nth(1))
-                .map(|s| s.trim().to_string())
-        });
+        let cpu = std::fs::read_to_string("/proc/cpuinfo")
+            .ok()
+            .and_then(|txt| {
+                txt.lines()
+                    .find(|l| l.starts_with("model name") || l.starts_with("Hardware"))
+                    .and_then(|l| l.split(':').nth(1))
+                    .map(|s| s.trim().to_string())
+            });
         (mb, cpu, None, mid)
     };
 
@@ -166,8 +176,12 @@ pub fn collect_hardware_signals() -> HardwareSignals {
     };
 
     #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
-    let (motherboard_uuid, cpu_id, disk_serial, machine_id) =
-        (None::<String>, None::<String>, None::<String>, None::<String>);
+    let (motherboard_uuid, cpu_id, disk_serial, machine_id) = (
+        None::<String>,
+        None::<String>,
+        None::<String>,
+        None::<String>,
+    );
 
     HardwareSignals {
         motherboard_uuid,

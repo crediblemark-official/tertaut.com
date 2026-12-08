@@ -55,11 +55,10 @@ pub fn verifying_key_from_b64(b64: &str) -> Result<VerifyingKey, TertautCoreErro
     let bytes = URL_SAFE_NO_PAD
         .decode(b64.trim())
         .map_err(|e| TertautCoreError::InvalidKeyFormat(e.to_string()))?;
-    let arr: [u8; 32] = bytes
-        .try_into()
-        .map_err(|_| TertautCoreError::InvalidKeyFormat("expected 32-byte Ed25519 public key".into()))?;
-    VerifyingKey::from_bytes(&arr)
-        .map_err(|e| TertautCoreError::InvalidKeyFormat(e.to_string()))
+    let arr: [u8; 32] = bytes.try_into().map_err(|_| {
+        TertautCoreError::InvalidKeyFormat("expected 32-byte Ed25519 public key".into())
+    })?;
+    VerifyingKey::from_bytes(&arr).map_err(|e| TertautCoreError::InvalidKeyFormat(e.to_string()))
 }
 
 pub fn sign_bytes(signing_key: &SigningKey, payload: &[u8]) -> String {

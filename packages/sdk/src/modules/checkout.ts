@@ -30,32 +30,19 @@ export async function executeCheckout(
     );
   }
 
-  const data = await executor.requestJson<CheckoutResult>("/api/v1/checkout/session", {
+  const data = await executor.requestJson<CheckoutResult>("/v1/checkout/session", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      appId: options.appSlug || options.slug ? undefined : executor.appId || undefined,
-      appSlug: options.appSlug,
-      slug: options.slug,
-      amount: options.amount,
-      customerEmail: options.customerEmail,
-      buyerEmail: options.buyerEmail,
-      grantDays: options.grantDays ?? 30,
-      redirectUrl: options.redirectUrl,
+      appId: executor.appId || options.appSlug || options.slug,
+      customerEmail: options.customerEmail || options.buyerEmail,
+      priceId: (options as any).priceId,
+      currency: (options as any).currency,
+      quantity: (options as any).quantity ?? 1,
+      customAmount: options.customAmount ?? options.amount,
       couponCode: options.couponCode,
-      paymentGateway: options.paymentGateway,
-      paymentRail: options.paymentRail,
-      preferredPaymentChannel: options.preferredPaymentChannel,
-      vaBank: options.vaBank,
-      bank: options.bank,
-      ewalletChannel: options.ewalletChannel,
-      retailOutlet: options.retailOutlet,
-      ewalletPhone: options.ewalletPhone || options.phone,
-      customAmount: options.customAmount,
-      customerName: options.customerName,
-      metadata: options.metadata,
-      startTrial: options.startTrial,
-      isTrial: options.isTrial,
+      paymentMethod: options.preferredPaymentChannel || options.paymentGateway,
+      overrideAmountCents: (options as any).overrideAmountCents,
     }),
   });
 
@@ -68,18 +55,12 @@ export async function executeCheckout(
 }
 
 export async function getPaymentStatus(
-  executor: RequestExecutor,
-  transactionId: string,
-  ticket?: string
+  _executor: RequestExecutor,
+  _transactionId: string,
+  _ticket?: string
 ): Promise<CheckoutStatusResult> {
-  if (!transactionId) {
-    throw new Error("[Tertaut SDK] transactionId is required to check payment status.");
-  }
-  // Server mendefinisikan GET /checkout/status/:txId (path param),
-  // bukan query param txId.
-  const query = ticket ? `?ticket=${encodeURIComponent(ticket)}` : "";
-  return executor.requestJson<CheckoutStatusResult>(
-    `/api/v1/checkout/status/${encodeURIComponent(transactionId)}${query}`
+  throw new Error(
+    "[Tertaut SDK] getPaymentStatus (/api/v1/checkout/status) is not available in Tertaut v3. Use hosted checkout redirect or webhooks."
   );
 }
 
@@ -90,14 +71,15 @@ export async function validateCoupon(
   if (!options || !options.couponCode) {
     throw new Error("[Tertaut SDK] couponCode is required to validate coupon.");
   }
-  return executor.requestJson<ValidateCouponResult>("/api/v1/checkout/validate-coupon", {
+  return executor.requestJson<ValidateCouponResult>("/v1/checkout/validate-coupon", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      couponCode: options.couponCode,
-      amount: options.amount,
-      appId: options.slug ? undefined : options.appId || executor.appId || undefined,
-      slug: options.slug,
+      appId: options.appId || executor.appId || options.slug,
+      priceId: (options as any).priceId,
+      code: options.couponCode,
+      currency: (options as any).currency,
+      quantity: (options as any).quantity ?? 1,
     }),
   });
 }
@@ -105,14 +87,24 @@ export async function validateCoupon(
 export async function getPaymentChannels(
   executor: RequestExecutor
 ): Promise<PaymentChannelsResult> {
-  return executor.requestJson<PaymentChannelsResult>("/api/v1/checkout/channels");
+  if (!executor.appId) {
+    throw new Error("[Tertaut SDK] appId is required to fetch checkout product & channels.");
+  }
+  return executor.requestJson<PaymentChannelsResult>(
+    `/v1/checkout/product/${encodeURIComponent(executor.appId)}`
+  );
 }
 
 export async function simulateSandboxPayment(
   executor: RequestExecutor,
   transactionId: string,
-  ticket: string,
-  options?: { scenario?: "PAID" | "FAILED" | "EXPIRED"; failureReason?: string }
+  _ticket: string,
+  options?: {
+    scenario?: "PAID" | "FAILED" | "EXPIRED";
+    failureReason?: string;
+    customerEmail?: string;
+    priceId?: string;
+  }
 ): Promise<{
   success: boolean;
   paymentStatus: "PAID" | "PENDING" | "EXPIRED" | "FAILED";
@@ -120,19 +112,24 @@ export async function simulateSandboxPayment(
   failureReason?: string;
   message?: string;
 }> {
-  if (!transactionId || !ticket) {
-    throw new Error(
-      "[Tertaut SDK] transactionId and ticket are required to simulate sandbox payment."
-    );
+  if (!executor.appId) {
+    throw new Error("[Tertaut SDK] appId is required to complete sandbox checkout.");
   }
-  return executor.requestJson("/api/v1/sandbox/simulate-payment", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      transactionId,
-      ticket,
-      ...(options?.scenario ? { scenario: options.scenario } : {}),
-      ...(options?.failureReason ? { failureReason: options.failureReason } : {}),
-    }),
-  });
+  const res = await executor.requestJson<{ ok: boolean; licenseKey?: string }>(
+    "/v1/checkout/complete",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        appId: executor.appId,
+        priceId: options?.priceId || transactionId,
+        customerEmail: options?.customerEmail || "sandbox@tertaut.local",
+      }),
+    }
+  );
+  return {
+    success: Boolean(res.ok),
+    paymentStatus: res.ok ? "PAID" : "FAILED",
+    licenseKey: res.licenseKey ?? null,
+  };
 }

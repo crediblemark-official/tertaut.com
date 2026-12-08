@@ -86,12 +86,10 @@ pub fn sign_lease(
     format: LeaseFormat,
 ) -> Result<SignedLicenseLease, TertautCoreError> {
     let raw = match format {
-        LeaseFormat::Json => {
-            serde_json::to_vec(payload).map_err(|e| TertautCoreError::InvalidEncoding(e.to_string()))?
-        }
-        LeaseFormat::MessagePack => {
-            rmp_serde::to_vec_named(payload).map_err(|e| TertautCoreError::InvalidEncoding(e.to_string()))?
-        }
+        LeaseFormat::Json => serde_json::to_vec(payload)
+            .map_err(|e| TertautCoreError::InvalidEncoding(e.to_string()))?,
+        LeaseFormat::MessagePack => rmp_serde::to_vec_named(payload)
+            .map_err(|e| TertautCoreError::InvalidEncoding(e.to_string()))?,
     };
     let payload_b64 = URL_SAFE_NO_PAD.encode(&raw);
     let signature_b64 = sign_bytes(signing_key, &raw);
@@ -144,7 +142,9 @@ pub fn verify_lease_offline(
     let mut perpetual_fallback_active = false;
 
     if payload.license_type == LicenseType::PerpetualFallback {
-        if let (Some(maint_exp), Some(build_date)) = (payload.maintenance_expires_at, ctx.app_build_date) {
+        if let (Some(maint_exp), Some(build_date)) =
+            (payload.maintenance_expires_at, ctx.app_build_date)
+        {
             if build_date <= maint_exp {
                 perpetual_fallback_active = true;
             }
@@ -154,7 +154,8 @@ pub fn verify_lease_offline(
     if !perpetual_fallback_active {
         if let Some(expires_at) = payload.expires_at {
             if ctx.now > expires_at {
-                let grace_deadline = expires_at + Duration::days(i64::from(payload.grace_period_days));
+                let grace_deadline =
+                    expires_at + Duration::days(i64::from(payload.grace_period_days));
                 if ctx.now <= grace_deadline {
                     in_grace_period = true;
                 } else {

@@ -1,0 +1,11 @@
+[default]
+description = "Default permissions for tauri-plugin-tertaut"
+permissions = [
+  "allow-activate",
+  "allow-verify-offline",
+  "allow-floating-heartbeat",
+  "allow-floating-release",
+  "allow-record-usage",
+  "allow-sync-usage",
+  "allow-device-fingerprint"
+]

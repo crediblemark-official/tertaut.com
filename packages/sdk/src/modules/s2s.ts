@@ -25,12 +25,15 @@ export class S2SModule {
   private authHeaders(): HeadersInit {
     return {
       Authorization: `Bearer ${this.ctx.apiKey}`,
+      "x-tertaut-api-key": this.ctx.apiKey,
       "Content-Type": "application/json",
     };
   }
 
-  private async get(path: string): Promise<any> {
-    return this.ctx.requestJson(path, { headers: this.authHeaders() });
+  private unsupported(method: string): never {
+    throw new Error(
+      `[Tertaut SDK] s2s.${method} is not available in Tertaut v3. Use Dashboard Control Plane or POST /v1/licenses/issue.`
+    );
   }
 
   private async post(path: string, body?: any, method = "POST"): Promise<any> {
@@ -43,85 +46,63 @@ export class S2SModule {
 
   /** Ambil profil builder pemilik secret key. */
   public async info(): Promise<any> {
-    return this.get("/api/v1/s2s");
+    this.unsupported("info");
   }
 
   /** Manajemen Aplikasi di bawah builder. */
   public apps = {
-    list: async (mode?: "live" | "sandbox"): Promise<any> =>
-      this.get(`/api/v1/s2s/apps${mode ? `?mode=${mode}` : ""}`),
-    get: async (appId: string): Promise<any> => this.get(`/api/v1/s2s/apps/${enc(appId)}`),
+    list: async (_mode?: "live" | "sandbox"): Promise<any> => this.unsupported("apps.list"),
+    get: async (_appId: string): Promise<any> => this.unsupported("apps.get"),
   };
 
   /** Operasi Lisensi Server-to-Server. */
   public licenses = {
-    list: async (filter?: {
+    list: async (_filter?: {
       appId?: string;
       status?: "ACTIVE" | "REVOKED" | "EXPIRED";
       limit?: number;
-    }): Promise<any> => {
-      const params = new URLSearchParams();
-      if (filter?.appId) params.set("appId", filter.appId);
-      if (filter?.status) params.set("status", filter.status);
-      if (filter?.limit) params.set("limit", String(filter.limit));
-      const q = params.toString() ? `?${params.toString()}` : "";
-      return this.get(`/api/v1/s2s/licenses${q}`);
-    },
+    }): Promise<any> => this.unsupported("licenses.list"),
 
     issue: async (options: S2SIssueOptions): Promise<any> =>
-      this.post("/api/v1/s2s/licenses/issue", {
-        ...options,
+      this.post("/v1/licenses/issue", {
         appId: options.appId || this.ctx.appId,
+        customerEmail: options.customerEmail,
+        maxSeats: (options as any).seats ?? (options as any).maxSeats,
+        expiresInDays: options.grantDays ?? (options as any).expiresInDays,
+        features: (options as any).features,
       }),
 
-    issueBatch: async (options: S2SIssueBatchOptions): Promise<any> =>
-      this.post("/api/v1/s2s/licenses/issue-batch", {
-        ...options,
-        appId: options.appId || this.ctx.appId,
-      }),
+    issueBatch: async (_options: S2SIssueBatchOptions): Promise<any> =>
+      this.unsupported("licenses.issueBatch"),
 
-    revoke: async (options: S2SRevokeOptions): Promise<any> =>
-      this.post("/api/v1/s2s/licenses/revoke", options),
+    revoke: async (_options: S2SRevokeOptions): Promise<any> => this.unsupported("licenses.revoke"),
 
-    revokeBatch: async (options: S2SRevokeBatchOptions): Promise<any> =>
-      this.post("/api/v1/s2s/licenses/revoke-batch", options),
+    revokeBatch: async (_options: S2SRevokeBatchOptions): Promise<any> =>
+      this.unsupported("licenses.revokeBatch"),
 
-    seats: async (licenseKey: string): Promise<any> =>
-      this.get(`/api/v1/s2s/licenses/seats?licenseKey=${enc(licenseKey)}`),
+    seats: async (_licenseKey: string): Promise<any> => this.unsupported("licenses.seats"),
 
-    releaseSeat: async (options: { licenseKey: string; hwid: string }): Promise<any> =>
-      this.post("/api/v1/s2s/licenses/seat/release", options),
+    releaseSeat: async (_options: { licenseKey: string; hwid: string }): Promise<any> =>
+      this.unsupported("licenses.releaseSeat"),
 
-    recover: async (licenseKey: string): Promise<any> =>
-      this.post("/api/v1/s2s/licenses/recover", { licenseKey }),
+    recover: async (_licenseKey: string): Promise<any> => this.unsupported("licenses.recover"),
 
-    transfer: async (options: S2STransferOptions): Promise<any> =>
-      this.post("/api/v1/s2s/licenses/transfer", options),
+    transfer: async (_options: S2STransferOptions): Promise<any> =>
+      this.unsupported("licenses.transfer"),
 
-    events: async (filter?: S2SEventsFilter): Promise<any> => {
-      const params = new URLSearchParams();
-      if (filter?.licenseKey) params.set("licenseKey", filter.licenseKey);
-      if (filter?.appId) params.set("appId", filter.appId);
-      if (filter?.event) params.set("event", filter.event);
-      if (filter?.actorType) params.set("actorType", filter.actorType);
-      if (filter?.limit) params.set("limit", String(filter.limit));
-      const q = params.toString() ? `?${params.toString()}` : "";
-      return this.get(`/api/v1/s2s/licenses/events${q}`);
-    },
+    events: async (_filter?: S2SEventsFilter): Promise<any> => this.unsupported("licenses.events"),
   };
 
   /** Manajemen Webhooks Lifecycle S2S. */
   public webhooks = {
-    list: async (): Promise<any> => this.get("/api/v1/s2s/webhooks"),
-    create: async (options: S2SWebhookCreateOptions): Promise<any> =>
-      this.post("/api/v1/s2s/webhooks", options),
-    update: async (id: string, patch: Partial<S2SWebhookCreateOptions>): Promise<any> =>
-      this.post(`/api/v1/s2s/webhooks/${enc(id)}`, patch, "PATCH"),
-    delete: async (id: string): Promise<any> =>
-      this.post(`/api/v1/s2s/webhooks/${enc(id)}`, undefined, "DELETE"),
-    rotateSecret: async (id: string): Promise<any> =>
-      this.post(`/api/v1/s2s/webhooks/${enc(id)}/rotate-secret`),
-    test: async (id: string): Promise<any> => this.post(`/api/v1/s2s/webhooks/${enc(id)}/test`),
+    list: async (): Promise<any> => this.unsupported("webhooks.list"),
+    create: async (_options: S2SWebhookCreateOptions): Promise<any> =>
+      this.unsupported("webhooks.create"),
+    update: async (_id: string, _patch: Partial<S2SWebhookCreateOptions>): Promise<any> =>
+      this.unsupported("webhooks.update"),
+    delete: async (_id: string): Promise<any> => this.unsupported("webhooks.delete"),
+    rotateSecret: async (_id: string): Promise<any> => this.unsupported("webhooks.rotateSecret"),
+    test: async (_id: string): Promise<any> => this.unsupported("webhooks.test"),
     verifySignature: (rawBody: string, signature: string, secret: string): Promise<boolean> =>
       verifyWebhookSignature(rawBody, signature, secret),
   };

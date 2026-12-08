@@ -1,63 +1,47 @@
-# Demo Checkout & Sandbox Testing
+# Hosted Checkout & Sandbox Simulator
 
-Halaman demo checkout (`/demo/checkout/:slug?`) disediakan untuk memfasilitasi pengujian alur antarmuka pembayaran, integrasi webhook, penukaran kupon diskon, serta simulasi penerbitan lisensi tanpa menggunakan uang riil.
-
----
-
-## 1. Akses Halaman Demo
-
-Secara default, Tertaut menyediakan produk demo bawaan bernama **FastMail AI Summarizer** (`fastmail-ai`) seharga Rp 49.000:
-
-- **Produksi (Live Review)**:  
-  `https://tertaut.com/demo/checkout/fastmail-ai`
-- **Lokal (Development)**:  
-  `http://localhost:5173/demo/checkout/fastmail-ai`
-
-> **Data Fallback Otomatis**: Jika database pengujian Anda belum menjalankan database seed, halaman demo akan secara otomatis menginisialisasi produk `fastmail-ai` agar demo tetap berjalan mulus.
+Tertaut v3.0 menyediakan antarmuka kasir bawaan (**Hosted Checkout**) di `/pay/?app={app_id}` serta **Sandbox Simulator** untuk menguji alur pembelian, multi-plan pricing, kupon diskon, settlement ledger, hingga penerbitan kunci lisensi Ed25519 tanpa memproses transaksi uang sungguhan.
 
 ---
 
-## 2. Parameter URL Kustomisasi
+## 1. Mengakses Hosted Checkout
 
-Anda dapat mengatur default tab pembayaran, bank virtual account, maupun e-wallet melalui URL query parameters:
+Setiap produk yang Anda buat di Dashboard otomatis memiliki tautan kasir publik:
 
-| Parameter      | Pilihan Nilai                               | Keterangan                                      |
-| :------------- | :------------------------------------------ | :---------------------------------------------- |
-| `rail`         | `qris`, `va`, `ewallet`, `card`, `retail`   | Menentukan metode pembayaran default yang aktif |
-| `bank`         | `BCA`, `BNI`, `BRI`, `MANDIRI`, `PERMATA`   | Menentukan bank default untuk Virtual Account   |
-| `ewallet`      | `OVO`, `DANA`, `SHOPEEPAY`, `LINKAJA`       | Menentukan channel e-wallet default             |
-| `outlet`       | `ALFAMART`, `INDOMARET`                     | Menentukan gerai retail default                 |
-| `amount`       | Angka (misal: `75000`)                      | Menimpa nominal pembayaran untuk pengujian      |
-| `redirect_url` | URL valid (misal: `https://app.com/finish`) | URL pengalihan setelah pembayaran selesai       |
+- **URL Checkout:** `/pay/?app=<APP_ID>`
+- **Pre-select Paket / Kupon (opsional):** Anda dapat mengirim query `?app=<APP_ID>&priceId=<PRICE_ID>&coupon=<CODE>` atau membiarkan pembeli memilih paket harga langsung di halaman checkout.
 
-### Contoh Kombinasi URL:
+Endpoint publik pendukung halaman kasir:
 
-- **Virtual Account BCA**:  
-  `/demo/checkout/fastmail-ai?rail=va&bank=BCA`
-- **QRIS Dinamis**:  
-  `/demo/checkout/fastmail-ai?rail=qris`
-- **E-Wallet OVO dengan Nominal Custom**:  
-  `/demo/checkout/fastmail-ai?rail=ewallet&ewallet=OVO&amount=99000`
+- `GET /v1/checkout/product/{app_id}` — Mengambil detail produk, mata uang, harga default, dan daftar paket harga aktif (`product_prices`).
+- `POST /v1/checkout/validate-coupon` — Menghitung potongan harga kupon (`PERCENT` / `FIXED`) secara server-side agar nominal tidak bisa dimanipulasi di client.
+- `POST /v1/checkout/session` — Membuka sesi checkout pembayaran.
 
 ---
 
-## 3. Fitur Pengujian Sandbox
+## 2. Pengujian Mode Sandbox (`SANDBOX_MODE=true`)
 
-### A. Simulasi Pembayaran Instan
+Ketika server dijalankan dengan `SANDBOX_MODE=true`:
 
-Pada mode demo / sandbox, antarmuka checkout menyediakan tombol simulasi pembayaran. Anda dapat mengklik tombol ini untuk menyelesaikan transaksi seketika tanpa menembak gateway perbankan nyata.
+### A. Simulasi Satu Klik dari Dashboard
 
-### B. Pengujian Kupon Diskon
+1. Buka **Dashboard → Workspace Produk → Ringkasan**.
+2. Pada banner biru **SANDBOX · Simulator Pembelian Lokal**, klik **Simulasi Pembelian**.
+3. Server langsung memanggil `POST /v1/checkout/complete`, menerbitkan kunci lisensi aktif, mencatat baris di **Settlement Ledger**, dan memicu **Outbound Webhook** (jika dikonfigurasi).
 
-Gunakan kode kupon uji coba berikut untuk menguji kalkulasi diskon otomatis:
+### B. Simulasi via REST API
 
-- **Kode Kupon**: `LAUNCH2026`
-- **Benefit**: Potongan harga 20% otomatis dihitung pada rincian pesanan.
+```bash
+curl -X POST http://localhost:3000/v1/checkout/complete \
+  -H "Content-Type: application/json" \
+  -d '{
+    "appId": "app_studio_pro",
+    "customerEmail": "pembeli.uji@contoh.id",
+    "paymentMethod": "qris"
+  }'
+```
 
-### C. Alur Pasca Pembayaran
+### C. Setelah Simulasi Berhasil
 
-Setelah simulasi pembayaran berhasil:
-
-1. Sesi pembayaran ditandai sebagai `PAID`.
-2. Lisensi software baru diterbitkan secara otomatis dengan algoritma Ed25519.
-3. Pembeli dialihkan ke halaman finish receipt resmi atau `redirectUrl` yang ditentukan.
+- Lisensi baru berstatus `ACTIVE` langsung muncul di tab **Lisensi → Kunci & Perangkat** dan menu global **Pesanan**.
+- Anda dapat langsung menyalin `licenseKey` tersebut dan mengujinya di aplikasi client (`/v1/licenses/activate`), di `/tools/` (**Dev Tools**), maupun di `/portal/` (**Customer Portal**).
