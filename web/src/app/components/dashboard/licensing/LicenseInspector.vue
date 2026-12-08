@@ -47,7 +47,7 @@ const inspectorPayload = computed(() => {
 
 <template>
   <div class="min-w-0">
-    <div v-if="license" class="divide-y divide-slate-200">
+    <div v-if="license" class="divide-y-2 divide-slate-950">
       <div
         class="flex h-10 items-center justify-between gap-2 border-b border-slate-950 bg-slate-50 px-5"
       >
@@ -156,7 +156,7 @@ const inspectorPayload = computed(() => {
 
       <div>
         <div
-          class="flex h-12 items-center justify-between border-b border-slate-200 bg-surface px-5"
+          class="flex h-12 items-center justify-between border-b-2 border-slate-950 bg-surface px-5"
         >
           <span class="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-600">
             Metadata Lisensi

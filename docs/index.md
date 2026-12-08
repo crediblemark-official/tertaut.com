@@ -19,9 +19,9 @@
 
 ## Dokumentasi Cepat
 
-- [Panduan Mulai Cepat (Getting Started)](/guide/getting-started)
-- [Panduan Fitur & Arsitektur Developer](/guide/developer-guide)
-- [Konfigurasi Environment (.env)](/guide/environment)
-- [Server-to-Server & Control Plane API](/api/server-to-server)
-- [Ekosistem SDK (Rust, Tauri, TS, Python, JVM, C++, Go, C#, Swift)](/api/sdk)
-- [Hosted Checkout & Sandbox Simulator](/reference/demo-checkout)
+- [Panduan Mulai Cepat (Getting Started)](/docs/guide/getting-started/)
+- [Panduan Fitur & Arsitektur Developer](/docs/guide/developer-guide/)
+- [Konfigurasi Environment (.env)](/docs/guide/environment/)
+- [Server-to-Server & Control Plane API](/docs/api/server-to-server/)
+- [Ekosistem SDK (Rust, Tauri, TS, Python, JVM, C++, Go, C#, Swift)](/docs/api/sdk/)
+- [Hosted Checkout & Sandbox Simulator](/docs/reference/demo-checkout/)

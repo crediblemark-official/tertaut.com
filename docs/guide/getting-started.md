@@ -58,7 +58,7 @@ Di dalam Workspace Produk → tab **Ringkasan**, kartu **Kredensial Developer** 
 Kirim `licenseKey` dan `hwidHash` perangkat ke `POST /v1/licenses/activate` untuk memperoleh `signedLease` bertanda tangan Ed25519:
 
 ```bash
-curl -X POST https://api.tertaut.id/v1/licenses/activate \
+curl -X POST https://api.tertaut.com/v1/licenses/activate \
   -H "Content-Type: application/json" \
   -d '{
     "licenseKey": "TT-XXXX-XXXX-XXXX",
@@ -85,7 +85,7 @@ if (!check.valid) throw new Error(check.reason);
 Gunakan `TERTAUT_API_KEY` dari backend Anda jika ingin menerbitkan lisensi setelah proses order kustom selesai:
 
 ```bash
-curl -X POST https://api.tertaut.id/v1/licenses/issue \
+curl -X POST https://api.tertaut.com/v1/licenses/issue \
   -H "Authorization: Bearer $TERTAUT_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{

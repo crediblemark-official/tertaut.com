@@ -16,8 +16,10 @@
     { "path": "/tools", "file": "web/src/pages/tools.astro", "mode": "island" },
     { "path": "/login", "file": "web/src/pages/login.astro", "mode": "spa" },
     { "path": "/dashboard", "file": "web/src/pages/dashboard/index.astro", "mode": "spa" },
+    { "path": "/admin", "file": "web/src/pages/admin/index.astro", "mode": "spa" },
     { "path": "/reseller", "file": "web/src/pages/reseller.astro", "mode": "island" },
-    { "path": "/docs", "file": "web/src/pages/docs.astro", "mode": "ssg" },
+    { "path": "/docs", "file": "web/src/pages/docs/index.astro", "mode": "ssg" },
+    { "path": "/docs/[...slug]", "file": "web/src/pages/docs/[...slug].astro", "mode": "ssg" },
     { "path": "/404", "file": "web/src/pages/404.astro", "mode": "ssg" }
   ],
   "patterns": [
@@ -79,6 +81,24 @@
       "name": "DashboardView",
       "file": "web/src/app/views/DashboardView.vue",
       "kind": "view",
+      "status": "stable"
+    },
+    {
+      "name": "AdminView",
+      "file": "web/src/app/views/AdminView.vue",
+      "kind": "view",
+      "status": "stable"
+    },
+    {
+      "name": "AdminTables",
+      "file": "web/src/app/components/admin/AdminTables.vue",
+      "kind": "data",
+      "status": "stable"
+    },
+    {
+      "name": "AdminSidebar",
+      "file": "web/src/app/components/admin/AdminSidebar.vue",
+      "kind": "layout",
       "status": "stable"
     },
     {
@@ -175,12 +195,6 @@
       "name": "SiteFooter",
       "file": "web/src/app/components/SiteFooter.vue",
       "kind": "layout",
-      "status": "stable"
-    },
-    {
-      "name": "DocsIsland",
-      "file": "web/src/app/components/DocsIsland.vue",
-      "kind": "island",
       "status": "stable"
     },
     {

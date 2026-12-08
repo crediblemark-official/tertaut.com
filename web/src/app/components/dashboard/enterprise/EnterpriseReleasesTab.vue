@@ -71,8 +71,11 @@ async function deleteRelease(id: string) {
 </script>
 
 <template>
-  <div class="grid divide-y divide-slate-200 bg-surface lg:grid-cols-12 lg:divide-x lg:divide-y-0">
-    <form @submit.prevent="createRelease" class="space-y-4 p-4 lg:col-span-5 lg:p-6">
+  <div class="grid grid-cols-1 gap-6 bg-slate-100/60 p-4 lg:grid-cols-12 lg:p-6">
+    <form
+      @submit.prevent="createRelease"
+      class="space-y-4 border-2 border-slate-950 bg-surface p-5 wa-cta-offset lg:col-span-5"
+    >
       <div class="flex items-center justify-between gap-2">
         <div>
           <h3 class="flex items-center gap-2 text-sm font-bold text-slate-950">
@@ -129,7 +132,7 @@ async function deleteRelease(id: string) {
       />
 
       <label
-        class="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-none border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-800"
+        class="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-none border-2 border-slate-950 bg-slate-50 px-3 text-xs font-bold text-slate-950"
       >
         <input type="checkbox" v-model="relMaint" class="h-4 w-4 accent-amber-600" />
         <span>Wajib lisensi / masa maintenance aktif</span>
@@ -138,7 +141,7 @@ async function deleteRelease(id: string) {
       <AppButton type="submit" block :loading="relBusy">Terbitkan</AppButton>
     </form>
 
-    <div class="space-y-4 p-4 lg:col-span-7 lg:p-6">
+    <div class="space-y-4 border-2 border-slate-950 bg-surface p-5 wa-cta-offset lg:col-span-7">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 class="text-sm font-bold text-slate-950">Daftar Rilis ({{ releases.length }})</h3>
@@ -156,7 +159,7 @@ async function deleteRelease(id: string) {
       </div>
 
       <div
-        class="rounded-none border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-[11px] text-slate-700"
+        class="rounded-none border-2 border-slate-950 bg-slate-50 px-3 py-2 font-mono text-[11px] text-slate-800"
       >
         <span class="font-bold text-slate-950">GET</span>
         <span class="ml-1.5 break-all">{{ releaseCheckUrl }}</span>
@@ -169,7 +172,7 @@ async function deleteRelease(id: string) {
         Belum ada rilis diterbitkan.
       </div>
 
-      <ul v-else class="divide-y divide-slate-200 border-y border-slate-200 text-xs">
+      <ul v-else class="divide-y divide-slate-200 border-y-2 border-slate-950 text-xs">
         <li
           v-for="r in releases"
           :key="r.id"

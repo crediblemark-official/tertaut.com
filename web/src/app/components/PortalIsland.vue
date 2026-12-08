@@ -37,9 +37,9 @@ function statusTone(status: string): "success" | "danger" | "warning" {
 
 <template>
   <section class="w-full px-0 sm:px-6 lg:px-8">
-    <div class="wa-rail border-b border-slate-200 bg-surface">
+    <div class="wa-rail border-b-2 border-slate-950 bg-surface">
       <div
-        class="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 px-4 py-8 sm:px-6"
+        class="flex flex-wrap items-start justify-between gap-4 border-b-2 border-slate-950 px-4 py-8 sm:px-6"
       >
         <div>
           <p class="font-mono text-xs font-bold uppercase tracking-widest text-amber-700">
@@ -66,14 +66,14 @@ function statusTone(status: string): "success" | "danger" | "warning" {
       >
         <div
           v-if="error"
-          class="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700"
+          class="flex items-center gap-2 border-2 border-slate-950 bg-rose-50 p-3 text-sm text-rose-700"
         >
           <AppIcon name="alert" :size="16" />
           <span>{{ error }}</span>
         </div>
         <div
           v-if="message"
-          class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm font-medium text-amber-900"
+          class="border-2 border-slate-950 bg-amber-50 p-3 text-sm font-medium text-amber-950"
         >
           {{ message }}
         </div>

@@ -77,7 +77,7 @@ const {
       </div>
       <div
         :class="selectedLicense ? '' : 'lg:w-72 lg:border-l-2 lg:border-slate-950'"
-        class="flex items-center gap-2 border-t border-slate-200 px-4 lg:border-t-0 lg:px-5"
+        class="flex items-center gap-2 border-t-2 border-slate-950 px-4 lg:border-t-0 lg:px-5"
       >
         <AppIcon name="search" :size="14" class="shrink-0 text-slate-500" />
         <input

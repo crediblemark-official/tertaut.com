@@ -9,11 +9,10 @@ import type {
 } from "../../../lib/dashboardNav";
 import {
   CUSTOMERS_SUB_TABS,
-  DIST_SUB_TABS,
   LICENSE_SUB_TABS,
   MONETIZATION_SUB_TABS,
-  SETTINGS_SUB_TABS,
 } from "../../../lib/dashboardNav";
+import ProductSecondaryTabs from "./ProductSecondaryTabs.vue";
 import ProductSubTabBar from "./ProductSubTabBar.vue";
 import AirgapSigningPanel from "../AirgapSigningPanel.vue";
 import AuditMeteringPanel from "../AuditMeteringPanel.vue";
@@ -23,10 +22,8 @@ import EnterpriseLabPanel from "../EnterpriseLabPanel.vue";
 import EntitlementsPanel from "../EntitlementsPanel.vue";
 import LeasePolicyPanel from "../LeasePolicyPanel.vue";
 import LicensingPanel from "../LicensingPanel.vue";
-import MigratorPanel from "../MigratorPanel.vue";
 import PricingPlansPanel from "../PricingPlansPanel.vue";
 import ProductOverviewPanel from "../ProductOverviewPanel.vue";
-import ProductSettingsGeneralPanel from "../ProductSettingsGeneralPanel.vue";
 import ResellersDomainsPanel from "../ResellersDomainsPanel.vue";
 
 defineProps<{
@@ -191,81 +188,23 @@ const emit = defineEmits<{
     />
   </div>
 
-  <div v-else-if="activeWsTab === 'distribution'">
-    <ProductSubTabBar
-      :tabs="DIST_SUB_TABS"
-      :activeId="distSubTab"
-      @select="(id) => emit('update:distSubTab', id as DistSubTab)"
-    />
-    <LicensingPanel
-      v-if="distSubTab === 'proxy'"
-      proxyOnly
-      :appId="product.id"
-      :publicKey="publicKey"
-      :licenses="productLicenses"
-      :upstreams="upstreams"
-      @refresh="emit('refresh')"
-      @toast="(m, v) => emit('toast', m, v)"
-    />
-    <EnterpriseLabPanel
-      v-else-if="distSubTab === 'releases'"
-      mode="releases"
-      :appId="product.id"
-      @toast="(m, v) => emit('toast', m, v)"
-    />
-    <EnterpriseLabPanel
-      v-else
-      mode="webhooks"
-      :appId="product.id"
-      @toast="(m, v) => emit('toast', m, v)"
-    />
-  </div>
-
-  <div v-else>
-    <ProductSubTabBar
-      :tabs="SETTINGS_SUB_TABS"
-      :activeId="settingsSubTab"
-      badgeTone="studio"
-      @select="(id) => emit('update:settingsSubTab', id as SettingsSubTab)"
-    />
-    <ProductSettingsGeneralPanel
-      v-if="settingsSubTab === 'general'"
-      :product="product"
-      @toast="(m, v) => emit('toast', m, v)"
-      @updated="emit('refresh')"
-      @deleted="
-        () => {
-          emit('refresh');
-          emit('backProducts');
-        }
-      "
-    />
-    <MigratorPanel
-      v-else-if="settingsSubTab === 'import'"
-      :appId="product.id"
-      @refresh="emit('refresh')"
-      @toast="(m, v) => emit('toast', m, v)"
-    />
-    <ResellersDomainsPanel
-      v-else-if="settingsSubTab === 'domains'"
-      section="domains"
-      :appId="product.id"
-      :resellers="resellers"
-      :domains="domains"
-      @refresh="emit('refresh')"
-      @toast="(m, v) => emit('toast', m, v)"
-    />
-    <AuditMeteringPanel
-      v-else-if="settingsSubTab === 'audit'"
-      section="audit"
-      :meteringMetrics="meteringMetrics"
-      :auditLogs="auditLogs"
-    />
-    <EnterpriseLabPanel
-      v-else
-      mode="sso"
-      :appId="product.id"
-      @toast="(m, v) => emit('toast', m, v)"
-    />
-  </div>
+  <ProductSecondaryTabs
+    v-else
+    :section="activeWsTab === 'distribution' ? 'distribution' : 'settings'"
+    :product="product"
+    :distSubTab="distSubTab"
+    :settingsSubTab="settingsSubTab"
+    :productLicenses="productLicenses"
+    :publicKey="publicKey"
+    :upstreams="upstreams"
+    :resellers="resellers"
+    :domains="domains"
+    :auditLogs="auditLogs"
+    :meteringMetrics="meteringMetrics"
+    @update:distSubTab="(v) => emit('update:distSubTab', v)"
+    @update:settingsSubTab="(v) => emit('update:settingsSubTab', v)"
+    @toast="(m, v) => emit('toast', m, v)"
+    @refresh="emit('refresh')"
+    @backProducts="emit('backProducts')"
+  />
 </template>

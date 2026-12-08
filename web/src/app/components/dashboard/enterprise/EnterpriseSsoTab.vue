@@ -131,14 +131,14 @@ async function copyStr(val: string, label: string) {
 </script>
 
 <template>
-  <div class="grid divide-y divide-slate-200 bg-surface lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+  <div class="grid grid-cols-1 gap-6 bg-slate-100/60 p-4 lg:grid-cols-2 lg:p-6">
     <form @submit.prevent="saveSamlConfig" class="space-y-3.5 p-4 lg:p-6">
       <div class="flex items-center justify-between">
         <h3 class="text-sm font-bold text-slate-950">SAML 2.0 Identity Provider</h3>
         <AppBadge tone="studio">LAB</AppBadge>
       </div>
       <div
-        class="space-y-1 rounded-none border border-slate-200 bg-slate-50 p-3 font-mono text-[11px] text-slate-700"
+        class="space-y-1 rounded-none border-2 border-slate-950 bg-slate-50 p-3 font-mono text-[11px] text-slate-800"
       >
         <div>SP Entity ID: {{ samlInfo?.spEntityId }}</div>
         <div>ACS URL: {{ samlInfo?.acsUrl }}</div>
@@ -204,7 +204,7 @@ async function copyStr(val: string, label: string) {
       </div>
       <ul
         v-if="scimTokens.length"
-        class="divide-y divide-slate-200 border-y border-slate-200 text-xs"
+        class="divide-y divide-slate-200 border-y-2 border-slate-950 text-xs"
       >
         <li v-for="t in scimTokens" :key="t.id" class="flex items-center justify-between py-2.5">
           <span class="font-semibold">{{ t.label }}</span>
@@ -233,7 +233,7 @@ async function copyStr(val: string, label: string) {
       </form>
       <ul
         v-if="scimUsers.length"
-        class="divide-y divide-slate-200 border-y border-slate-200 text-xs"
+        class="divide-y divide-slate-200 border-y-2 border-slate-950 text-xs"
       >
         <li v-for="u in scimUsers" :key="u.id" class="flex items-center justify-between py-2.5">
           <div>

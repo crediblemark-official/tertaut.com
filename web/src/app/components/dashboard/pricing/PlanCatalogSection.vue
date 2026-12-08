@@ -91,8 +91,11 @@ async function copyCheckoutLink(priceId: string) {
 </script>
 
 <template>
-  <div class="grid divide-y divide-slate-200 lg:grid-cols-12 lg:divide-x lg:divide-y-0">
-    <form @submit.prevent="createPlan" class="space-y-4 p-4 lg:col-span-5 lg:p-6">
+  <div class="grid grid-cols-1 gap-6 bg-slate-100/60 p-4 lg:grid-cols-12 lg:p-6">
+    <form
+      @submit.prevent="createPlan"
+      class="space-y-4 border-2 border-slate-950 bg-surface p-5 wa-cta-offset lg:col-span-5"
+    >
       <div class="flex items-center justify-between gap-2">
         <div>
           <h3 class="text-sm font-bold text-slate-950">Tambah Paket Harga (SKU)</h3>
@@ -196,7 +199,7 @@ async function copyCheckoutLink(priceId: string) {
       <AppButton type="submit" block :loading="savingPlan">Simpan</AppButton>
     </form>
 
-    <div class="p-4 lg:col-span-7 lg:p-6">
+    <div class="border-2 border-slate-950 bg-surface p-5 wa-cta-offset lg:col-span-7">
       <div class="mb-4 flex items-center justify-between gap-2">
         <div>
           <h3 class="text-sm font-bold text-slate-950">Daftar Paket ({{ prices.length }})</h3>
@@ -213,7 +216,7 @@ async function copyCheckoutLink(priceId: string) {
         <p class="mt-1">Checkout saat ini memakai harga default produk.</p>
       </div>
 
-      <ul v-else class="divide-y divide-slate-200 border-y border-slate-200 text-xs">
+      <ul v-else class="divide-y divide-slate-200 border-y-2 border-slate-950 text-xs">
         <li
           v-for="p in prices"
           :key="p.id"

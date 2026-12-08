@@ -86,8 +86,11 @@ async function deleteUpstream(id: string) {
 </script>
 
 <template>
-  <div class="grid divide-y divide-slate-200 bg-surface lg:grid-cols-12 lg:divide-x lg:divide-y-0">
-    <form @submit.prevent="saveProxyUpstream" class="space-y-4 p-4 lg:col-span-5 lg:p-6">
+  <div class="grid grid-cols-1 gap-6 bg-slate-100/60 p-4 lg:grid-cols-12 lg:p-6">
+    <form
+      @submit.prevent="saveProxyUpstream"
+      class="space-y-4 border-2 border-slate-950 bg-surface p-5 wa-cta-offset lg:col-span-5"
+    >
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 class="flex items-center gap-2 text-sm font-bold text-slate-950">
@@ -144,7 +147,9 @@ async function deleteUpstream(id: string) {
       <AppButton type="submit" block :loading="savingProxy">Simpan</AppButton>
     </form>
 
-    <div class="divide-y divide-slate-200 lg:col-span-7">
+    <div
+      class="divide-y-2 divide-slate-950 border-2 border-slate-950 bg-surface wa-cta-offset lg:col-span-7"
+    >
       <section class="space-y-3 p-4 lg:p-6">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -176,7 +181,7 @@ async function deleteUpstream(id: string) {
         >
           Belum ada upstream proxy terdaftar.
         </div>
-        <ul v-else class="divide-y divide-slate-200 border-y border-slate-200 text-xs">
+        <ul v-else class="divide-y divide-slate-200 border-y-2 border-slate-950 text-xs">
           <li
             v-for="u in appUpstreams"
             :key="u.id"

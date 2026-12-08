@@ -17,18 +17,18 @@ const props = withDefaults(
 const sealClasses = computed(() => {
   switch (props.tone) {
     case "success":
-      return "border-l-emerald-600 bg-emerald-50 text-emerald-800";
+      return "border-slate-950 bg-emerald-300 text-slate-950";
     case "warning":
-      return "border-l-slate-950 bg-amber-400 text-slate-950";
+      return "border-slate-950 bg-amber-400 text-slate-950";
     case "danger":
-      return "border-l-rose-600 bg-rose-50 text-rose-800";
+      return "border-slate-950 bg-rose-300 text-slate-950";
     case "info":
-      return "border-l-sky-600 bg-sky-50 text-sky-800";
+      return "border-slate-950 bg-sky-200 text-slate-950";
     case "studio":
-      return "border-l-indigo-600 bg-indigo-50 text-indigo-800";
+      return "border-slate-950 bg-indigo-200 text-slate-950";
     case "neutral":
     default:
-      return "border-l-slate-950 bg-slate-100 text-slate-800";
+      return "border-slate-950 bg-slate-100 text-slate-900";
   }
 });
 
@@ -65,8 +65,8 @@ const signalClasses = computed(() => {
   <span
     v-else
     :class="[
-      'inline-flex items-center border-l-2 pl-1.5 pr-2 py-px font-mono text-[9px] font-bold lowercase leading-tight tracking-wider',
-      pill ? 'rounded-full border border-l-2' : 'wa-badge-cut',
+      'inline-flex items-center border-2 px-2 py-0.5 font-mono text-[10px] font-extrabold uppercase leading-tight tracking-wider',
+      pill ? 'rounded-full' : 'rounded-none',
       sealClasses,
     ]"
   >

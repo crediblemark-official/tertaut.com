@@ -1,0 +1,16 @@
+---
+import DocsLayout from "../../layouts/DocsLayout.astro";
+import * as indexDoc from "../../../../docs/index.md";
+
+const Content = indexDoc.Content;
+const headings = indexDoc.getHeadings ? indexDoc.getHeadings() : [];
+---
+
+<DocsLayout
+  title="Pengenalan"
+  description="Tertaut v3.0 — Unified Licensing, Entitlement & MoR Connector"
+  currentSlug=""
+  headings={headings}
+>
+  <Content />
+</DocsLayout>

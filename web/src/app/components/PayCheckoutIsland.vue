@@ -38,10 +38,8 @@ const {
 
 <template>
   <div class="mx-auto max-w-lg sm:px-4 sm:py-12">
-    <div
-      class="border-y border-slate-200 bg-surface p-5 sm:rounded-lg sm:border sm:p-6 sm:shadow-sm"
-    >
-      <div class="border-b border-slate-200 pb-4">
+    <div class="border-y-2 border-slate-950 bg-surface p-5 sm:border-2 sm:p-6 sm:wa-dialog-offset">
+      <div class="border-b-2 border-slate-950 pb-4">
         <div class="flex items-center justify-between gap-2">
           <span class="font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-600">
             Tertaut Hosted Checkout
@@ -62,7 +60,7 @@ const {
 
       <div
         v-else-if="loadError"
-        class="mt-6 rounded-lg border border-rose-200 bg-rose-50 p-4 text-xs text-rose-800"
+        class="mt-6 border-2 border-slate-950 bg-rose-50 p-4 text-xs text-rose-800"
       >
         <p class="font-semibold">Checkout Tidak Tersedia</p>
         <p class="mt-1">{{ loadError }}</p>
@@ -80,7 +78,7 @@ const {
       <form v-else @submit.prevent="submitCheckout" class="mt-6 space-y-4 text-xs">
         <div
           v-if="isTestMode || product?.sandboxMode"
-          class="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-900"
+          class="border-2 border-slate-950 bg-amber-300 px-3 py-2 text-xs font-semibold text-slate-950"
         >
           Mode <strong>Test</strong> aktif: pembayaran disimulasikan dan lisensi uji diterbitkan
           secara instan.
@@ -89,16 +87,16 @@ const {
         <div v-if="product?.prices?.length" class="space-y-2">
           <div class="flex items-center justify-between">
             <span class="font-semibold text-slate-800">Pilih Paket</span>
-            <div class="inline-flex overflow-hidden rounded-lg border border-slate-300">
+            <div class="inline-flex overflow-hidden border-2 border-slate-950">
               <button
                 type="button"
                 @click="currency = 'IDR'"
                 :class="
                   currency === 'IDR'
-                    ? 'bg-amber-100 font-bold text-slate-950'
+                    ? 'bg-amber-400 font-bold text-slate-950'
                     : 'bg-surface text-slate-600'
                 "
-                class="min-h-[36px] px-3 font-mono text-xs"
+                class="min-h-[44px] px-3 font-mono text-xs sm:min-h-[36px]"
               >
                 IDR
               </button>
@@ -107,17 +105,17 @@ const {
                 @click="currency = 'USD'"
                 :class="
                   currency === 'USD'
-                    ? 'bg-amber-100 font-bold text-slate-950'
+                    ? 'bg-amber-400 font-bold text-slate-950'
                     : 'bg-surface text-slate-600'
                 "
-                class="min-h-[36px] border-l border-slate-300 px-3 font-mono text-xs"
+                class="min-h-[44px] border-l-2 border-slate-950 px-3 font-mono text-xs sm:min-h-[36px]"
               >
                 USD
               </button>
             </div>
           </div>
 
-          <div class="divide-y divide-slate-200 rounded-lg border border-slate-200">
+          <div class="divide-y-2 divide-slate-950 border-2 border-slate-950">
             <button
               v-for="p in product.prices"
               :key="p.id"

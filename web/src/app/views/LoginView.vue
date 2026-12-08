@@ -26,9 +26,9 @@ const {
 <template>
   <div class="flex min-h-screen flex-col items-center justify-center bg-canvas sm:px-4 sm:py-10">
     <div
-      class="w-full max-w-md border-y border-slate-200 bg-surface p-6 sm:rounded-lg sm:border sm:p-7 sm:shadow-sm"
+      class="w-full max-w-md border-y-2 border-slate-950 bg-surface p-6 sm:border-2 sm:p-7 sm:wa-dialog-offset"
     >
-      <div class="mb-5 flex items-center justify-between border-b border-slate-200 pb-4">
+      <div class="mb-5 flex items-center justify-between border-b-2 border-slate-950 pb-4">
         <a href="/" class="flex items-center transition-opacity hover:opacity-85">
           <BrandLogo :size="28" />
         </a>
@@ -38,16 +38,14 @@ const {
       <!-- Mode Tabs -->
       <div
         v-if="mode === 'signin' || mode === 'signup'"
-        class="grid grid-cols-2 rounded-lg border border-slate-200 bg-slate-100 p-1 text-xs font-semibold"
+        class="grid grid-cols-2 border-2 border-slate-950 bg-slate-100 p-0.5 text-xs font-bold"
       >
         <button
           type="button"
           @click="switchMode('signin')"
           :class="[
-            'min-h-[44px] rounded-md transition-colors sm:min-h-[38px]',
-            mode === 'signin'
-              ? 'bg-slate-950 text-white shadow-xs'
-              : 'text-slate-600 hover:text-slate-950',
+            'min-h-[44px] transition-colors sm:min-h-[38px]',
+            mode === 'signin' ? 'bg-slate-950 text-white' : 'text-slate-600 hover:text-slate-950',
           ]"
         >
           Masuk
@@ -56,10 +54,8 @@ const {
           type="button"
           @click="switchMode('signup')"
           :class="[
-            'min-h-[44px] rounded-md transition-colors sm:min-h-[38px]',
-            mode === 'signup'
-              ? 'bg-slate-950 text-white shadow-xs'
-              : 'text-slate-600 hover:text-slate-950',
+            'min-h-[44px] transition-colors sm:min-h-[38px]',
+            mode === 'signup' ? 'bg-slate-950 text-white' : 'text-slate-600 hover:text-slate-950',
           ]"
         >
           Daftar Gratis

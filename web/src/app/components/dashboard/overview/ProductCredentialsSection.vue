@@ -46,7 +46,7 @@ function onCancelRotate() {
 </script>
 
 <template>
-  <div class="divide-y divide-slate-200 border-b border-slate-200 bg-surface">
+  <div class="divide-y-2 divide-slate-950 border-2 border-slate-950 bg-surface wa-cta-offset">
     <div
       class="flex min-h-[44px] flex-wrap items-center justify-between gap-2 bg-slate-50 px-4 py-1.5 lg:px-6"
     >
@@ -71,7 +71,7 @@ function onCancelRotate() {
       </div>
       <div class="flex shrink-0 items-center gap-2">
         <code
-          class="border border-slate-200 bg-slate-50 px-2.5 py-1 font-mono text-xs font-semibold text-slate-900"
+          class="border-2 border-slate-950 bg-slate-100 px-2.5 py-1 font-mono text-xs font-bold text-slate-950"
         >
           {{ appId }}
         </code>
@@ -91,7 +91,7 @@ function onCancelRotate() {
       </div>
       <div class="flex min-w-0 items-center gap-2 sm:max-w-md">
         <code
-          class="min-w-0 truncate border border-slate-200 bg-slate-50 px-2.5 py-1 font-mono text-xs text-slate-900"
+          class="min-w-0 truncate border-2 border-slate-950 bg-slate-100 px-2.5 py-1 font-mono text-xs text-slate-950"
           :title="publicKey"
         >
           {{ publicKey || "Memuat public key..." }}
@@ -116,7 +116,7 @@ function onCancelRotate() {
             :class="
               activeRevealedKey
                 ? 'border-amber-300 bg-amber-50 font-bold'
-                : 'border-slate-200 bg-slate-50'
+                : 'border-slate-950 bg-slate-100'
             "
             class="border px-2.5 py-1 font-mono text-xs text-slate-900"
           >

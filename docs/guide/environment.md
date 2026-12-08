@@ -10,7 +10,7 @@ Seluruh nilai ini tersedia di satu tempat pada **Dashboard → Workspace Produk 
 
 | Variabel             | Contoh Value              | Sifat       | Kegunaan                                                               |
 | :------------------- | :------------------------ | :---------- | :--------------------------------------------------------------------- |
-| `TERTAUT_BASE_URL`   | `https://api.tertaut.id`  | **Publik**  | Base URL server Tertaut (lokal: `http://localhost:3000`)               |
+| `TERTAUT_BASE_URL`   | `https://api.tertaut.com` | **Publik**  | Base URL server Tertaut (lokal: `http://localhost:3000`)               |
 | `TERTAUT_APP_ID`     | `app_studio_pro`          | **Publik**  | ID produk untuk checkout & manajemen lisensi                           |
 | `TERTAUT_PUBLIC_KEY` | `MCowBQYDK2VwAyEA...`     | **Publik**  | Ed25519 Public Key (Base64) untuk verifikasi offline `<1 ms` di client |
 | `TERTAUT_API_KEY`    | `tt_live_9f8a7b6c5d4e...` | **RAHASIA** | Bearer token khusus backend untuk `POST /v1/licenses/issue` & otomasi  |
@@ -25,7 +25,7 @@ Aplikasi client **tidak membutuhkan** `TERTAUT_API_KEY`. Cukup tanamkan `BASE_UR
 
 ```sh
 # .env (aman dibundle ke sisi client)
-VITE_TERTAUT_BASE_URL=https://api.tertaut.id
+VITE_TERTAUT_BASE_URL=https://api.tertaut.com
 VITE_TERTAUT_APP_ID=app_studio_pro
 VITE_TERTAUT_PUBLIC_KEY=MCowBQYDK2VwAyEA...
 ```
@@ -34,7 +34,7 @@ VITE_TERTAUT_PUBLIC_KEY=MCowBQYDK2VwAyEA...
 
 ```sh
 # .env.local (hanya variabel publik yang memakai NEXT_PUBLIC_)
-NEXT_PUBLIC_TERTAUT_BASE_URL=https://api.tertaut.id
+NEXT_PUBLIC_TERTAUT_BASE_URL=https://api.tertaut.com
 NEXT_PUBLIC_TERTAUT_APP_ID=app_studio_pro
 NEXT_PUBLIC_TERTAUT_PUBLIC_KEY=MCowBQYDK2VwAyEA...
 ```
@@ -46,7 +46,7 @@ NEXT_PUBLIC_TERTAUT_PUBLIC_KEY=MCowBQYDK2VwAyEA...
 Jika backend Anda menerbitkan lisensi secara terprogram (`POST /v1/licenses/issue`) di luar Hosted Checkout / Payment Webhook, simpan keempat variabel di `.env` server **tanpa** prefiks `VITE_` atau `NEXT_PUBLIC_`:
 
 ```sh
-TERTAUT_BASE_URL=https://api.tertaut.id
+TERTAUT_BASE_URL=https://api.tertaut.com
 TERTAUT_APP_ID=app_studio_pro
 TERTAUT_PUBLIC_KEY=MCowBQYDK2VwAyEA...
 TERTAUT_API_KEY=tt_live_9f8a7b6c5d4e...

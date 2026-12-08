@@ -81,8 +81,11 @@ async function deleteProduct() {
 </script>
 
 <template>
-  <div class="grid divide-y divide-slate-200 bg-surface lg:grid-cols-12 lg:divide-x lg:divide-y-0">
-    <form @submit.prevent="saveGeneral" class="space-y-4 p-4 lg:col-span-7 lg:p-6">
+  <div class="grid grid-cols-1 gap-6 bg-slate-100/60 p-4 lg:grid-cols-12 lg:p-6">
+    <form
+      @submit.prevent="saveGeneral"
+      class="space-y-4 border-2 border-slate-950 bg-surface p-5 wa-cta-offset lg:col-span-7"
+    >
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 class="flex items-center gap-2 text-sm font-bold text-slate-950">
@@ -129,7 +132,7 @@ async function deleteProduct() {
       <AppButton type="submit" :loading="saving">Simpan</AppButton>
     </form>
 
-    <section class="space-y-4 bg-rose-50/30 p-4 lg:col-span-5 lg:p-6">
+    <section class="space-y-4 border-2 border-slate-950 bg-rose-50 p-5 wa-cta-offset lg:col-span-5">
       <div>
         <h3 class="flex items-center gap-2 text-sm font-bold text-rose-900">
           <AppIcon name="alert" :size="15" />

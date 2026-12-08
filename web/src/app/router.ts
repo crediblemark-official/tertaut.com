@@ -2,6 +2,7 @@ import { createMemoryHistory, createRouter, createWebHistory } from "vue-router"
 import { authClient } from "./lib/auth";
 import LoginView from "./views/LoginView.vue";
 import DashboardView from "./views/DashboardView.vue";
+import AdminView from "./views/AdminView.vue";
 
 export const router = createRouter({
   history: import.meta.env.SSR ? createMemoryHistory() : createWebHistory(),
@@ -43,6 +44,17 @@ export const router = createRouter({
       meta: { requiresAuth: true, section: "product" },
     },
     { path: "/dashboard/:pathMatch(.*)*", redirect: "/dashboard/products" },
+    {
+      path: "/admin",
+      component: AdminView,
+      meta: { requiresAuth: true, section: "admin" },
+    },
+    {
+      path: "/admin/",
+      component: AdminView,
+      meta: { requiresAuth: true, section: "admin" },
+    },
+    { path: "/admin/:pathMatch(.*)*", redirect: "/admin/" },
   ],
 });
 

@@ -82,6 +82,16 @@ pub fn verify_hmac_sha256_hex(secret: &str, body: &[u8], signature_hex: &str) ->
     mac.verify_slice(&sig_bytes).is_ok()
 }
 
+const WEBHOOK_REPLAY_TOLERANCE_SECS: i64 = 300;
+
+fn is_fresh_webhook_timestamp(raw_ts: &str) -> bool {
+    let Ok(ts) = raw_ts.trim().parse::<i64>() else {
+        return false;
+    };
+    let now = chrono::Utc::now().timestamp();
+    (now - ts).abs() <= WEBHOOK_REPLAY_TOLERANCE_SECS
+}
+
 pub fn verify_stripe_signature(secret: &str, body: &[u8], header_val: &str) -> bool {
     let (mut timestamp, mut v1_sig) = (None, None);
     for part in header_val.split(',') {
@@ -97,6 +107,9 @@ pub fn verify_stripe_signature(secret: &str, body: &[u8], header_val: &str) -> b
     let (Some(ts), Some(sig)) = (timestamp, v1_sig) else {
         return false;
     };
+    if !is_fresh_webhook_timestamp(ts) {
+        return false;
+    }
     let mut signed_payload = Vec::with_capacity(ts.len() + 1 + body.len());
     signed_payload.extend_from_slice(ts.as_bytes());
     signed_payload.push(b'.');
@@ -147,6 +160,9 @@ pub fn verify_paddle_signature(secret: &str, body: &[u8], header_val: &str) -> b
     let (Some(ts), Some(sig)) = (timestamp, h1_sig) else {
         return false;
     };
+    if !is_fresh_webhook_timestamp(ts) {
+        return false;
+    }
     let mut signed_payload = Vec::with_capacity(ts.len() + 1 + body.len());
     signed_payload.extend_from_slice(ts.as_bytes());
     signed_payload.push(b':');

@@ -5,14 +5,11 @@
   "type": "module",
   "description": "Headless Developer Infrastructure Engine (Monetization, Universal Licensing, Validation & Launch Kit)",
   "scripts": {
-    "dev": "concurrently -k -n \"SERVER,WEB,DOCS\" -c \"cyan,magenta,green\" \"bun run dev:server\" \"bun run dev:web\" \"bun run dev:docs\"",
+    "dev": "concurrently -k -n \"SERVER,WEB\" -c \"cyan,magenta\" \"bun run dev:server\" \"bun run dev:web\"",
     "dev:server": "cargo run -p tertaut-server",
     "dev:web": "astro dev --root web",
-    "dev:docs": "vitepress dev docs --host localhost --port 5174",
-    "docs:preview": "vitepress preview docs --host localhost --port 5174",
-    "build": "bun run build:web && bun run build:docs && bun run build:server",
+    "build": "bun run build:web && bun run build:server",
     "build:web": "vue-tsc -p web/tsconfig.json --noEmit && astro build --root web",
-    "build:docs": "vitepress build docs && rm -rf dist/docs && mkdir -p dist/docs && cp -r docs/.vitepress/dist/. dist/docs/",
     "build:server": "cargo build --release --bin tertaut-server",
     "start": "./target/release/tertaut-server",
     "test": "cargo test --workspace",
@@ -52,7 +49,6 @@
     "terser": "^5.51.2",
     "typescript": "^5.9.3",
     "vite": "^8.3.5",
-    "vitepress": "^1.6.4",
     "vue-tsc": "^2.2.12"
   },
   "lint-staged": {

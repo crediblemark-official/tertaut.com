@@ -136,10 +136,10 @@ pub fn verify_lease_offline(
             .map_err(|e| TertautCoreError::InvalidEncoding(e.to_string()))?,
     };
 
-    if let Some(last_clock) = ctx.last_known_clock {
-        if ctx.now + Duration::minutes(5) < last_clock {
-            return Err(TertautCoreError::ClockTampered);
-        }
+    if let Some(last_clock) = ctx.last_known_clock
+        && ctx.now + Duration::minutes(5) < last_clock
+    {
+        return Err(TertautCoreError::ClockTampered);
     }
 
     if let Some(expected_hwid) = &payload.hwid {
@@ -159,26 +159,24 @@ pub fn verify_lease_offline(
     let mut in_grace_period = false;
     let mut perpetual_fallback_active = false;
 
-    if payload.license_type == LicenseType::PerpetualFallback {
-        if let (Some(maint_exp), Some(build_date)) =
+    if payload.license_type == LicenseType::PerpetualFallback
+        && let (Some(maint_exp), Some(build_date)) =
             (payload.maintenance_expires_at, ctx.app_build_date)
-        {
-            if build_date <= maint_exp {
-                perpetual_fallback_active = true;
-            }
-        }
+        && build_date <= maint_exp
+    {
+        perpetual_fallback_active = true;
     }
 
     if !perpetual_fallback_active {
-        if let Some(expires_at) = payload.expires_at {
-            if ctx.now > expires_at {
-                let grace_deadline =
-                    expires_at + Duration::days(i64::from(payload.grace_period_days));
-                if ctx.now <= grace_deadline {
-                    in_grace_period = true;
-                } else {
-                    return Err(TertautCoreError::ExpiredLease);
-                }
+        if let Some(expires_at) = payload.expires_at
+            && ctx.now > expires_at
+        {
+            let grace_deadline =
+                expires_at + Duration::days(i64::from(payload.grace_period_days));
+            if ctx.now <= grace_deadline {
+                in_grace_period = true;
+            } else {
+                return Err(TertautCoreError::ExpiredLease);
             }
         }
 

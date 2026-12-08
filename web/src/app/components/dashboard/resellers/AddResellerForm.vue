@@ -47,7 +47,7 @@ async function createReseller() {
 </script>
 
 <template>
-  <section class="space-y-4 p-4 lg:col-span-5 lg:p-6">
+  <section class="space-y-4 border-2 border-slate-950 bg-surface p-5 wa-cta-offset lg:col-span-5">
     <h2 class="flex items-center gap-2 text-sm font-bold text-slate-950">
       <AppIcon name="users" :size="15" />
       <span>Tambah Mitra Reseller</span>

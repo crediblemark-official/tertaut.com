@@ -1,5 +1,8 @@
 <script setup lang="ts">
+import { useI18n } from "../../../composables/useI18n";
 import AppIcon from "../../AppIcon.vue";
+
+const { locale, setLocale, t } = useI18n();
 
 defineProps<{
   title: string;
@@ -25,7 +28,7 @@ const emit = defineEmits<{
       <button
         type="button"
         @click="emit('toggleMobileSidebar')"
-        aria-label="Toggle menu navigasi"
+        :aria-label="t('header.toggleNav')"
         class="-ml-2 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-none text-slate-900 hover:bg-slate-100 lg:hidden"
       >
         <AppIcon name="menu" :size="20" />
@@ -34,7 +37,7 @@ const emit = defineEmits<{
         v-if="context === 'product'"
         type="button"
         @click="emit('backProducts')"
-        aria-label="Kembali ke semua produk"
+        :aria-label="t('header.backProducts')"
         class="hidden min-h-[36px] min-w-[36px] items-center justify-center rounded-none text-slate-700 hover:bg-slate-100 hover:text-slate-950 lg:inline-flex"
       >
         <AppIcon name="arrow-left" :size="15" />
@@ -44,30 +47,63 @@ const emit = defineEmits<{
       </h1>
     </div>
 
-    <div class="flex shrink-0 items-center gap-3">
+    <div class="flex shrink-0 items-center gap-2">
+      <div
+        role="group"
+        :aria-label="t('header.langAria')"
+        class="inline-flex border-2 border-slate-950 bg-surface"
+      >
+        <button
+          type="button"
+          @click="setLocale('id')"
+          :aria-pressed="locale === 'id'"
+          :class="
+            locale === 'id'
+              ? 'bg-amber-400 text-slate-950'
+              : 'bg-surface text-slate-600 hover:bg-slate-100 hover:text-slate-950'
+          "
+          class="min-h-[34px] px-2 font-mono text-[11px] font-extrabold transition-colors"
+        >
+          ID
+        </button>
+        <button
+          type="button"
+          @click="setLocale('en')"
+          :aria-pressed="locale === 'en'"
+          :class="
+            locale === 'en'
+              ? 'bg-amber-400 text-slate-950'
+              : 'bg-surface text-slate-600 hover:bg-slate-100 hover:text-slate-950'
+          "
+          class="min-h-[34px] border-l-2 border-slate-950 px-2 font-mono text-[11px] font-extrabold transition-colors"
+        >
+          EN
+        </button>
+      </div>
+
       <button
         v-if="showIssueLicenseAction"
         type="button"
         @click="emit('issueLicense')"
-        class="inline-flex min-h-[36px] items-center gap-1.5 text-xs font-bold text-slate-950 underline decoration-amber-500 decoration-2 underline-offset-4 transition hover:text-amber-700"
+        class="inline-flex min-h-[44px] items-center gap-1.5 rounded-none border-2 border-slate-950 bg-amber-400 px-3 text-xs font-extrabold text-slate-950 wa-btn-neo transition hover:bg-amber-300 sm:min-h-[34px]"
       >
         <AppIcon name="key" :size="14" />
-        <span>Terbitkan</span>
+        <span>{{ t("header.issueLicense") }}</span>
       </button>
       <button
         v-if="showNewProductAction"
         type="button"
         @click="emit('newProduct')"
-        class="inline-flex min-h-[36px] items-center gap-1.5 text-xs font-bold text-slate-950 underline decoration-amber-500 decoration-2 underline-offset-4 transition hover:text-amber-700"
+        class="inline-flex min-h-[44px] items-center gap-1.5 rounded-none border-2 border-slate-950 bg-amber-400 px-3 text-xs font-extrabold text-slate-950 wa-btn-neo transition hover:bg-amber-300 sm:min-h-[34px]"
       >
         <AppIcon name="plus" :size="14" />
-        <span>Baru</span>
+        <span>{{ t("header.newProduct") }}</span>
       </button>
       <button
         type="button"
-        aria-label="Loncat cepat (⌘K)"
+        :aria-label="t('header.quickJump')"
         @click="emit('openCmd')"
-        class="inline-flex min-h-[36px] items-center gap-1.5 text-xs font-semibold text-slate-700 transition hover:text-slate-950"
+        class="inline-flex min-h-[44px] items-center gap-1.5 rounded-none border-2 border-slate-950 bg-surface px-2.5 text-xs font-bold text-slate-950 wa-btn-neo transition hover:bg-slate-50 sm:min-h-[34px]"
       >
         <AppIcon name="terminal" :size="14" />
         <span class="hidden font-mono sm:inline">⌘K</span>

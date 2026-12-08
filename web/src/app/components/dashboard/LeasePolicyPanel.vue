@@ -57,7 +57,7 @@ async function savePolicy() {
       </p>
     </div>
 
-    <div class="space-y-3 rounded-lg border border-slate-200 p-4 text-xs">
+    <div class="space-y-3 border-2 border-slate-950 bg-surface p-4 text-xs wa-cta-offset">
       <label class="flex items-start gap-2.5">
         <input v-model="leaseTtlPolicy" type="radio" value="sync_subscription" class="mt-0.5" />
         <div>

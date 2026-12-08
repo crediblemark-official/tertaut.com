@@ -200,6 +200,9 @@ impl AuthSchema for AppAuthSchema {
 pub type TertautAuth = BetterAuth<AppAuthSchema>;
 
 pub async fn init_auth(config: &Config) -> anyhow::Result<Arc<TertautAuth>> {
+    // NOTE (Split-Origin Migration): Currently same-origin (tertaut.com -> tertaut_app:3000).
+    // If frontend is later split to a separate origin from api.tertaut.com, configure
+    // cookie domain (.tertaut.com) / SameSite=None; Secure and set CORS_ALLOWED_ORIGINS.
     let mut auth_cfg = AuthConfig::new(&config.better_auth_secret);
     auth_cfg.base_url = BaseUrl::Static(config.better_auth_url.clone());
     auth_cfg.base_path = "/api/auth".to_string();

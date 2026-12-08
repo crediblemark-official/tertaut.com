@@ -64,8 +64,11 @@ async function deleteCoupon(couponId: string) {
 </script>
 
 <template>
-  <div class="grid divide-y divide-slate-200 lg:grid-cols-12 lg:divide-x lg:divide-y-0">
-    <form @submit.prevent="createCoupon" class="space-y-4 p-4 lg:col-span-5 lg:p-6">
+  <div class="grid grid-cols-1 gap-6 bg-slate-100/60 p-4 lg:grid-cols-12 lg:p-6">
+    <form
+      @submit.prevent="createCoupon"
+      class="space-y-4 border-2 border-slate-950 bg-surface p-5 wa-cta-offset lg:col-span-5"
+    >
       <div class="flex items-center justify-between gap-2">
         <div>
           <h3 class="text-sm font-bold text-slate-950">Buat Kupon Diskon</h3>
@@ -122,7 +125,7 @@ async function deleteCoupon(couponId: string) {
       <AppButton type="submit" variant="accent" block :loading="savingCoupon">Buat Kupon</AppButton>
     </form>
 
-    <div class="p-4 lg:col-span-7 lg:p-6">
+    <div class="border-2 border-slate-950 bg-surface p-5 wa-cta-offset lg:col-span-7">
       <div class="mb-4">
         <h3 class="text-sm font-bold text-slate-950">Kupon Aktif ({{ coupons.length }})</h3>
         <p class="text-xs text-slate-600">
@@ -138,10 +141,10 @@ async function deleteCoupon(couponId: string) {
         <p class="mt-1">Buat kode promo untuk diskon peluncuran atau PPP.</p>
       </div>
 
-      <div v-else class="overflow-x-auto border-y border-slate-200">
+      <div v-else class="overflow-x-auto border-2 border-slate-950">
         <table class="w-full text-left text-xs">
           <thead
-            class="border-b border-slate-200 bg-slate-50 font-mono text-[11px] uppercase text-slate-600"
+            class="border-b-2 border-slate-950 bg-slate-100 font-mono text-[11px] font-extrabold uppercase text-slate-950"
           >
             <tr>
               <th class="px-3.5 py-2.5">Kode</th>

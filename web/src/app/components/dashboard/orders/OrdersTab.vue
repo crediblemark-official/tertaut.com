@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import { useI18n } from "../../../composables/useI18n";
 import { copyText } from "../../../lib/api";
 import AppIcon from "../../AppIcon.vue";
 import AppBadge from "../../common/AppBadge.vue";
+
+const { t } = useI18n();
 
 const props = defineProps<{
   licenses: any[];
@@ -71,33 +74,31 @@ async function copyOrderKey(key: string) {
 </script>
 
 <template>
-  <section class="bg-surface">
-    <div
-      class="flex flex-col justify-between border-b border-slate-950 bg-slate-50 lg:flex-row lg:items-stretch"
-    >
-      <div class="flex min-h-[44px] flex-wrap items-center gap-3 px-4 py-1 lg:px-6">
+  <div class="bg-surface">
+    <div class="border-b border-slate-950 bg-slate-50 lg:flex lg:items-stretch lg:justify-between">
+      <div class="flex flex-wrap items-center gap-3 px-4 py-2 lg:px-5">
         <span class="font-mono text-xs font-extrabold text-slate-950">
-          {{ licenses.length }} LISENSI
+          {{ licenses.length }} {{ t("orders.licensesCount") }}
         </span>
         <AppBadge tone="success">
-          {{ licenses.filter((l) => l.status === "ACTIVE").length }} ACTIVE
+          {{ licenses.filter((l) => l.status === "ACTIVE").length }} {{ t("orders.activeCount") }}
         </AppBadge>
-        <div class="inline-flex items-center gap-3">
+        <div class="inline-flex items-center border-2 border-slate-950 bg-surface p-0.5">
           <button
             v-for="m in [
-              { id: 'all', label: 'Semua', icon: 'layers' },
-              { id: 'live', label: 'Live', icon: 'zap' },
-              { id: 'test', label: 'Test', icon: 'terminal' },
+              { id: 'all', label: t('orders.modeAll'), icon: 'layers' },
+              { id: 'live', label: t('orders.modeLive'), icon: 'zap' },
+              { id: 'test', label: t('orders.modeTest'), icon: 'terminal' },
             ] as const"
             :key="m.id"
             type="button"
             @click="modeFilter = m.id"
             :class="
               modeFilter === m.id
-                ? 'font-extrabold text-slate-950 underline decoration-amber-500 decoration-2 underline-offset-4'
-                : 'font-medium text-slate-600 hover:text-slate-950'
+                ? 'bg-amber-400 font-extrabold text-slate-950'
+                : 'font-semibold text-slate-600 hover:text-slate-950'
             "
-            class="inline-flex min-h-[32px] items-center gap-1.5 font-mono text-[11px] uppercase transition-colors"
+            class="inline-flex min-h-[36px] items-center gap-1.5 px-2.5 font-mono text-[11px] uppercase transition-colors sm:min-h-[30px]"
           >
             <AppIcon :name="m.icon" :size="13" />
             <span>{{ m.label }}</span>
@@ -106,38 +107,39 @@ async function copyOrderKey(key: string) {
       </div>
 
       <div
-        class="flex min-h-[44px] items-center gap-2 border-t border-slate-200 px-4 lg:w-72 lg:border-l-2 lg:border-t-0 lg:border-slate-950 lg:px-5"
+        class="flex items-center gap-2 border-t-2 border-slate-950 px-4 lg:w-72 lg:border-l-2 lg:border-t-0 lg:px-5"
       >
         <AppIcon name="search" :size="14" class="shrink-0 text-slate-500" />
         <input
           v-model="orderSearch"
           type="search"
-          aria-label="Cari pesanan"
-          placeholder="Cari kunci / email / appId..."
-          class="min-h-[44px] w-full bg-transparent text-xs text-slate-950 placeholder:text-slate-500 focus:outline-none"
+          :aria-label="t('orders.searchPlaceholder')"
+          :placeholder="t('orders.searchPlaceholder')"
+          class="min-h-[40px] w-full bg-transparent text-xs text-slate-950 placeholder:text-slate-500 focus:outline-none"
         />
       </div>
     </div>
 
-    <div class="overflow-x-auto bg-surface">
-      <table class="w-full min-w-[680px] border-collapse text-left text-xs">
+    <div class="overflow-x-auto">
+      <table class="w-full border-collapse text-left">
         <thead>
           <tr
-            class="h-10 border-b border-slate-950 bg-slate-50 font-mono text-[11px] font-bold uppercase tracking-wider text-slate-600"
+            class="h-10 border-b border-slate-950 bg-slate-50 font-mono text-[11px] uppercase text-slate-600"
           >
             <th
               v-for="col in [
-                { key: 'licenseKey', label: 'Kunci', right: false, pad: 'px-4 lg:px-6' },
-                { key: 'customerEmail', label: 'Email', right: false, pad: 'px-4' },
-                { key: 'product', label: 'Produk', right: false, pad: 'px-4' },
-                { key: 'source', label: 'Sumber', right: false, pad: 'px-4' },
-                { key: 'status', label: 'Status', right: true, pad: 'px-4' },
+                { key: 'licenseKey', label: t('orders.colKey'), right: false },
+                { key: 'customerEmail', label: t('orders.colEmail'), right: false },
+                { key: 'product', label: t('orders.colProduct'), right: false },
+                { key: 'source', label: t('orders.colSource'), right: false },
+                { key: 'status', label: t('orders.status'), right: true },
               ] as const"
               :key="col.key"
               :aria-sort="
                 sortKey === col.key ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'
               "
-              :class="[col.pad, col.right ? 'text-right' : '']"
+              :class="col.right ? 'text-right' : ''"
+              class="px-4 lg:px-5"
             >
               <button
                 type="button"
@@ -154,17 +156,21 @@ async function copyOrderKey(key: string) {
                 </span>
               </button>
             </th>
-            <th class="px-4 text-right lg:px-6">Kelola</th>
+            <th class="px-4 text-right lg:px-5">{{ t("orders.colManage") }}</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-slate-200">
+        <tbody class="divide-y divide-slate-200 text-xs">
           <tr v-if="filteredOrders.length === 0">
-            <td colspan="6" class="px-4 py-10 text-center text-slate-600">
-              Belum ada pesanan atau lisensi yang cocok dengan filter.
+            <td colspan="6" class="py-10 text-center text-slate-600">
+              {{ t("orders.emptyFiltered") }}
             </td>
           </tr>
-          <tr v-for="l in filteredOrders" :key="l.id" class="h-12 hover:bg-amber-50/40">
-            <td class="px-4 font-mono font-semibold text-slate-950 lg:px-6">
+          <tr
+            v-for="l in filteredOrders"
+            :key="l.id"
+            class="h-12 transition-colors hover:bg-slate-50"
+          >
+            <td class="px-4 font-mono font-semibold text-slate-950 lg:px-5">
               <div class="inline-flex items-center gap-1.5">
                 <AppBadge
                   v-if="(l as any).mode === 'test' || l.licenseKey?.startsWith('TT-TEST-')"
@@ -184,30 +190,30 @@ async function copyOrderKey(key: string) {
                 </button>
               </div>
             </td>
-            <td class="px-4 text-slate-700">{{ l.customerEmail }}</td>
-            <td class="px-4 font-medium text-slate-900">
+            <td class="px-4 text-slate-700 lg:px-5">{{ l.customerEmail }}</td>
+            <td class="px-4 font-medium text-slate-900 lg:px-5">
               {{ productNameById[l.appId] || l.appId }}
             </td>
-            <td class="px-4 font-mono text-slate-600">
+            <td class="px-4 font-mono text-slate-600 lg:px-5">
               {{ l.importedFrom || l.licenseType }}
             </td>
-            <td class="px-4 text-right">
+            <td class="px-4 text-right lg:px-5">
               <AppBadge variant="signal" :tone="l.status === 'ACTIVE' ? 'success' : 'danger'">{{
                 l.status
               }}</AppBadge>
             </td>
-            <td class="px-4 text-right lg:px-6">
+            <td class="px-4 text-right lg:px-5">
               <button
                 type="button"
                 @click="emit('openProduct', l.appId)"
                 class="min-h-[36px] font-mono text-xs font-bold text-slate-950 underline decoration-amber-500 decoration-2 underline-offset-4 hover:text-amber-700"
               >
-                Kelola &rarr;
+                {{ t("orders.manageAction") }} &rarr;
               </button>
             </td>
           </tr>
         </tbody>
       </table>
     </div>
-  </section>
+  </div>
 </template>

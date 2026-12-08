@@ -34,7 +34,7 @@ const code = computed(() =>
 </script>
 
 <template>
-  <div class="space-y-3 px-4 py-5 lg:px-6">
+  <div class="space-y-3 border-2 border-slate-950 bg-surface p-4 wa-cta-offset lg:p-6">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h2
         class="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-slate-950"
@@ -52,7 +52,7 @@ const code = computed(() =>
       </AppButton>
     </div>
     <div
-      class="flex snap-x snap-mandatory items-center gap-4 overflow-x-auto border-b border-slate-200"
+      class="flex snap-x snap-mandatory items-center gap-4 overflow-x-auto border-b-2 border-slate-950"
     >
       <button
         v-for="tab in QUICKSTART_TABS"

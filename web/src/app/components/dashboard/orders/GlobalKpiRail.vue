@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import { useI18n } from "../../../composables/useI18n";
 import { formatCurrency } from "../../../lib/api";
-import TelemetryStrip, { type TelemetryCell } from "../../common/TelemetryStrip.vue";
+import AppIcon from "../../AppIcon.vue";
+
+const { t } = useI18n();
 
 defineProps<{
   productsCount: number;
@@ -16,46 +19,88 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <TelemetryStrip
-    :items="
-      [
-        {
-          id: 'products',
-          idx: '01',
-          icon: 'layers',
-          label: 'Total Produk',
-          value: String(productsCount),
-          sub: '// Ed25519 keypair per produk',
-        },
-        {
-          id: 'licenses',
-          idx: '02',
-          icon: 'key',
-          label: 'Lisensi Aktif',
-          value: String(totalActive),
-          sub: '// Siap verifikasi offline',
-          subClass: 'font-medium text-emerald-700',
-        },
-        {
-          id: 'connectors',
-          idx: '03',
-          icon: 'plug',
-          label: 'Konektor Aktif',
-          value: String(activeConnectorsCount),
-          sub: `// ${activeConnectorsText}`,
-        },
-        {
-          id: 'payout',
-          idx: '04',
-          icon: 'landmark',
-          label: 'Saldo Siap Cair',
-          value: formatCurrency(availableCents, 'IDR'),
-          valueClass: 'text-amber-700',
-          sub: '// Settlement & penarikan →',
-          clickable: true,
-        },
-      ] satisfies TelemetryCell[]
-    "
-    @select="(id) => id === 'payout' && emit('goPayout')"
-  />
+  <div class="grid grid-cols-2 gap-3.5 bg-slate-100/80 p-4 lg:grid-cols-4 lg:p-6">
+    <div
+      class="flex flex-col justify-between border-2 border-slate-950 bg-surface p-4 wa-cta-offset"
+    >
+      <div class="flex items-center justify-between gap-2">
+        <span class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
+          {{ t("kpi.totalProducts") }}
+        </span>
+        <span class="flex h-6 w-6 items-center justify-center border border-slate-950 bg-slate-100">
+          <AppIcon name="layers" :size="13" />
+        </span>
+      </div>
+      <div class="mt-3 font-mono text-3xl font-extrabold tabular-nums text-slate-950">
+        {{ productsCount }}
+      </div>
+      <p class="mt-2 font-mono text-[11px] font-medium text-slate-600">Ed25519 keypair aktif</p>
+    </div>
+
+    <div
+      class="flex flex-col justify-between border-2 border-slate-950 bg-surface p-4 wa-cta-offset"
+    >
+      <div class="flex items-center justify-between gap-2">
+        <span class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
+          {{ t("kpi.activeLicenses") }}
+        </span>
+        <span
+          class="flex h-6 w-6 items-center justify-center border border-slate-950 bg-emerald-100 text-emerald-800"
+        >
+          <AppIcon name="key" :size="13" />
+        </span>
+      </div>
+      <div class="mt-3 font-mono text-3xl font-extrabold tabular-nums text-slate-950">
+        {{ totalActive }}
+      </div>
+      <p class="mt-2 font-mono text-[11px] font-bold text-emerald-700">Siap verifikasi offline</p>
+    </div>
+
+    <div
+      class="flex flex-col justify-between border-2 border-slate-950 bg-surface p-4 wa-cta-offset"
+    >
+      <div class="flex items-center justify-between gap-2">
+        <span class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
+          Konektor
+        </span>
+        <span class="flex h-6 w-6 items-center justify-center border border-slate-950 bg-slate-100">
+          <AppIcon name="plug" :size="13" />
+        </span>
+      </div>
+      <div class="mt-3 font-mono text-3xl font-extrabold tabular-nums text-slate-950">
+        {{ activeConnectorsCount }}
+      </div>
+      <p class="mt-2 truncate font-mono text-[11px] font-medium text-slate-600">
+        {{ activeConnectorsText }}
+      </p>
+    </div>
+
+    <button
+      type="button"
+      @click="emit('goPayout')"
+      class="group flex flex-col justify-between border-2 border-slate-950 bg-amber-300 p-4 text-left wa-cta-offset transition hover:-translate-y-0.5 hover:bg-amber-200"
+    >
+      <div class="flex w-full items-center justify-between gap-2">
+        <span class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-950">
+          {{ t("payout.availableSaldo") }}
+        </span>
+        <span class="flex h-6 w-6 items-center justify-center border border-slate-950 bg-surface">
+          <AppIcon name="landmark" :size="13" />
+        </span>
+      </div>
+      <div
+        class="mt-3 truncate font-mono text-2xl font-extrabold tabular-nums text-slate-950 sm:text-3xl"
+      >
+        {{ formatCurrency(availableCents, "IDR") }}
+      </div>
+      <p class="mt-2 flex items-center gap-1 font-mono text-[11px] font-bold text-slate-950">
+        <span>Settlement &amp; penarikan</span>
+        <AppIcon
+          name="arrow-right"
+          :size="12"
+          class="transition-transform group-hover:translate-x-0.5"
+        />
+      </p>
+    </button>
+  </div>
 </template>

@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import { useI18n } from "../../../composables/useI18n";
 import type { GlobalTab, NavItem, WsTab } from "../../../lib/dashboardNav";
 import AppIcon from "../../AppIcon.vue";
 import BrandLogo from "../../BrandLogo.vue";
-import AppBadge from "../../common/AppBadge.vue";
+import NavStatusIcon from "./NavStatusIcon.vue";
+
+const { t } = useI18n();
 
 defineProps<{
   context: "global" | "product";
@@ -69,28 +72,26 @@ const emit = defineEmits<{
         v-if="!collapsed"
         class="px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-widest text-slate-600"
       >
-        Workspace Akun
+        {{ t("nav.sectionAccount") }}
       </div>
       <button
         v-for="item in globalNavItems"
         :key="item.id"
         type="button"
         @click="emit('switchGlobal', item.id)"
-        :title="collapsed ? item.label : ''"
+        :title="collapsed ? (item.labelKey ? t(item.labelKey) : item.label) : ''"
         :aria-current="activeGlobalTab === item.id ? 'page' : undefined"
         :class="[
           activeGlobalTab === item.id
-            ? collapsed
-              ? 'bg-amber-400 font-bold text-slate-950'
-              : 'border-l-4 border-l-amber-500 bg-surface font-bold text-slate-950'
-            : 'text-slate-700 hover:bg-slate-200/60 hover:text-slate-950',
+            ? 'border-2 border-slate-950 bg-amber-400 font-extrabold text-slate-950 wa-btn-neo'
+            : 'border-2 border-transparent font-semibold text-slate-700 hover:border-slate-950 hover:bg-surface hover:text-slate-950',
           collapsed ? 'mx-auto w-11 justify-center px-0' : 'w-full justify-between px-3',
         ]"
         class="flex min-h-[44px] items-center rounded-none text-xs transition-colors"
       >
         <span class="flex items-center gap-2.5">
           <AppIcon :name="item.icon as any" :size="16" />
-          <span v-if="!collapsed">{{ item.label }}</span>
+          <span v-if="!collapsed">{{ item.labelKey ? t(item.labelKey) : item.label }}</span>
         </span>
         <span
           v-if="!collapsed && item.badge !== undefined"
@@ -119,42 +120,44 @@ const emit = defineEmits<{
         :key="item.id"
         type="button"
         @click="emit('switchWs', item.id)"
-        :title="collapsed ? item.label : ''"
+        :title="collapsed ? (item.labelKey ? t(item.labelKey) : item.label) : ''"
         :aria-current="activeWsTab === item.id ? 'page' : undefined"
         :class="[
           activeWsTab === item.id
-            ? collapsed
-              ? 'bg-amber-400 font-bold text-slate-950'
-              : 'border-l-4 border-l-amber-500 bg-surface font-bold text-slate-950'
-            : 'text-slate-700 hover:bg-slate-200/60 hover:text-slate-950',
+            ? 'border-2 border-slate-950 bg-amber-400 font-extrabold text-slate-950 wa-btn-neo'
+            : 'border-2 border-transparent font-semibold text-slate-700 hover:border-slate-950 hover:bg-surface hover:text-slate-950',
           collapsed ? 'mx-auto w-11 justify-center px-0' : 'w-full justify-between px-3',
         ]"
         class="flex min-h-[44px] items-center rounded-none text-xs transition-colors"
       >
         <span class="flex items-center gap-2.5">
           <AppIcon :name="item.icon as any" :size="16" />
-          <span v-if="!collapsed">{{ item.label }}</span>
+          <span v-if="!collapsed">{{ item.labelKey ? t(item.labelKey) : item.label }}</span>
         </span>
-        <AppBadge v-if="!collapsed && item.badge" tone="warning">{{ item.badge }}</AppBadge>
+        <NavStatusIcon v-if="!collapsed && item.badge" :badge="item.badge" />
       </button>
     </nav>
 
     <!-- Footer Quota & Actions -->
-    <div class="space-y-3 border-t border-slate-300 bg-slate-50 p-3 text-xs text-slate-700">
-      <div v-if="!collapsed" class="space-y-1.5">
+    <div class="space-y-3 border-t-2 border-slate-950 bg-slate-100 p-3 text-xs text-slate-700">
+      <div v-if="!collapsed" class="space-y-1.5 border-2 border-slate-950 bg-surface p-2.5">
         <div class="flex items-center justify-between">
-          <span class="text-slate-600">Paket</span>
-          <span class="font-bold text-slate-950">{{ planLabel }}</span>
+          <span class="font-mono text-[10px] font-bold uppercase text-slate-600">{{
+            t("status.planLabel")
+          }}</span>
+          <span class="font-extrabold text-slate-950">{{ planLabel }}</span>
         </div>
         <div class="flex items-center justify-between">
-          <span class="text-slate-600">Aktivasi</span>
-          <span class="font-mono font-semibold tabular-nums text-slate-950">
+          <span class="font-mono text-[10px] font-bold uppercase text-slate-600">{{
+            t("status.activations")
+          }}</span>
+          <span class="font-mono font-bold tabular-nums text-slate-950">
             {{ activations }} / {{ maxActivations ?? "∞" }}
           </span>
         </div>
-        <div class="h-1.5 w-full overflow-hidden rounded-none border border-slate-950 bg-slate-200">
+        <div class="h-2 w-full overflow-hidden rounded-none border-2 border-slate-950 bg-slate-200">
           <div
-            class="h-full bg-amber-500 transition-all"
+            class="h-full bg-amber-400 transition-all"
             :style="{
               width: `${maxActivations ? Math.min(100, Math.round((activations / maxActivations) * 100)) : 0}%`,
             }"
@@ -169,7 +172,7 @@ const emit = defineEmits<{
           @click="emit('switchGlobal', 'products')"
           title="Semua Produk"
           aria-label="Semua Produk"
-          class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-none text-slate-700 hover:bg-slate-200/70 hover:text-slate-950"
+          class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-none border-2 border-slate-950 bg-surface text-slate-950 wa-btn-neo transition hover:bg-slate-50"
         >
           <AppIcon name="arrow-left" :size="15" />
         </button>
@@ -178,10 +181,10 @@ const emit = defineEmits<{
           @click="emit('signOut')"
           aria-label="Keluar dari console"
           :class="collapsed ? 'w-11 px-0' : 'flex-1 px-3'"
-          class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-none text-xs font-bold text-slate-700 transition hover:bg-slate-200/70 hover:text-slate-950"
+          class="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-none border-2 border-slate-950 bg-surface text-xs font-extrabold text-slate-950 wa-btn-neo transition hover:bg-rose-50"
         >
           <AppIcon name="logout" :size="14" />
-          <span v-if="!collapsed">Keluar</span>
+          <span v-if="!collapsed">{{ t("nav.logout") }}</span>
         </button>
       </div>
     </div>

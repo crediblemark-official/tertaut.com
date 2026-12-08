@@ -62,11 +62,17 @@ export function useDashboardState() {
   const cmdActiveIdx = ref(0);
 
   const globalNavItems = computed<NavItem<GlobalTab>[]>(() => [
-    { id: "products", label: "Produk", icon: "layers" },
-    { id: "customers", label: "Customers & Pesanan", icon: "users", badge: licenses.value.length },
-    { id: "payout", label: "Payout & Tax", icon: "landmark" },
-    { id: "gateways", label: "Payment Gateways", icon: "plug" },
-    { id: "account", label: "Akun & Billing", icon: "sliders" },
+    { id: "products", label: "Produk", labelKey: "nav.products", icon: "layers" },
+    {
+      id: "customers",
+      label: "Pelanggan & Pesanan",
+      labelKey: "nav.customers",
+      icon: "users",
+      badge: licenses.value.length,
+    },
+    { id: "payout", label: "Penarikan & Pajak", labelKey: "nav.payout", icon: "landmark" },
+    { id: "gateways", label: "Gerbang Pembayaran", labelKey: "nav.gateways", icon: "plug" },
+    { id: "account", label: "Akun & Tagihan", labelKey: "nav.account", icon: "sliders" },
   ]);
 
   const currentPlanLabel = computed(

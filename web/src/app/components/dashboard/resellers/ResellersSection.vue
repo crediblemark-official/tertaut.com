@@ -5,6 +5,7 @@ import AppBadge from "../../common/AppBadge.vue";
 import AppButton from "../../common/AppButton.vue";
 import TelemetryStrip, { type TelemetryCell } from "../../common/TelemetryStrip.vue";
 import AddResellerForm from "./AddResellerForm.vue";
+import ResellerCommissionPanel from "./ResellerCommissionPanel.vue";
 
 const props = defineProps<{
   appId: string;
@@ -125,7 +126,7 @@ async function submitCommissionPayout(resellerId: string) {
 </script>
 
 <template>
-  <div class="divide-y divide-slate-200 bg-surface">
+  <div class="divide-y-2 divide-slate-950 bg-slate-100/60">
     <TelemetryStrip
       :cols="3"
       :items="
@@ -159,14 +160,16 @@ async function submitCommissionPayout(resellerId: string) {
       "
     />
 
-    <div class="grid divide-y divide-slate-200 lg:grid-cols-12 lg:divide-x lg:divide-y-0">
+    <div class="grid grid-cols-1 gap-6 p-4 lg:grid-cols-12 lg:p-6">
       <AddResellerForm
         @created="(k) => (createdResellerKey = k)"
         @refresh="emit('refresh')"
         @toast="(m, v) => emit('toast', m, v)"
       />
 
-      <section class="space-y-4 p-4 lg:col-span-7 lg:p-6">
+      <section
+        class="space-y-4 border-2 border-slate-950 bg-surface p-5 wa-cta-offset lg:col-span-7"
+      >
         <h2 class="text-sm font-bold text-slate-950">Daftar Mitra ({{ resellers.length }})</h2>
 
         <div
@@ -191,7 +194,7 @@ async function submitCommissionPayout(resellerId: string) {
           Belum ada mitra reseller terdaftar.
         </div>
 
-        <ul v-else class="divide-y divide-slate-200 border-y border-slate-200">
+        <ul v-else class="divide-y divide-slate-200 border-y-2 border-slate-950">
           <li v-for="r in resellers" :key="r.id" class="space-y-2.5 py-3.5 text-xs">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -250,72 +253,15 @@ async function submitCommissionPayout(resellerId: string) {
               />
               <AppButton type="submit" variant="accent" :loading="issuingReseller">Kirim</AppButton>
             </form>
-            <div
+            <ResellerCommissionPanel
               v-if="commissionTargetId === r.id"
-              class="space-y-3 border-t border-slate-200 pt-3"
-            >
-              <div v-if="loadingCommissions" class="text-xs text-slate-500">Memuat ledger...</div>
-              <template v-else-if="commissionLedger">
-                <div class="flex flex-wrap gap-3 text-xs">
-                  <div
-                    v-for="(bal, cur) in commissionLedger.balancesByCurrency || {}"
-                    :key="String(cur)"
-                    class="border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono"
-                  >
-                    <span class="font-bold">{{ cur }}</span
-                    >: Tersedia
-                    <span class="font-bold text-emerald-700">{{ bal.availableBalanceCents }}</span>
-                    (Total {{ bal.totalEarnedCents }}, Dibayar {{ bal.totalPaidCents }})
-                  </div>
-                </div>
-                <form
-                  @submit.prevent="submitCommissionPayout(r.id)"
-                  class="flex flex-wrap items-center gap-2"
-                >
-                  <select
-                    v-model="payoutCurrency"
-                    class="min-h-[38px] rounded-none border border-[1.5px] border-slate-950 bg-surface px-2 text-xs"
-                  >
-                    <option value="IDR">IDR</option>
-                    <option value="USD">USD</option>
-                  </select>
-                  <input
-                    v-model="payoutAmount"
-                    type="number"
-                    min="1"
-                    required
-                    placeholder="Nominal payout"
-                    class="min-h-[38px] w-40 rounded-none border border-[1.5px] border-slate-950 bg-surface px-2.5 text-xs"
-                  />
-                  <AppButton type="submit" size="sm" variant="accent" :loading="payingCommission">
-                    Ajukan Payout
-                  </AppButton>
-                </form>
-                <div
-                  v-if="commissionLedger.entries?.length"
-                  class="max-h-40 overflow-y-auto border border-slate-200"
-                >
-                  <table class="w-full text-left font-mono text-[11px]">
-                    <thead class="bg-slate-50 text-slate-600">
-                      <tr>
-                        <th class="px-2 py-1">Tipe</th>
-                        <th class="px-2 py-1">Email</th>
-                        <th class="px-2 py-1">Komisi</th>
-                        <th class="px-2 py-1">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-200">
-                      <tr v-for="e in commissionLedger.entries" :key="e.id">
-                        <td class="px-2 py-1">{{ e.entryType }}</td>
-                        <td class="px-2 py-1">{{ e.customerEmail }}</td>
-                        <td class="px-2 py-1">{{ e.commissionAmountCents }} {{ e.currency }}</td>
-                        <td class="px-2 py-1">{{ e.status }}</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-              </template>
-            </div>
+              :loading="loadingCommissions"
+              :ledger="commissionLedger"
+              v-model:payoutCurrency="payoutCurrency"
+              v-model:payoutAmount="payoutAmount"
+              :paying="payingCommission"
+              @submitPayout="submitCommissionPayout(r.id)"
+            />
           </li>
         </ul>
 

@@ -29,10 +29,10 @@ const emit = defineEmits<{
 <template>
   <div
     :class="[
-      bordered ? 'border-y border-slate-200' : '',
-      cols === 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-4',
+      bordered ? 'border-b-2 border-slate-950' : '',
+      cols === 3 ? 'sm:grid-cols-3' : 'grid-cols-2 lg:grid-cols-4',
     ]"
-    class="flex snap-x snap-mandatory overflow-x-auto divide-x divide-slate-200 lg:grid lg:overflow-visible"
+    class="grid gap-3.5 bg-slate-100/80 p-4 lg:p-6"
   >
     <component
       :is="item.clickable ? 'button' : 'div'"
@@ -41,32 +41,32 @@ const emit = defineEmits<{
       :type="item.clickable ? 'button' : undefined"
       :class="
         item.clickable
-          ? 'min-w-[60%] text-left transition-colors hover:bg-amber-50/40'
-          : 'min-w-[56%]'
+          ? 'bg-amber-300 text-left transition hover:-translate-y-0.5 hover:bg-amber-200'
+          : 'bg-surface'
       "
-      class="shrink-0 snap-start p-4 sm:min-w-[40%] lg:min-w-0 lg:p-5"
+      class="flex min-w-0 flex-col justify-between border-2 border-slate-950 p-4 wa-cta-offset"
       @click="item.clickable && emit('select', item.id)"
     >
       <div class="flex items-center justify-between gap-2">
         <span
-          class="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-slate-600"
+          class="inline-flex items-center gap-1.5 font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-700"
         >
-          <AppIcon v-if="item.icon" :name="item.icon" :size="12" class="text-slate-500" />
-          <span>{{ item.label }}</span>
+          <AppIcon v-if="item.icon" :name="item.icon" :size="12" class="text-slate-700" />
+          <span class="truncate">{{ item.label }}</span>
         </span>
-        <span class="font-mono text-[10px] font-bold tabular-nums text-slate-400">
+        <span class="font-mono text-[10px] font-extrabold tabular-nums text-slate-500">
           {{ item.idx }}
         </span>
       </div>
       <div
         :class="[
-          'mt-2 truncate font-mono text-2xl font-extrabold tabular-nums',
+          'mt-2.5 truncate font-mono text-2xl font-extrabold tabular-nums sm:text-3xl',
           item.valueClass || 'text-slate-950',
         ]"
       >
         {{ item.value }}
       </div>
-      <div class="mt-2.5 h-[2px] w-6 bg-amber-500" aria-hidden="true" />
+      <div class="mt-2.5 h-[3px] w-7 bg-amber-500" aria-hidden="true" />
       <div :class="['mt-2 truncate font-mono text-[11px]', item.subClass || 'text-slate-600']">
         {{ item.sub }}
       </div>

@@ -1,0 +1,109 @@
+# Tertaut v3.0 — Unified Cryptographic Licensing, Entitlement & MoR Connector
+
+> Canonical AI & LLM reference documentation for tertaut.com.
+> Platform: Unified Cryptographic Licensing (Ed25519), Entitlement Engine, Releases & Updater, and Dual-Track Merchant of Record (MoR) Connector built in Rust (`crates/tertaut-server`).
+> Operator: PT RETAS LINTAS BATAS, Kabupaten Sumenep, Jawa Timur, Indonesia.
+> Official Website: https://tertaut.com
+> Compliance: UU No. 27/2022 (UU PDP), Google API Services User Data Policy, PPN 11% Tax Compliance.
+
+---
+
+## 1. Executive Summary
+
+Tertaut (tertaut.com) is a unified software licensing, entitlement, and Dual-Track Merchant of Record (MoR) platform for desktop apps (Tauri, Electron, JUCE/C++, .NET, Swift, JVM), CLI tools, and SaaS/AI products.
+
+- **Local-First Ed25519 Verification (`<1 ms`)**: Clients verify `SignedLicenseLease` (JSON or MessagePack) offline using the product's public key (`TERTAUT_PUBLIC_KEY`) without embedding any secret API key.
+- **Cross-SDK Portable HWID**: Deterministic SHA-256 hardware fingerprint (`hwid_<32 hex>`) unified across Rust, Tauri, FFI, Python, and JVM (with automatic legacy BLAKE3 fallback in `tertaut-ffi` & `tauri-plugin-tertaut`).
+- **Dual-Track MoR & Direct Checkout**: Hosted checkout (`/pay/?app={app_id}`) with direct session creation for `xendit`, `mayar`, and `stripe`, plus verified webhooks (`/v1/webhooks/{provider}/{app_id}`) for `mayar`, `xendit`, `midtrans`, `stripe`, `polar`, `paddle`, and `creem`.
+- **Enterprise & Distribution**: Maintenance-gated Releases & Updater (`/v1/releases/{app_id}/check`), License-Gated Package Proxy (`/proxy/{ecosystem}/{app_id}/*`), Prepaid Credit Wallets, Reseller B2B Portal, SAML 2.0 XML-DSig SSO, and SCIM v2.
+
+---
+
+## 2. Official Developer SDK Integration
+
+- **TypeScript / JS**: `@tertaut/sdk` (`packages/sdk`)
+- **Rust & Tauri v2**: `tertaut-sdk` (`crates/tertaut-sdk`) & `tauri-plugin-tertaut` (`crates/tauri-plugin-tertaut`)
+- **Python 3.10+**: `packages/sdk-python`
+- **JVM / Android**: `packages/sdk-jvm`
+- **C ABI / C++17 / Go / .NET / Swift**: `crates/tertaut-ffi` + `packages/sdk-cpp`, `packages/sdk-go`, `packages/sdk-dotnet`, `packages/sdk-swift`
+
+### Offline Ed25519 Verification (`@tertaut/sdk`)
+
+```typescript
+import { verifyEd25519LeaseOffline } from "@tertaut/sdk";
+
+const result = await verifyEd25519LeaseOffline(signedLease, {
+  publicKeyB64: process.env.TERTAUT_PUBLIC_KEY!,
+  currentHwid: "hwid_...",
+});
+
+if (!result.valid) {
+  throw new Error(`License rejected: ${result.reason}`);
+}
+```
+
+### Hosted Checkout (`/pay/?app={app_id}` & `/v1/checkout/session`)
+
+```typescript
+const sessionRes = await fetch("https://tertaut.com/v1/checkout/session", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({
+    appId: "app_xxx",
+    priceId: "prc_xxx",
+    customerEmail: "user@example.com",
+  }),
+});
+const { checkoutUrl } = await sessionRes.json();
+```
+
+### Server-to-Server (S2S) License Issuance
+
+```typescript
+const response = await fetch("https://tertaut.com/v1/licenses/issue", {
+  method: "POST",
+  headers: {
+    Authorization: `Bearer ${process.env.TERTAUT_API_KEY}`,
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    appId: process.env.TERTAUT_APP_ID,
+    customerEmail: "user@example.com",
+    licenseType: "node_locked",
+    maxSeats: 3,
+  }),
+});
+const license = await response.json();
+```
+
+---
+
+## 3. Key v3.0 API Endpoints Reference
+
+| Endpoint | Method | Auth | Description |
+|---|---|---|---|
+| `/health` | GET | Public | Server & PostgreSQL healthcheck |
+| `/v1/products/{app_id}/public-key` | GET | Public | Retrieve product Ed25519 public key |
+| `/v1/licenses/issue` | POST | `TERTAUT_API_KEY` | Programmatic S2S license issuance |
+| `/v1/licenses/{id}/revoke` | POST | Session / API Key | Revoke license |
+| `/v1/licenses/activate` | POST | Public (Client) | Activate license & issue `signedLease` |
+| `/v1/licenses/floating/heartbeat` | POST | Public (Client) | Renew floating seat heartbeat |
+| `/v1/licenses/floating/release` | POST | Public (Client) | Release floating seat |
+| `/v1/licenses/airgap/exchange` | POST | Public (Client) | Exchange `TAUT-REQ` for `TAUT-RES` |
+| `/v1/metering/sync` | POST | Public (Client) | Sync local-first usage metering & deduct credit wallet |
+| `/v1/checkout/session` | POST | Public | Create checkout session (`xendit`, `mayar`, `stripe`, or sandbox) |
+| `/v1/checkout/complete` | POST | Public | Complete sandbox checkout (`TERTAUT_SANDBOX_MODE=true`) |
+| `/v1/webhooks/{provider}/{app_id}` | POST | HMAC / Signature | Payment webhook (`mayar`, `xendit`, `midtrans`, `stripe`, `polar`, `paddle`, `creem`) |
+| `/v1/releases/{app_id}/check` | GET | Public (Client) | Maintenance-gated update check |
+| `/proxy/{ecosystem}/{app_id}/*` | GET / HEAD | License Bearer/Basic | License-gated package proxy (`npm`, `cargo`, `composer`, `docker`, `github`) |
+
+---
+
+## 4. Security & Legal Governance
+
+- **Company Name**: PT RETAS LINTAS BATAS
+- **Registered Address**: Kabupaten Sumenep, Jawa Timur, Indonesia (Geo: -7.0167, 113.8667)
+- **Contact Email**: legal@tertaut.com / retaslintasbatas@gmail.com
+- **Customer Support**: support@tertaut.com
+- **Data Protection**: Full compliance with Indonesia's UU Pelindungan Data Pribadi (UU PDP No. 27/2022).
+- **Google API Services Compliance**: Limited Use Requirements strictly upheld; Google user data is never used to train generalized AI models or sold to third-party data brokers.

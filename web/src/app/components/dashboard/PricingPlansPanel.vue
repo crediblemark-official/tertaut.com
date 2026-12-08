@@ -40,42 +40,44 @@ onMounted(loadAll);
 </script>
 
 <template>
-  <section class="divide-y divide-slate-200 bg-surface">
-    <!-- KPI Rail -->
-    <div
-      class="flex snap-x snap-mandatory overflow-x-auto divide-x divide-slate-200 sm:grid sm:grid-cols-3 sm:overflow-visible"
-    >
-      <div class="min-w-[60%] shrink-0 snap-start p-4 sm:min-w-0 lg:p-5">
-        <div class="font-mono text-[11px] font-bold uppercase tracking-wider text-slate-600">
+  <section class="divide-y-2 divide-slate-950 bg-slate-100/60">
+    <!-- 3-Card Bento KPI Grid -->
+    <div class="grid grid-cols-1 gap-4 p-4 sm:grid-cols-3 lg:p-6">
+      <div class="border-2 border-slate-950 bg-surface p-4 wa-cta-offset">
+        <div class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
           Paket Harga Aktif (SKU)
         </div>
-        <div class="mt-1.5 font-mono text-2xl font-extrabold tabular-nums text-slate-950">
+        <div class="mt-2 font-mono text-2xl font-extrabold tabular-nums text-slate-950 sm:text-3xl">
           {{ prices.length }}
         </div>
-        <div class="mt-1 text-xs text-slate-600">Dual-currency IDR &amp; USD</div>
+        <div class="mt-1.5 font-mono text-[11px] text-slate-600">Dual-currency IDR &amp; USD</div>
       </div>
 
-      <div class="min-w-[60%] shrink-0 snap-start p-4 sm:min-w-0 lg:p-5">
-        <div class="font-mono text-[11px] font-bold uppercase tracking-wider text-slate-600">
+      <div class="border-2 border-slate-950 bg-surface p-4 wa-cta-offset">
+        <div class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
           Kupon Diskon Aktif
         </div>
-        <div class="mt-1.5 font-mono text-2xl font-extrabold tabular-nums text-slate-950">
+        <div class="mt-2 font-mono text-2xl font-extrabold tabular-nums text-slate-950 sm:text-3xl">
           {{ coupons.length }}
         </div>
-        <div class="mt-1 text-xs text-slate-600">Promo &amp; Purchasing Power Parity</div>
+        <div class="mt-1.5 font-mono text-[11px] text-slate-600">
+          Promo &amp; Purchasing Power Parity
+        </div>
       </div>
 
       <div
-        class="flex min-w-[70%] shrink-0 snap-start flex-col justify-between gap-2 p-4 sm:min-w-0 lg:p-5"
+        class="flex flex-col justify-between gap-2 border-2 border-slate-950 bg-amber-300 p-4 wa-cta-offset"
       >
         <div>
-          <div class="font-mono text-[11px] font-bold uppercase tracking-wider text-slate-600">
+          <div class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-950">
             Hosted Checkout
           </div>
-          <p class="mt-1 truncate font-mono text-xs text-slate-600">/pay/?app={{ appId }}</p>
+          <p class="mt-1 truncate font-mono text-xs font-bold text-slate-900">
+            /pay/?app={{ appId }}
+          </p>
         </div>
         <a :href="`/pay/?app=${encodeURIComponent(appId)}`" target="_blank">
-          <AppButton block size="sm">
+          <AppButton block size="sm" variant="primary">
             <span>Buka Checkout</span>
             <AppIcon name="arrow-right" :size="14" />
           </AppButton>

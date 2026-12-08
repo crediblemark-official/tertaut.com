@@ -91,7 +91,7 @@ Dokumentasi endpoint REST **Tertaut v3.0** (`crates/tertaut-server`) untuk otoma
 ### 1. Terbitkan Lisensi dari Backend (S2S)
 
 ```bash
-curl -X POST https://api.tertaut.id/v1/licenses/issue \
+curl -X POST https://api.tertaut.com/v1/licenses/issue \
   -H "Authorization: Bearer $TERTAUT_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
@@ -105,7 +105,7 @@ curl -X POST https://api.tertaut.id/v1/licenses/issue \
 ### 2. Aktivasi Klien & Ambil Signed Lease Ed25519
 
 ```bash
-curl -X POST https://api.tertaut.id/v1/licenses/activate \
+curl -X POST https://api.tertaut.com/v1/licenses/activate \
   -H "Content-Type: application/json" \
   -d '{
     "licenseKey": "TT-A1B2-C3D4-E5F6",
@@ -118,5 +118,5 @@ curl -X POST https://api.tertaut.id/v1/licenses/activate \
 ### 3. Cek Pembaruan Aplikasi (Releases & Updater)
 
 ```bash
-curl "https://api.tertaut.id/v1/releases/app_studio_pro/check?platform=windows&currentVersion=1.0.0&licenseKey=TT-A1B2-C3D4-E5F6"
+curl "https://api.tertaut.com/v1/releases/app_studio_pro/check?platform=windows&currentVersion=1.0.0&licenseKey=TT-A1B2-C3D4-E5F6"
 ```

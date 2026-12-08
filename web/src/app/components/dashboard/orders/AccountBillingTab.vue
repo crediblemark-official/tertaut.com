@@ -55,7 +55,7 @@ function formatGb(bytes?: number): string {
 </script>
 
 <template>
-  <div class="divide-y divide-slate-200 bg-surface">
+  <div class="divide-y-2 divide-slate-950 bg-slate-100/60">
     <!-- Account Status Strip -->
     <div
       class="flex flex-wrap items-center justify-between gap-3 bg-slate-950 px-4 py-3 text-white lg:px-6"
@@ -73,36 +73,40 @@ function formatGb(bytes?: number): string {
       >
     </div>
 
-    <!-- 3-Axis Monetization Summary Strip -->
-    <div
-      class="grid grid-cols-1 divide-y divide-slate-200 bg-slate-50/70 text-xs md:grid-cols-3 md:divide-x md:divide-y-0"
-    >
-      <div class="p-4 lg:px-6">
-        <p class="font-bold uppercase tracking-wider text-slate-500">1. Managed MoR Fee</p>
-        <p class="mt-1 font-mono text-sm font-bold text-slate-950">
+    <!-- 3-Axis Monetization Bento Cards -->
+    <div class="grid grid-cols-1 gap-4 p-4 text-xs md:grid-cols-3 lg:p-6">
+      <div class="border-2 border-slate-950 bg-surface p-4 wa-cta-offset">
+        <p class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
+          1. Managed MoR Fee
+        </p>
+        <p class="mt-2 font-mono text-lg font-extrabold text-slate-950">
           {{ Number(props.accountPlan?.morPricing?.platformFeePct ?? 3).toFixed(1) }}% Platform Fee
         </p>
-        <p class="mt-0.5 text-slate-500">
+        <p class="mt-1 text-slate-600">
           Di atas biaya riil PSP (QRIS/VA/Stripe). 0% mulai Indie Pro.
         </p>
       </div>
-      <div class="p-4 lg:px-6">
-        <p class="font-bold uppercase tracking-wider text-slate-500">2. Aktivasi &amp; Customers</p>
-        <p class="mt-1 font-mono text-sm font-bold text-slate-950">
+      <div class="border-2 border-slate-950 bg-surface p-4 wa-cta-offset">
+        <p class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
+          2. Aktivasi &amp; Customers
+        </p>
+        <p class="mt-2 font-mono text-lg font-extrabold text-slate-950">
           {{ props.accountPlan?.usage?.activeActivations ?? 0 }} HWID ·
           {{ props.accountPlan?.usage?.activeCustomers ?? 0 }} Customers
         </p>
-        <p class="mt-0.5 text-slate-500">
+        <p class="mt-1 text-slate-600">
           Batas tier: {{ props.accountPlan?.usage?.maxActiveActivations ?? "Unlimited" }}
         </p>
       </div>
-      <div class="p-4 lg:px-6">
-        <p class="font-bold uppercase tracking-wider text-slate-500">3. Distribution Bandwidth</p>
-        <p class="mt-1 font-mono text-sm font-bold text-slate-950">
+      <div class="border-2 border-slate-950 bg-surface p-4 wa-cta-offset">
+        <p class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
+          3. Distribution Bandwidth
+        </p>
+        <p class="mt-2 font-mono text-lg font-extrabold text-slate-950">
           {{ formatGb(props.accountPlan?.usage?.distributionBytesUsed) }} /
           {{ formatGb(props.accountPlan?.usage?.distributionLimitBytes) }}
         </p>
-        <p class="mt-0.5 text-slate-500">
+        <p class="mt-1 text-slate-600">
           Package Proxy &amp; Releases (Add-on: +{{
             props.accountPlan?.usage?.distributionAddonGb ?? 0
           }}
@@ -111,28 +115,29 @@ function formatGb(bytes?: number): string {
       </div>
     </div>
 
-    <!-- 5-Column Hairline Plan Grid -->
-    <div
-      class="grid grid-cols-1 divide-y divide-slate-200 sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-5"
-    >
+    <!-- 5-Column Neo-Brutalist Plan Grid (no orphan card on tablet) -->
+    <div class="grid grid-cols-1 gap-4 p-4 sm:grid-cols-6 lg:grid-cols-5 lg:p-6">
       <div
-        v-for="p in plans"
+        v-for="(p, idx) in plans"
         :key="p.id"
-        class="flex flex-col justify-between p-5 text-xs transition"
-        :class="props.accountPlan?.planTier === p.id ? 'bg-amber-50/60' : 'bg-surface'"
+        class="flex flex-col justify-between border-2 border-slate-950 p-4 text-xs wa-cta-offset transition"
+        :class="[
+          idx < 3 ? 'sm:col-span-2 lg:col-span-1' : 'sm:col-span-3 lg:col-span-1',
+          props.accountPlan?.planTier === p.id ? 'bg-amber-300' : 'bg-surface',
+        ]"
       >
         <div>
           <div class="flex items-center justify-between gap-2">
-            <span class="text-sm font-bold text-slate-950">{{ p.label }}</span>
-            <span class="font-mono font-bold text-slate-950">{{ p.price }}</span>
+            <span class="text-sm font-extrabold text-slate-950">{{ p.label }}</span>
+            <span class="font-mono font-extrabold text-slate-950">{{ p.price }}</span>
           </div>
-          <p class="mt-1.5 text-xs leading-relaxed text-slate-600">{{ p.limit }}</p>
+          <p class="mt-2 text-xs leading-relaxed text-slate-800">{{ p.limit }}</p>
         </div>
         <AppButton
           class="mt-5"
           block
           size="sm"
-          :variant="props.accountPlan?.planTier === p.id ? 'accent' : 'secondary'"
+          :variant="props.accountPlan?.planTier === p.id ? 'primary' : 'secondary'"
           :disabled="switchingPlan || props.accountPlan?.planTier === p.id"
           @click="emit('selectPlan', p.id)"
         >
@@ -142,21 +147,27 @@ function formatGb(bytes?: number): string {
     </div>
 
     <!-- Account Info Rows -->
-    <div class="divide-y divide-slate-200 text-xs">
-      <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-4 lg:px-6">
-        <div>
-          <div class="font-bold text-slate-950">Email Akun Control Plane</div>
-          <div class="mt-0.5 font-mono text-slate-600">{{ userEmail || "Vendor Workspace" }}</div>
+    <div class="p-4 lg:p-6">
+      <div
+        class="divide-y-2 divide-slate-950 border-2 border-slate-950 bg-surface text-xs wa-cta-offset"
+      >
+        <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-4">
+          <div>
+            <div class="font-extrabold text-slate-950">Email Akun Control Plane</div>
+            <div class="mt-0.5 font-mono text-slate-600">{{ userEmail || "Vendor Workspace" }}</div>
+          </div>
+          <AppBadge :tone="emailVerified ? 'success' : 'warning'">
+            {{ emailVerified ? "TERVERIFIKASI" : "BELUM VERIFIKASI" }}
+          </AppBadge>
         </div>
-        <AppBadge :tone="emailVerified ? 'success' : 'warning'">
-          {{ emailVerified ? "TERVERIFIKASI" : "BELUM VERIFIKASI" }}
-        </AppBadge>
-      </div>
-      <div class="px-4 py-4 lg:px-6">
-        <div class="font-bold text-slate-950">Autentikasi Control Plane &amp; Data Plane</div>
-        <div class="mt-0.5 font-mono text-slate-600">
-          Session Cookie (Dashboard) · Per-Product S2S API Key (Server Backend) · Ed25519 Signed
-          Lease (Client Offline)
+        <div class="px-4 py-4">
+          <div class="font-extrabold text-slate-950">
+            Autentikasi Control Plane &amp; Data Plane
+          </div>
+          <div class="mt-0.5 font-mono text-slate-600">
+            Session Cookie (Dashboard) · Per-Product S2S API Key (Server Backend) · Ed25519 Signed
+            Lease (Client Offline)
+          </div>
         </div>
       </div>
     </div>

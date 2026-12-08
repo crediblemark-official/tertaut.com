@@ -76,9 +76,9 @@ async function copyResponseToken() {
 </script>
 
 <template>
-  <div class="grid divide-y divide-slate-200 bg-surface lg:grid-cols-12 lg:divide-x lg:divide-y-0">
+  <div class="grid grid-cols-1 gap-6 bg-slate-100/60 p-4 lg:grid-cols-12 lg:p-6">
     <!-- Left: Ed25519 Key & Rotation -->
-    <section class="space-y-5 p-4 lg:col-span-5 lg:p-6">
+    <section class="space-y-5 border-2 border-slate-950 bg-surface p-5 wa-cta-offset lg:col-span-5">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="flex items-center gap-2 text-sm font-bold text-slate-950">
           <AppIcon name="key" :size="15" />
@@ -97,7 +97,7 @@ async function copyResponseToken() {
             <span>Salin</span>
           </AppButton>
         </div>
-        <div class="rounded-none border border-slate-200 bg-slate-50 p-3">
+        <div class="rounded-none border-2 border-slate-950 bg-slate-50 p-3">
           <code
             class="block break-all font-mono text-xs font-semibold leading-relaxed text-slate-900"
           >
@@ -106,7 +106,7 @@ async function copyResponseToken() {
         </div>
       </div>
 
-      <div class="space-y-3 border-t border-slate-200 pt-4 text-xs">
+      <div class="space-y-3 border-t-2 border-slate-950 pt-4 text-xs">
         <div>
           <p class="font-bold text-slate-950">Rotasi Pasangan Kunci Ed25519</p>
           <p class="mt-0.5 text-slate-600">
@@ -138,7 +138,7 @@ async function copyResponseToken() {
     </section>
 
     <!-- Right: Air-Gapped Challenge-Response -->
-    <section class="space-y-4 p-4 lg:col-span-7 lg:p-6">
+    <section class="space-y-4 border-2 border-slate-950 bg-surface p-5 wa-cta-offset lg:col-span-7">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="flex items-center gap-2 text-sm font-bold text-slate-950">
           <AppIcon name="shield" :size="15" />

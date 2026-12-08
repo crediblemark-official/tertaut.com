@@ -71,59 +71,6 @@ func ActivateLicense(baseURL, licenseKey, hwidHash, deviceName string) (string, 
 	return string(body), nil
 }
 
-// GetCustomerInfo fetches the Customer 360 entitlement profile via /v1/customers/{emailOrId}/entitlements.
-func GetCustomerInfo(baseURL, apiKey, emailOrID string) (string, error) {
-	endpoint := strings.TrimRight(baseURL, "/") + "/v1/customers/" + url.PathEscape(strings.TrimSpace(emailOrID)) + "/entitlements"
-	req, err := http.NewRequest(http.MethodGet, endpoint, nil)
-	if err != nil {
-		return "", err
-	}
-	req.Header.Set("x-tertaut-api-key", strings.TrimSpace(apiKey))
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", err
-	}
-	if resp.StatusCode >= 400 {
-		return "", fmt.Errorf("tertaut customer error (%d): %s", resp.StatusCode, string(body))
-	}
-	return string(body), nil
-}
-
-// IsEntitlementActive checks whether an entitlement key is ACTIVE or GRACE_PERIOD in a Customer 360 JSON response.
-func IsEntitlementActive(customerInfoJSON, entitlementKey string) (bool, error) {
-	var parsed struct {
-		Entitlements []struct {
-			Key    string `json:"key"`
-			Status string `json:"status"`
-		} `json:"entitlements"`
-	}
-	if err := json.Unmarshal([]byte(customerInfoJSON), &parsed); err != nil {
-		return false, err
-	}
-	target := strings.TrimSpace(entitlementKey)
-	for _, e := range parsed.Entitlements {
-		if strings.EqualFold(strings.TrimSpace(e.Key), target) &&
-			(e.Status == "ACTIVE" || e.Status == "GRACE_PERIOD") {
-			return true, nil
-		}
-	}
-	return false, nil
-}
-
-// HasEntitlement fetches Customer 360 info and checks whether entitlementKey is active.
-func HasEntitlement(baseURL, apiKey, emailOrID, entitlementKey string) (bool, error) {
-	raw, err := GetCustomerInfo(baseURL, apiKey, emailOrID)
-	if err != nil {
-		return false, err
-	}
-	return IsEntitlementActive(raw, entitlementKey)
-}
-
 // SyncMetering sends local-first usage metering events to /v1/metering/sync.
 func SyncMetering(baseURL string, batchPayload any) (string, error) {
 	payload, err := json.Marshal(batchPayload)

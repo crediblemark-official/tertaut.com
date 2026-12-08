@@ -49,6 +49,7 @@ pub struct UpsertSamlConfigReq {
     idp_sso_url: String,
     idp_certificate_pem: String,
     enabled: Option<bool>,
+    allowed_domains: Option<Vec<String>>,
 }
 
 pub async fn handle_get_saml_config(
@@ -57,7 +58,7 @@ pub async fn handle_get_saml_config(
 ) -> Result<Json<Value>, AppError> {
     let builder_id = resolve_builder_id(&state.db, &session).await?;
     let row = sqlx::query(
-        "SELECT idp_entity_id, idp_sso_url, idp_certificate_pem, enabled, updated_at FROM saml_configs WHERE builder_id = $1 LIMIT 1",
+        "SELECT idp_entity_id, idp_sso_url, idp_certificate_pem, enabled, allowed_domains, updated_at FROM saml_configs WHERE builder_id = $1 LIMIT 1",
     )
     .bind(builder_id)
     .fetch_optional(&state.db)
@@ -70,6 +71,7 @@ pub async fn handle_get_saml_config(
             "idpSsoUrl": r.get::<String, _>("idp_sso_url"),
             "idpCertificatePem": r.get::<String, _>("idp_certificate_pem"),
             "enabled": r.get::<bool, _>("enabled"),
+            "allowedDomains": r.get::<Vec<String>, _>("allowed_domains"),
             "updatedAt": r.get::<DateTime<Utc>, _>("updated_at"),
         })
     });
@@ -685,7 +687,7 @@ pub async fn handle_saml_acs_callback(
     let (root, assertion, issuer) = parse_and_extract_saml_metadata(&doc)?;
 
     let saml_row = sqlx::query(
-        "SELECT builder_id, idp_certificate_pem FROM saml_configs WHERE idp_entity_id = $1 AND enabled = TRUE LIMIT 1",
+        "SELECT builder_id, idp_certificate_pem, allowed_domains FROM saml_configs WHERE idp_entity_id = $1 AND enabled = TRUE LIMIT 1",
     )
     .bind(&issuer)
     .fetch_optional(&state.db)
@@ -694,6 +696,7 @@ pub async fn handle_saml_acs_callback(
 
     let builder_id: Uuid = saml_row.get("builder_id");
     let cert_pem: String = saml_row.get("idp_certificate_pem");
+    let allowed_domains: Vec<String> = saml_row.get("allowed_domains");
     if cert_pem.trim().is_empty() {
         return Err(AppError::Unauthorized(
             "SAML IdP certificate belum dikonfigurasi".into(),
@@ -749,6 +752,56 @@ pub async fn handle_saml_acs_callback(
         return Err(AppError::Forbidden(
             "akun dinonaktifkan melalui SCIM".into(),
         ));
+    }
+
+    // Prevent cross-tenant account takeover: require NameID to be either
+    // provisioned in this builder's SCIM directory OR match an allowed domain
+    // (explicitly configured or the builder's own email domain), and never
+    // belong to a different builder's primary email.
+    let other_builder: Option<Uuid> = sqlx::query_scalar(
+        "SELECT id FROM builders WHERE LOWER(email) = LOWER($1) AND id <> $2 LIMIT 1",
+    )
+    .bind(&verified.name_id)
+    .bind(builder_id)
+    .fetch_optional(&state.db)
+    .await?;
+    if other_builder.is_some() {
+        return Err(AppError::Forbidden(
+            "email SAML terdaftar pada tenant lain".into(),
+        ));
+    }
+
+    if scim_active != Some(true) {
+        let name_domain = verified
+            .name_id
+            .split('@')
+            .nth(1)
+            .map(|d| d.trim().to_ascii_lowercase())
+            .filter(|d| !d.is_empty())
+            .ok_or_else(|| AppError::Unauthorized("SAML NameID harus berupa email valid".into()))?;
+
+        let domain_allowed = if !allowed_domains.is_empty() {
+            allowed_domains
+                .iter()
+                .any(|d| d.trim().eq_ignore_ascii_case(&name_domain))
+        } else {
+            let builder_email: Option<String> =
+                sqlx::query_scalar("SELECT email FROM builders WHERE id = $1 LIMIT 1")
+                    .bind(builder_id)
+                    .fetch_optional(&state.db)
+                    .await?;
+            builder_email
+                .as_deref()
+                .and_then(|e| e.split('@').nth(1))
+                .map(|d| d.trim().eq_ignore_ascii_case(&name_domain))
+                .unwrap_or(false)
+        };
+
+        if !domain_allowed {
+            return Err(AppError::Forbidden(
+                "domain email SAML tidak diizinkan untuk tenant ini".into(),
+            ));
+        }
     }
 
     let user_id =
@@ -823,15 +876,24 @@ pub async fn handle_upsert_saml_config(
         })?;
     }
 
+    let normalized_domains: Vec<String> = req
+        .allowed_domains
+        .unwrap_or_default()
+        .into_iter()
+        .map(|d| d.trim().trim_start_matches('@').to_ascii_lowercase())
+        .filter(|d| !d.is_empty())
+        .collect();
+
     sqlx::query(
         r#"
-        INSERT INTO saml_configs (builder_id, idp_entity_id, idp_sso_url, idp_certificate_pem, enabled, updated_at)
-        VALUES ($1, $2, $3, $4, $5, NOW())
+        INSERT INTO saml_configs (builder_id, idp_entity_id, idp_sso_url, idp_certificate_pem, enabled, allowed_domains, updated_at)
+        VALUES ($1, $2, $3, $4, $5, $6, NOW())
         ON CONFLICT (builder_id) DO UPDATE
         SET idp_entity_id = EXCLUDED.idp_entity_id,
             idp_sso_url = EXCLUDED.idp_sso_url,
             idp_certificate_pem = EXCLUDED.idp_certificate_pem,
             enabled = EXCLUDED.enabled,
+            allowed_domains = EXCLUDED.allowed_domains,
             updated_at = NOW()
         "#,
     )
@@ -840,6 +902,7 @@ pub async fn handle_upsert_saml_config(
     .bind(req.idp_sso_url.trim())
     .bind(cert_trimmed)
     .bind(req.enabled.unwrap_or(false))
+    .bind(&normalized_domains)
     .execute(&state.db)
     .await?;
 

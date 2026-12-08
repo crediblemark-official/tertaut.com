@@ -10,25 +10,30 @@ import DashboardMobileNav from "../components/dashboard/shell/DashboardMobileNav
 import DashboardSidebar from "../components/dashboard/shell/DashboardSidebar.vue";
 import NewProductSheet from "../components/dashboard/shell/NewProductSheet.vue";
 import ProductWorkspaceBody from "../components/dashboard/shell/ProductWorkspaceBody.vue";
+import NavStatusIcon from "../components/dashboard/shell/NavStatusIcon.vue";
+import WorkspaceStatusBar from "../components/dashboard/shell/WorkspaceStatusBar.vue";
 import { useDashboardState } from "../composables/useDashboardState";
+import { useI18n } from "../composables/useI18n";
 import { WS_NAV_ITEMS } from "../lib/dashboardNav";
 
 const state = useDashboardState();
+const { t } = useI18n();
 
 const showIssueModal = ref(false);
 const headerTitle = computed(() => {
   if (state.context.value === "product" && state.selectedProduct.value) {
-    const tab = WS_NAV_ITEMS.find((t) => t.id === state.activeWsTab.value)?.label || "Workspace";
-    return `${state.selectedProduct.value.name} · ${tab}`;
+    const item = WS_NAV_ITEMS.find((tab) => tab.id === state.activeWsTab.value);
+    const tabLabel = item?.labelKey ? t(item.labelKey) : item?.label || "Workspace";
+    return `${state.selectedProduct.value.name} · ${tabLabel}`;
   }
-  const map = {
-    products: "Produk",
-    customers: "Customers & Pesanan",
-    payout: "Payout & Tax",
-    gateways: "Payment Gateways",
-    account: "Akun & Billing",
+  const map: Record<string, string> = {
+    products: t("nav.products"),
+    customers: t("nav.customers"),
+    payout: t("nav.payout"),
+    gateways: t("nav.gateways"),
+    account: t("nav.account"),
   };
-  return map[state.activeGlobalTab.value];
+  return map[state.activeGlobalTab.value] || t("nav.products");
 });
 </script>
 
@@ -80,7 +85,11 @@ const headerTitle = computed(() => {
           @backProducts="state.switchGlobal('products')"
         />
 
-        <main class="min-w-0 flex-1 divide-y divide-slate-200 pb-20 lg:pb-8">
+        <main class="min-w-0 flex-1 divide-y-2 divide-slate-950 pb-4 lg:pb-6">
+          <WorkspaceStatusBar
+            :engineHealth="state.engineHealth.value"
+            :userEmail="state.session.value.data?.user?.email || ''"
+          />
           <div
             v-if="state.createdApiKeyReveal.value"
             class="border-b border-amber-200 bg-amber-50 px-4 py-4 text-xs lg:px-6"
@@ -212,6 +221,27 @@ const headerTitle = computed(() => {
             "
           />
         </main>
+
+        <footer
+          v-if="state.context.value === 'product'"
+          class="border-t-2 border-slate-950 bg-surface px-4 py-2.5 pb-[calc(4.25rem+env(safe-area-inset-bottom))] font-mono text-[11px] text-slate-700 lg:sticky lg:bottom-0 lg:z-20 lg:px-6 lg:py-2.5"
+        >
+          <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <span class="font-extrabold uppercase text-slate-950">Keterangan:</span>
+            <span class="inline-flex items-center gap-1.5">
+              <NavStatusIcon badge="OPSIONAL" />
+              <span>Opsional — Fitur tambahan sesuai kebutuhan produk</span>
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <NavStatusIcon badge="BETA" />
+              <span>Beta — Fitur aktif dalam penyempurnaan</span>
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <NavStatusIcon badge="LAB" />
+              <span>Lab — Eksperimental enterprise</span>
+            </span>
+          </div>
+        </footer>
       </div>
     </div>
 

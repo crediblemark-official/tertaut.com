@@ -1,11 +1,19 @@
 <script setup lang="ts">
-import AppBadge from "../../common/AppBadge.vue";
+import { useI18n } from "../../../composables/useI18n";
 import AppIcon from "../../AppIcon.vue";
+import NavStatusIcon from "./NavStatusIcon.vue";
 
+const { t } = useI18n();
 type AppIconName = InstanceType<typeof AppIcon>["$props"]["name"];
 
 defineProps<{
-  tabs: ReadonlyArray<{ id: string; label: string; icon?: string; badge?: string | number }>;
+  tabs: ReadonlyArray<{
+    id: string;
+    label: string;
+    labelKey?: string;
+    icon?: string;
+    badge?: string | number;
+  }>;
   activeId: string;
   badgeTone?: "warning" | "studio";
   inline?: boolean;
@@ -20,8 +28,8 @@ const emit = defineEmits<{
   <div
     :class="
       inline
-        ? 'flex shrink-0 snap-x snap-mandatory items-stretch gap-3 overflow-x-auto px-4 lg:px-6'
-        : 'flex snap-x snap-mandatory items-stretch gap-3 overflow-x-auto border-b border-slate-950 bg-slate-50 px-4 lg:px-6'
+        ? 'flex shrink-0 snap-x snap-mandatory items-center gap-2 overflow-x-auto px-4 py-2 lg:px-6'
+        : 'flex snap-x snap-mandatory items-center gap-2 overflow-x-auto border-b-2 border-slate-950 bg-slate-100 px-4 py-2 lg:px-6'
     "
   >
     <button
@@ -31,15 +39,15 @@ const emit = defineEmits<{
       :aria-current="activeId === sub.id ? 'page' : undefined"
       :class="
         activeId === sub.id
-          ? 'font-extrabold text-slate-950 underline decoration-amber-500 decoration-2 underline-offset-4'
-          : 'font-medium text-slate-600 hover:text-slate-950'
+          ? 'border-2 border-slate-950 bg-amber-400 font-extrabold text-slate-950 wa-btn-neo'
+          : 'border-2 border-transparent font-semibold text-slate-700 hover:border-slate-950 hover:bg-surface hover:text-slate-950'
       "
-      class="inline-flex min-h-[44px] shrink-0 snap-start items-center gap-1.5 px-1.5 text-xs transition-colors"
+      class="inline-flex min-h-[38px] shrink-0 snap-start items-center gap-1.5 px-3 text-xs transition sm:min-h-[34px]"
       @click="emit('select', sub.id)"
     >
       <AppIcon v-if="sub.icon" :name="sub.icon as AppIconName" :size="13" />
-      <span>{{ sub.label }}</span>
-      <AppBadge v-if="sub.badge" :tone="badgeTone || 'warning'">{{ sub.badge }}</AppBadge>
+      <span>{{ sub.labelKey ? t(sub.labelKey) : sub.label }}</span>
+      <NavStatusIcon v-if="sub.badge" :badge="sub.badge" />
     </button>
   </div>
 </template>

@@ -4,9 +4,9 @@ import PublicLayout from "../layouts/PublicLayout.astro";
 
 <PublicLayout>
   <!-- Hero -->
-  <section class="w-full border-b border-slate-200 px-0 sm:px-6 lg:px-8">
+  <section class="w-full border-b-2 border-slate-950 px-0 sm:px-6 lg:px-8">
     <div class="wa-rail grid gap-10 px-4 py-14 sm:px-6 sm:py-20 lg:grid-cols-12 lg:items-center">
-      <div class="lg:col-span-7">
+      <div class="min-w-0 lg:col-span-7">
         <p class="font-mono text-xs font-semibold uppercase tracking-widest text-amber-700">
           Ed25519 Offline-First · Rust Core · Lokal &amp; Global
         </p>
@@ -19,21 +19,21 @@ import PublicLayout from "../layouts/PublicLayout.astro";
         <div class="mt-8 flex flex-wrap gap-3">
           <a
             href="/dashboard/"
-            class="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-slate-950 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition-all duration-150 hover:bg-slate-800 active:scale-[0.98]"
+            class="inline-flex min-h-[44px] items-center justify-center rounded-none border-2 border-slate-950 bg-slate-950 px-5 py-2.5 text-sm font-bold text-white wa-btn-neo-dark transition hover:bg-slate-900"
           >
             Mulai Gratis (250 Aktivasi)
           </a>
           <a
             href="/tools/"
-            class="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-slate-300 bg-surface px-5 py-2.5 text-sm font-semibold text-slate-900 shadow-xs transition-all duration-150 hover:bg-slate-50 active:scale-[0.98]"
+            class="inline-flex min-h-[44px] items-center justify-center rounded-none border-2 border-slate-950 bg-surface px-5 py-2.5 text-sm font-bold text-slate-950 wa-btn-neo transition hover:bg-slate-50"
           >
             Coba Ed25519 Tools
           </a>
         </div>
       </div>
 
-      <div class="lg:col-span-5">
-        <div class="overflow-hidden rounded-lg border border-slate-800 bg-slate-950 shadow-sm">
+      <div class="min-w-0 lg:col-span-5">
+        <div class="overflow-hidden rounded-none border-2 border-slate-950 bg-slate-950 wa-cta-offset">
           <div class="flex items-center justify-between border-b border-slate-800 px-4 py-2.5 text-xs text-slate-400">
             <span class="font-mono">src/main.rs — tertaut-sdk</span>
             <span class="font-mono text-amber-400">&lt;1 ms offline</span>
@@ -54,8 +54,8 @@ let verified = client.verify_offline(&amp;lease, Some(hwid), None)?;</code></pre
   </section>
 
   <!-- Core Pillars (Hairline Grid) -->
-  <section class="w-full border-b border-slate-200 bg-surface px-0 sm:px-6 lg:px-8">
-    <div class="wa-rail grid divide-y divide-slate-200 md:grid-cols-3 md:divide-x md:divide-y-0">
+  <section class="w-full border-b-2 border-slate-950 bg-surface px-0 sm:px-6 lg:px-8">
+    <div class="wa-rail grid divide-y-2 divide-slate-950 md:grid-cols-3 md:divide-x-2 md:divide-y-0">
       <div class="px-4 py-8 sm:px-6 sm:py-12">
         <p class="font-mono text-xs font-semibold text-amber-700">01 / OFFLINE &amp; AIR-GAPPED</p>
         <h2 class="mt-2 text-lg font-extrabold tracking-tight text-slate-950">Ed25519 Lease + HWID Deterministik</h2>
@@ -81,7 +81,7 @@ let verified = client.verify_offline(&amp;lease, Some(hwid), None)?;</code></pre
   </section>
 
   <!-- Multi-Ecosystem Quickstart -->
-  <section class="w-full border-b border-slate-200 px-0 sm:px-6 lg:px-8">
+  <section class="w-full border-b-2 border-slate-950 px-0 sm:px-6 lg:px-8">
     <div class="wa-rail px-4 py-12 sm:px-6 sm:py-16">
       <div class="max-w-2xl">
         <p class="font-mono text-xs font-semibold uppercase tracking-widest text-amber-700">
@@ -92,8 +92,8 @@ let verified = client.verify_offline(&amp;lease, Some(hwid), None)?;</code></pre
         </h2>
       </div>
       <div class="mt-8 grid gap-6 md:grid-cols-2">
-        <div class="overflow-hidden rounded-lg border border-slate-200 bg-surface">
-          <div class="border-b border-slate-200 bg-slate-50 px-4 py-2.5 font-mono text-xs font-semibold text-slate-700">
+        <div class="min-w-0 overflow-hidden rounded-none border-2 border-slate-950 bg-surface wa-cta-offset">
+          <div class="border-b-2 border-slate-950 bg-slate-50 px-4 py-2.5 font-mono text-xs font-bold text-slate-950">
             TypeScript / Node / Electron — @tertaut/sdk
           </div>
           <pre class="overflow-x-auto bg-slate-950 p-4 font-mono text-xs leading-relaxed text-slate-200"><code>import &#123; verifyEd25519LeaseOffline &#125; from "@tertaut/sdk";
@@ -104,8 +104,8 @@ const res = await verifyEd25519LeaseOffline(lease, &#123;
 &#125;);
 if (!res.valid) throw new Error(res.reason);</code></pre>
         </div>
-        <div class="overflow-hidden rounded-lg border border-slate-200 bg-surface">
-          <div class="border-b border-slate-200 bg-slate-50 px-4 py-2.5 font-mono text-xs font-semibold text-slate-700">
+        <div class="min-w-0 overflow-hidden rounded-none border-2 border-slate-950 bg-surface wa-cta-offset">
+          <div class="border-b-2 border-slate-950 bg-slate-50 px-4 py-2.5 font-mono text-xs font-bold text-slate-950">
             License-Gated Package Proxy — npm / Cargo / Docker
           </div>
           <pre class="overflow-x-auto bg-slate-950 p-4 font-mono text-xs leading-relaxed text-slate-200"><code># .npmrc pelanggan komersial

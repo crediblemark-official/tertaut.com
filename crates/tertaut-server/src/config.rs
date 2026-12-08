@@ -21,6 +21,7 @@ pub struct Config {
     pub sandbox_mode: bool,
     pub is_production: bool,
     pub cors_allowed_origins: Vec<String>,
+    pub admin_emails: Vec<String>,
 }
 
 impl Config {
@@ -88,6 +89,17 @@ impl Config {
             cors_allowed_origins.push(base_origin);
         }
 
+        let admin_emails: Vec<String> = env::var("ADMIN_EMAILS")
+            .or_else(|_| env::var("ADMIN_EMAIL"))
+            .ok()
+            .map(|raw| {
+                raw.split(',')
+                    .map(|s| s.trim().to_ascii_lowercase())
+                    .filter(|s| !s.is_empty())
+                    .collect()
+            })
+            .unwrap_or_default();
+
         Self {
             port: env::var("PORT")
                 .ok()
@@ -125,6 +137,7 @@ impl Config {
             sandbox_mode,
             is_production,
             cors_allowed_origins,
+            admin_emails,
         }
     }
 }

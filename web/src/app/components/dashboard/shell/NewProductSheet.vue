@@ -51,30 +51,36 @@ function onSubmit() {
 </script>
 
 <template>
-  <BottomSheet :open="open" title="Buat Produk Baru" @close="emit('close')">
+  <BottomSheet :open="open" title="Buat Produk Baru" maxWidth="lg" @close="emit('close')">
     <form @submit.prevent="onSubmit" class="space-y-4 p-5 text-sm">
-      <AppInput
-        id="np-name"
-        v-model="name"
-        label="Nama Produk / Aplikasi"
-        placeholder="Contoh: Studio Audio Pro"
-        required
-      />
-      <AppInput
-        id="np-slug"
-        v-model="slug"
-        label="Slug (Opsional)"
-        placeholder="studio-audio-pro"
-        mono
-      />
-      <div class="grid grid-cols-2 gap-3">
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <AppInput
+          id="np-name"
+          v-model="name"
+          label="Nama Produk / Aplikasi"
+          placeholder="Contoh: Studio Audio Pro"
+          required
+        />
+        <AppInput
+          id="np-slug"
+          v-model="slug"
+          label="Slug (Opsional)"
+          placeholder="studio-audio-pro"
+          mono
+        />
+      </div>
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <AppInput id="np-price" v-model="priceCents" type="number" label="Harga Default" mono />
         <div class="space-y-1.5">
-          <label for="np-cur" class="block text-xs font-semibold text-slate-700">Mata Uang</label>
+          <label
+            for="np-cur"
+            class="block font-mono text-[11px] font-bold uppercase tracking-wider text-slate-900"
+            >Mata Uang</label
+          >
           <select
             id="np-cur"
             v-model="currency"
-            class="min-h-[44px] w-full rounded-none border border-[1.5px] border-slate-950 bg-surface px-3 text-sm text-slate-950 focus:border-amber-600 focus:outline-none"
+            class="h-[44px] w-full rounded-none border-2 border-slate-950 bg-surface px-3 text-xs font-medium text-slate-950 focus:bg-amber-50/40 focus:outline-none"
           >
             <option value="IDR">IDR</option>
             <option value="USD">USD (cents)</option>
@@ -83,61 +89,72 @@ function onSubmit() {
       </div>
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div class="space-y-1.5">
-          <label for="np-type" class="block text-xs font-semibold text-slate-700"
+          <label
+            for="np-type"
+            class="block font-mono text-[11px] font-bold uppercase tracking-wider text-slate-900"
             >Tipe Produk</label
           >
           <select
             id="np-type"
             v-model="appType"
-            class="min-h-[44px] w-full rounded-none border border-[1.5px] border-slate-950 bg-surface px-3 text-sm text-slate-950 focus:border-amber-600 focus:outline-none"
+            class="h-[44px] w-full rounded-none border-2 border-slate-950 bg-surface px-3 text-xs font-medium text-slate-950 focus:bg-amber-50/40 focus:outline-none"
           >
             <option value="desktop_onprem">Desktop / Plugin / AI Lokal</option>
             <option value="saas_web">Web / SaaS / Self-Hosted</option>
           </select>
         </div>
         <div class="space-y-1.5">
-          <label for="np-mode" class="block text-xs font-semibold text-slate-700"
+          <label
+            for="np-mode"
+            class="block font-mono text-[11px] font-bold uppercase tracking-wider text-slate-900"
             >Model Akses</label
           >
           <select
             id="np-mode"
             v-model="productMode"
-            class="min-h-[44px] w-full rounded-none border border-[1.5px] border-slate-950 bg-surface px-3 text-sm text-slate-950 focus:border-amber-600 focus:outline-none"
+            class="h-[44px] w-full rounded-none border-2 border-slate-950 bg-surface px-3 text-xs font-medium text-slate-950 focus:bg-amber-50/40 focus:outline-none"
           >
-            <option value="hybrid">Hybrid (Entitlement + License)</option>
-            <option value="saas_entitlement">SaaS / Entitlement Only</option>
-            <option value="desktop_licensing">Desktop / Offline License</option>
+            <option value="hybrid">Hibrida (Akses + Lisensi)</option>
+            <option value="saas_entitlement">SaaS (Hak Akses Saja)</option>
+            <option value="desktop_licensing">Desktop (Lisensi Offline)</option>
           </select>
         </div>
       </div>
-      <div class="space-y-1.5">
-        <label for="np-track" class="block text-xs font-semibold text-slate-700"
-          >Jalur Pembayaran</label
-        >
-        <select
-          id="np-track"
-          v-model="billingTrack"
-          class="min-h-[44px] w-full rounded-none border border-[1.5px] border-slate-950 bg-surface px-3 text-sm text-slate-950 focus:border-amber-600 focus:outline-none"
-        >
-          <option value="managed_mor">Tertaut Managed MoR (/pay & Payout)</option>
-          <option value="byo_gateway">BYO Payment Webhook (Stripe / Mayar / Midtrans)</option>
-        </select>
-      </div>
-      <div class="space-y-1.5">
-        <span class="block text-xs font-semibold text-slate-700">Mulai Dengan</span>
-        <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div class="space-y-1.5">
           <label
-            class="flex items-center gap-2 border border-slate-300 bg-surface px-3 py-2 text-xs"
+            for="np-track"
+            class="block font-mono text-[11px] font-bold uppercase tracking-wider text-slate-900"
+            >Jalur Pembayaran</label
           >
-            <input v-model="startWith" type="radio" value="empty" />
-            <span>Produk Kosong</span>
-          </label>
-          <label
-            class="flex items-center gap-2 border border-slate-300 bg-surface px-3 py-2 text-xs"
+          <select
+            id="np-track"
+            v-model="billingTrack"
+            class="h-[44px] w-full rounded-none border-2 border-slate-950 bg-surface px-3 text-xs font-medium text-slate-950 focus:bg-amber-50/40 focus:outline-none"
           >
-            <input v-model="startWith" type="radio" value="import" />
-            <span>Impor LemonSqueezy / Polar / Keygen</span>
-          </label>
+            <option value="managed_mor">Tertaut MoR (/pay & Cairkan)</option>
+            <option value="byo_gateway">Kait Web Sendiri (Midtrans/Mayar)</option>
+          </select>
+        </div>
+        <div class="space-y-1.5">
+          <span
+            class="block font-mono text-[11px] font-bold uppercase tracking-wider text-slate-900"
+            >Mulai Dengan</span
+          >
+          <div class="grid grid-cols-2 gap-2">
+            <label
+              class="flex h-[44px] cursor-pointer items-center gap-2 border-2 border-slate-950 bg-surface px-2.5 text-xs font-semibold"
+            >
+              <input v-model="startWith" type="radio" value="empty" />
+              <span>Kosong</span>
+            </label>
+            <label
+              class="flex h-[44px] cursor-pointer items-center gap-2 border-2 border-slate-950 bg-surface px-2.5 text-xs font-semibold"
+            >
+              <input v-model="startWith" type="radio" value="import" />
+              <span>Impor</span>
+            </label>
+          </div>
         </div>
       </div>
       <div class="flex justify-end gap-2 pt-2">

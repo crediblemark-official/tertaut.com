@@ -1,0 +1,28 @@
+---
+import DocsLayout from "../../layouts/DocsLayout.astro";
+import { DOCS_FLAT_PAGES } from "../../app/lib/docsNav";
+
+export async function getStaticPaths() {
+  const modules = import.meta.glob<any>("../../../../docs/**/*.md", { eager: true });
+
+  return DOCS_FLAT_PAGES.filter((p) => p.slug !== "").map((page) => {
+    const targetSuffix = `/docs/${page.slug}.md`;
+    const match = Object.entries(modules).find(([filePath]) => filePath.endsWith(targetSuffix));
+    return {
+      params: { slug: page.slug },
+      props: {
+        page,
+        mod: match ? match[1] : null,
+      },
+    };
+  });
+}
+
+const { page, mod } = Astro.props;
+const Content = mod?.Content;
+const headings = mod?.getHeadings ? mod.getHeadings() : [];
+---
+
+<DocsLayout title={page.title} currentSlug={page.slug} headings={headings}>
+  {Content ? <Content /> : <p>Dokumen tidak ditemukan.</p>}
+</DocsLayout>

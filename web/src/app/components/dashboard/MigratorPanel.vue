@@ -83,7 +83,7 @@ async function runImport() {
 </script>
 
 <template>
-  <div class="divide-y divide-slate-200 bg-surface">
+  <div class="divide-y-2 divide-slate-950 bg-surface">
     <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-4 lg:px-6">
       <div>
         <h2 class="text-sm font-bold text-slate-950">1-Click Migrator (Tanpa Ganti Kunci)</h2>

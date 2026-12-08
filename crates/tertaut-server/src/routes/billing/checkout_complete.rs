@@ -1,4 +1,4 @@
-use axum::{Json, extract::State};
+use axum::{Json, extract::State, http::HeaderMap};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -7,7 +7,7 @@ use super::checkout_quote::resolve_checkout_quote;
 use crate::{
     error::AppError,
     services::{
-        billing_connectors::{BillingProvider, process_provider_webhook},
+        billing_connectors::{BillingProvider, constant_time_eq, process_provider_webhook},
         email::send_license_delivery_email,
         outbound_webhooks::dispatch_outbound_event,
     },
@@ -30,21 +30,47 @@ pub struct HostedCheckoutCompleteReq {
 
 pub async fn handle_hosted_checkout_complete(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Json(req): Json<HostedCheckoutCompleteReq>,
 ) -> Result<Json<Value>, AppError> {
-    let is_test = req.test_mode.unwrap_or(false) || state.config.sandbox_mode;
-    if !is_test {
-        return Err(AppError::Forbidden(
-            "sandbox instant checkout dinonaktifkan di mode live".into(),
-        ));
-    }
-
     let app_id = req.app_id.trim();
     let email = req.customer_email.trim().to_ascii_lowercase();
     if app_id.is_empty() || !email.contains('@') {
         return Err(AppError::BadRequest(
             "appId dan customerEmail valid wajib diisi".into(),
         ));
+    }
+
+    if !state.config.sandbox_mode {
+        if req.test_mode != Some(true) {
+            return Err(AppError::Forbidden(
+                "sandbox instant checkout dinonaktifkan di mode live".into(),
+            ));
+        }
+        let provided_key = headers
+            .get("x-tertaut-api-key")
+            .and_then(|v| v.to_str().ok())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| {
+                AppError::Forbidden(
+                    "x-tertaut-api-key (test_api_key) wajib diisi untuk testMode di mode live"
+                        .into(),
+                )
+            })?;
+        let expected_test_key: Option<String> =
+            sqlx::query_scalar("SELECT test_api_key FROM projects WHERE id = $1 LIMIT 1")
+                .bind(app_id)
+                .fetch_optional(&state.db)
+                .await?;
+        match expected_test_key {
+            Some(expected) if !expected.is_empty() && constant_time_eq(expected.as_bytes(), provided_key.as_bytes()) => {}
+            _ => {
+                return Err(AppError::Forbidden(
+                    "test_api_key tidak valid untuk proyek ini".into(),
+                ));
+            }
+        }
     }
 
     let quote = resolve_checkout_quote(

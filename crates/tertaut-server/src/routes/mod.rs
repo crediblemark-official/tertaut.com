@@ -1,3 +1,4 @@
+mod admin;
 mod billing;
 pub use billing::run_payout_reconciler;
 mod enterprise;
@@ -25,6 +26,8 @@ pub fn build_router(state: AppState) -> Router {
         .not_found_service(ServeFile::new(format!("{dist}/dashboard/index.html")));
     let pay_spa = ServeDir::new(format!("{dist}/pay"))
         .not_found_service(ServeFile::new(format!("{dist}/pay/index.html")));
+    let admin_spa = ServeDir::new(format!("{dist}/admin"))
+        .not_found_service(ServeFile::new(format!("{dist}/admin/index.html")));
     let web_site =
         ServeDir::new(dist).not_found_service(ServeFile::new(format!("{dist}/404.html")));
 
@@ -38,8 +41,10 @@ pub fn build_router(state: AppState) -> Router {
         .merge(portal_routes())
         .merge(billing::billing_routes())
         .merge(enterprise::enterprise_routes())
+        .merge(admin::admin_routes())
         .nest_service("/dashboard", dashboard_spa)
         .nest_service("/pay", pay_spa)
+        .nest_service("/admin", admin_spa)
         .fallback_service(web_site)
         .with_state(state)
 }

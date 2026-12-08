@@ -82,9 +82,12 @@ async function deleteWebhook(id: string) {
 </script>
 
 <template>
-  <div class="divide-y divide-slate-200 bg-surface">
-    <div class="grid divide-y divide-slate-200 lg:grid-cols-12 lg:divide-x lg:divide-y-0">
-      <form @submit.prevent="createWebhook" class="space-y-4 p-4 lg:col-span-5 lg:p-6">
+  <div class="divide-y-2 divide-slate-950 bg-slate-100/60">
+    <div class="grid grid-cols-1 gap-6 p-4 lg:grid-cols-12 lg:p-6">
+      <form
+        @submit.prevent="createWebhook"
+        class="space-y-4 border-2 border-slate-950 bg-surface p-5 wa-cta-offset lg:col-span-5"
+      >
         <div class="flex items-center justify-between gap-2">
           <div>
             <h3 class="flex items-center gap-2 text-sm font-bold text-slate-950">
@@ -131,7 +134,7 @@ async function deleteWebhook(id: string) {
         </div>
       </form>
 
-      <div class="space-y-4 p-4 lg:col-span-7 lg:p-6">
+      <div class="space-y-4 border-2 border-slate-950 bg-surface p-5 wa-cta-offset lg:col-span-7">
         <div>
           <h3 class="text-sm font-bold text-slate-950">
             Endpoints Terdaftar ({{ webhooks.length }})
@@ -148,7 +151,7 @@ async function deleteWebhook(id: string) {
           Belum ada outbound webhook.
         </div>
 
-        <ul v-else class="divide-y divide-slate-200 border-y border-slate-200 text-xs">
+        <ul v-else class="divide-y divide-slate-200 border-y-2 border-slate-950 text-xs">
           <li
             v-for="w in webhooks"
             :key="w.id"

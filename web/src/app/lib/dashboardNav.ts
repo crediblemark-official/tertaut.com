@@ -10,49 +10,90 @@ export type SettingsSubTab = "general" | "import" | "domains" | "audit" | "sso";
 export interface NavItem<T extends string> {
   id: T;
   label: string;
+  labelKey?: string;
   icon?: string;
   badge?: string | number;
 }
 
 export const WS_NAV_ITEMS: NavItem<WsTab>[] = [
-  { id: "overview", label: "Ringkasan", icon: "activity" },
-  { id: "monetization", label: "Monetization & Billing", icon: "receipt" },
-  { id: "customers", label: "Customers & Access", icon: "users" },
-  { id: "licensing", label: "Licensing & Security", icon: "key", badge: "OPSIONAL" },
-  { id: "distribution", label: "Distribusi & Webhook", icon: "plug", badge: "BETA" },
-  { id: "settings", label: "Pengaturan", icon: "settings" },
+  { id: "overview", label: "Ringkasan", labelKey: "nav.overview", icon: "activity" },
+  {
+    id: "monetization",
+    label: "Monetisasi & Tagihan",
+    labelKey: "nav.monetization",
+    icon: "receipt",
+  },
+  { id: "customers", label: "Pelanggan & Akses", labelKey: "nav.wsCustomers", icon: "users" },
+  {
+    id: "licensing",
+    label: "Lisensi & Keamanan",
+    labelKey: "nav.licensing",
+    icon: "key",
+    badge: "OPSIONAL",
+  },
+  {
+    id: "distribution",
+    label: "Distribusi & Kait Web",
+    labelKey: "nav.distribution",
+    icon: "plug",
+    badge: "BETA",
+  },
+  { id: "settings", label: "Pengaturan", labelKey: "nav.settings", icon: "settings" },
 ];
 
 export const MONETIZATION_SUB_TABS: NavItem<MonetizationSubTab>[] = [
-  { id: "plans", label: "Plans & Kupon", icon: "receipt" },
-  { id: "billing", label: "Payment Webhook", icon: "plug" },
+  { id: "plans", label: "Paket & Kupon", labelKey: "nav.plansCoupons", icon: "receipt" },
+  { id: "billing", label: "Kait Web Pembayaran", labelKey: "nav.paymentWebhook", icon: "plug" },
 ];
 
 export const CUSTOMERS_SUB_TABS: NavItem<CustomersSubTab>[] = [
-  { id: "customers", label: "Customers 360", icon: "users" },
-  { id: "entitlements", label: "Entitlements & Mapping", icon: "shield" },
-  { id: "metering", label: "Metering & Kredit", icon: "activity", badge: "BETA" },
-  { id: "resellers", label: "Reseller & Seat", icon: "layers" },
+  { id: "customers", label: "Pelanggan 360", labelKey: "nav.customers360", icon: "users" },
+  {
+    id: "entitlements",
+    label: "Hak Akses & Pemetaan",
+    labelKey: "nav.entitlements",
+    icon: "shield",
+  },
+  {
+    id: "metering",
+    label: "Meteran & Kredit",
+    labelKey: "nav.metering",
+    icon: "activity",
+    badge: "BETA",
+  },
+  { id: "resellers", label: "Penyalur & Kursi", labelKey: "nav.resellers", icon: "layers" },
 ];
 
 export const LICENSE_SUB_TABS: NavItem<LicenseSubTab>[] = [
-  { id: "keys", label: "Kunci & Perangkat", icon: "key" },
-  { id: "airgap", label: "Air-Gap & Signing Key", icon: "shield" },
-  { id: "policy", label: "Lease TTL Policy", icon: "sliders" },
+  { id: "keys", label: "Kunci & Perangkat", labelKey: "nav.keysDevices", icon: "key" },
+  { id: "airgap", label: "Air-Gap & Kunci Penanda", labelKey: "nav.airgap", icon: "shield" },
+  { id: "policy", label: "Kebijakan Masa Sewa", labelKey: "nav.leasePolicy", icon: "sliders" },
 ];
 
 export const DIST_SUB_TABS: NavItem<DistSubTab>[] = [
-  { id: "proxy", label: "Package Proxy", icon: "layers" },
-  { id: "releases", label: "Releases & Updater", icon: "terminal", badge: "BETA" },
-  { id: "outbound", label: "Outbound Webhook", icon: "zap", badge: "BETA" },
+  { id: "proxy", label: "Proksi Paket", labelKey: "nav.packageProxy", icon: "layers" },
+  {
+    id: "releases",
+    label: "Rilis & Pembaru",
+    labelKey: "nav.releasesUpdater",
+    icon: "terminal",
+    badge: "BETA",
+  },
+  {
+    id: "outbound",
+    label: "Kait Web Keluar",
+    labelKey: "nav.outboundWebhook",
+    icon: "zap",
+    badge: "BETA",
+  },
 ];
 
 export const SETTINGS_SUB_TABS: NavItem<SettingsSubTab>[] = [
-  { id: "general", label: "Umum & Mode Produk", icon: "sliders" },
-  { id: "import", label: "Impor / Migrator", icon: "refresh" },
-  { id: "domains", label: "Custom Domain", icon: "globe" },
-  { id: "audit", label: "Audit Log", icon: "terminal" },
-  { id: "sso", label: "SAML & SCIM", icon: "shield", badge: "LAB" },
+  { id: "general", label: "Umum & Mode Produk", labelKey: "nav.generalMode", icon: "sliders" },
+  { id: "import", label: "Impor / Migrasi", labelKey: "nav.importer", icon: "refresh" },
+  { id: "domains", label: "Domain Kustom", labelKey: "nav.customDomain", icon: "globe" },
+  { id: "audit", label: "Catatan Audit", labelKey: "nav.auditLog", icon: "terminal" },
+  { id: "sso", label: "SAML & SCIM", labelKey: "nav.samlScim", icon: "shield", badge: "LAB" },
 ];
 
 export const PLAN_LABEL_MAP: Record<string, string> = {

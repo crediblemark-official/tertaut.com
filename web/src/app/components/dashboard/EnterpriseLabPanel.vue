@@ -64,7 +64,7 @@ onMounted(loadAll);
 </script>
 
 <template>
-  <section class="divide-y divide-slate-200 bg-surface">
+  <section class="divide-y-2 divide-slate-950 bg-surface">
     <div
       v-if="mode === 'all'"
       class="flex flex-wrap items-center justify-between gap-3 px-4 py-4 lg:px-6"

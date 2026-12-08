@@ -27,6 +27,9 @@ export function extractApiError(data: unknown, fallback = "Permintaan gagal"): s
   return fallback;
 }
 
+// NOTE (Split-Origin Migration): When moving frontend to a separate CDN and API to
+// https://api.tertaut.com, prefix relative `/v1/*` URLs with `import.meta.env.PUBLIC_API_BASE_URL`
+// and pass `credentials: "include"` so cross-origin session cookies are sent.
 export async function apiJson<T = any>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
   const text = await res.text();

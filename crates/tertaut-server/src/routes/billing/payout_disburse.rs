@@ -14,13 +14,13 @@ use crate::{
     state::AppState,
 };
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct DisbursePayoutReq {
-    bank_code: Option<String>,
-    account_holder_name: Option<String>,
-    account_number: Option<String>,
-    description: Option<String>,
+    pub bank_code: Option<String>,
+    pub account_holder_name: Option<String>,
+    pub account_number: Option<String>,
+    pub description: Option<String>,
 }
 
 pub async fn handle_disburse_payout(
@@ -53,6 +53,14 @@ pub async fn handle_disburse_payout(
         return Err(AppError::Unauthorized("invalid TERTAUT_API_KEY".into()));
     }
 
+    execute_payout_disbursement(&state, payout_id, req).await
+}
+
+pub async fn execute_payout_disbursement(
+    state: &AppState,
+    payout_id: Uuid,
+    req: DisbursePayoutReq,
+) -> Result<Json<Value>, AppError> {
     // Atomic claim: transition PENDING -> PROCESSING before calling external disbursement API
     // so concurrent requests cannot double-disburse the same payout.
     let row = sqlx::query(

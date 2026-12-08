@@ -2,7 +2,7 @@
 
 Tertaut menyediakan SDK untuk verifikasi **Ed25519 offline (`<1 ms`)**, fingerprinting perangkat (**HWID**), aktivasi, dan local-first usage metering di berbagai platform.
 
-> Untuk panggilan HTTP langsung dari backend Anda, lihat **[Server-to-Server API](/api/server-to-server)**.
+> Untuk panggilan HTTP langsung dari backend Anda, lihat **[Server-to-Server API](/docs/api/server-to-server/)**.
 >
 > **Catatan HWID & FFI**: Seluruh SDK (Rust, Tauri, FFI, Python, JVM) memakai format HWID portabel **SHA-256** (`hwid_<32 hex>`) atas `{product_id}|{os_family}|{machine_id}` dengan fallback otomatis ke BLAKE3 legacy di `tertaut-ffi` dan `tauri-plugin-tertaut`. Keempat wrapper FFI (`C++`, `Go`, `C#/.NET`, `Swift`) juga menyediakan helper HTTP (`activate` / `syncMetering`).
 
@@ -49,7 +49,7 @@ if (!result.valid) {
 use tertaut_sdk::{TertautClient, TertautConfig};
 
 let client = TertautClient::new(TertautConfig {
-    server_url: "https://api.tertaut.id".into(),
+    server_url: "https://api.tertaut.com".into(),
     product_id: "app_studio_pro".into(),
     public_key_b64: "BASE64_ED25519_PUBLIC_KEY".into(),
 });
@@ -69,7 +69,7 @@ Untuk aplikasi Tauri v2, daftarkan `tauri_plugin_tertaut::init(config)` di `src-
 from tertaut import TertautClient, TertautConfig
 
 client = TertautClient(TertautConfig(
-    server_url="https://api.tertaut.id",
+    server_url="https://api.tertaut.com",
     product_id="app_studio_pro",
     public_key_b64="BASE64_ED25519_PUBLIC_KEY",
 ))

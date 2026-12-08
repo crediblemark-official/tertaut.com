@@ -479,7 +479,7 @@ async fn end_to_end_licensing_webhook_floating_airgap_and_portal() {
     let idp_cert_pem = String::from_utf8(cert_builder.build().to_pem().unwrap()).unwrap();
 
     sqlx::query(
-        "INSERT INTO saml_configs (builder_id, idp_entity_id, idp_sso_url, idp_certificate_pem, enabled) VALUES ($1, $2, 'https://idp.example.com/sso', $3, TRUE)",
+        "INSERT INTO saml_configs (builder_id, idp_entity_id, idp_sso_url, idp_certificate_pem, enabled, allowed_domains) VALUES ($1, $2, 'https://idp.example.com/sso', $3, TRUE, ARRAY['example.com'])",
     )
     .bind(test_builder_id)
     .bind(&idp_entity)

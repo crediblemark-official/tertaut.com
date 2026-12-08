@@ -46,7 +46,18 @@ pub async fn resolve_builder_id(
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .ok_or_else(|| AppError::Unauthorized("sesi pengguna tidak valid".into()))?;
-    let email = session.user.email.typed().ok().and_then(|o| o.clone());
+    let email_verified = session
+        .user
+        .email_verified
+        .typed()
+        .ok()
+        .copied()
+        .unwrap_or(false);
+    let email = if email_verified {
+        session.user.email.typed().ok().and_then(|o| o.clone())
+    } else {
+        None
+    };
     resolve_builder_id_from_user(db, uid, email.as_deref()).await
 }
 

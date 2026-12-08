@@ -43,8 +43,8 @@ async function adjustWallet(op: "topup" | "debit") {
 </script>
 
 <template>
-  <div class="grid divide-y divide-slate-200 bg-surface lg:grid-cols-12 lg:divide-x lg:divide-y-0">
-    <div class="space-y-4 p-4 lg:col-span-5 lg:p-6">
+  <div class="grid grid-cols-1 gap-6 bg-slate-100/60 p-4 lg:grid-cols-12 lg:p-6">
+    <div class="space-y-4 border-2 border-slate-950 bg-surface p-5 wa-cta-offset lg:col-span-5">
       <div class="flex items-center justify-between gap-2">
         <h3 class="text-sm font-bold text-slate-950">Top-up / Debit Kredit</h3>
         <AppBadge tone="warning">BETA</AppBadge>
@@ -71,7 +71,7 @@ async function adjustWallet(op: "topup" | "debit") {
       </div>
     </div>
 
-    <div class="space-y-4 p-4 lg:col-span-7 lg:p-6">
+    <div class="space-y-4 border-2 border-slate-950 bg-surface p-5 wa-cta-offset lg:col-span-7">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h3 class="text-sm font-bold text-slate-950">
           Saldo Kredit Pelanggan ({{ wallets.length }})

@@ -4,6 +4,7 @@ import { apiJson, extractApiError } from "../../lib/api";
 import AppBadge from "../common/AppBadge.vue";
 import AppButton from "../common/AppButton.vue";
 import AppInput from "../common/AppInput.vue";
+import OfferingMappingPanel from "./entitlements/OfferingMappingPanel.vue";
 
 const props = defineProps<{
   appId: string;
@@ -162,7 +163,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="divide-y divide-slate-200">
+  <div class="divide-y-2 divide-slate-950 bg-slate-100/60">
     <div class="px-4 py-5 lg:px-6">
       <h2 class="text-sm font-bold text-slate-950">Entitlements & Offerings Mapping</h2>
       <p class="mt-0.5 text-xs text-slate-500">
@@ -171,10 +172,8 @@ onMounted(() => {
       </p>
     </div>
 
-    <div
-      class="grid grid-cols-1 divide-y divide-slate-200 lg:grid-cols-12 lg:divide-x lg:divide-y-0"
-    >
-      <div class="space-y-4 p-4 lg:col-span-6 lg:p-6">
+    <div class="grid grid-cols-1 gap-6 p-4 lg:grid-cols-12 lg:p-6">
+      <div class="space-y-4 border-2 border-slate-950 bg-surface p-5 wa-cta-offset lg:col-span-6">
         <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700">
           1. Definisi Entitlement
         </h3>
@@ -202,13 +201,13 @@ onMounted(() => {
             class="sm:col-span-2"
           />
           <div class="sm:col-span-2">
-            <AppButton type="submit" variant="accent" size="sm" :loading="creating">
-              + Buat Entitlement
-            </AppButton>
+            <AppButton type="submit" variant="accent" size="sm" :loading="creating"
+              >+ Buat Entitlement</AppButton
+            >
           </div>
         </form>
 
-        <div class="divide-y divide-slate-100 rounded-lg border border-slate-200">
+        <div class="divide-y divide-slate-200 border-2 border-slate-950">
           <div v-if="entitlements.length === 0" class="p-4 text-xs text-slate-500">
             Belum ada entitlement.
           </div>
@@ -233,93 +232,18 @@ onMounted(() => {
         </div>
       </div>
 
-      <div class="space-y-4 p-4 lg:col-span-6 lg:p-6">
-        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700">
-          2. Mapping Plan / Offering -> Entitlement
-        </h3>
-        <div
-          v-if="prices.length === 0"
-          class="rounded-lg border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800"
-        >
-          Belum ada Plan/Harga di tab <strong>Monetization & Billing</strong>. Buat plan terlebih
-          dahulu untuk dipetakan.
-        </div>
-        <template v-else>
-          <div class="space-y-1.5">
-            <label for="map-price" class="block text-xs font-semibold text-slate-700"
-              >Pilih Plan / Offering</label
-            >
-            <select
-              id="map-price"
-              v-model="selectedPriceId"
-              class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
-            >
-              <option v-for="p in prices" :key="p.id" :value="p.id">
-                {{ p.name }} ({{ p.pricingModel }})
-              </option>
-            </select>
-          </div>
-
-          <form
-            v-if="entitlements.length > 0"
-            @submit.prevent="attachMapping"
-            class="space-y-3 rounded-lg bg-slate-50 p-3.5"
-          >
-            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div class="space-y-1">
-                <label class="block text-xs font-semibold text-slate-700">Entitlement</label>
-                <select
-                  v-model="mapEntitlementId"
-                  class="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-xs text-slate-900"
-                >
-                  <option v-for="e in entitlements" :key="e.id" :value="e.id">
-                    {{ e.key }} ({{ e.name }})
-                  </option>
-                </select>
-              </div>
-              <AppInput
-                id="map-quota"
-                v-model="mapQuota"
-                type="number"
-                label="Kuota / Kredit (Opsional)"
-                placeholder="100000"
-                mono
-              />
-            </div>
-            <label class="flex items-center gap-2 text-xs text-slate-700">
-              <input v-model="mapAutoLicense" type="checkbox" class="rounded border-slate-300" />
-              Auto-issue License Key saat plan ini dibeli
-            </label>
-            <AppButton type="submit" variant="secondary" size="sm" :loading="mappingBusy">
-              Simpan Mapping
-            </AppButton>
-          </form>
-
-          <div class="divide-y divide-slate-100 rounded-lg border border-slate-200">
-            <div v-if="mappings.length === 0" class="p-4 text-xs text-slate-500">
-              Plan ini belum memiliki entitlement terpetakan.
-            </div>
-            <div
-              v-for="m in mappings"
-              :key="m.id"
-              class="flex items-center justify-between px-3.5 py-2.5 text-xs"
-            >
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="font-mono font-bold text-slate-950">{{ m.entitlementKey }}</span>
-                <AppBadge v-if="m.quotaAmount" tone="warning">Kuota: {{ m.quotaAmount }}</AppBadge>
-                <AppBadge v-if="m.autoIssueLicense" tone="neutral">Auto-Key</AppBadge>
-              </div>
-              <button
-                type="button"
-                @click="removeMapping(m.entitlementId)"
-                class="text-[11px] font-semibold text-rose-600 hover:underline"
-              >
-                Lepas
-              </button>
-            </div>
-          </div>
-        </template>
-      </div>
+      <OfferingMappingPanel
+        :prices="prices"
+        :entitlements="entitlements"
+        :mappings="mappings"
+        v-model:selectedPriceId="selectedPriceId"
+        v-model:mapEntitlementId="mapEntitlementId"
+        v-model:mapQuota="mapQuota"
+        v-model:mapAutoLicense="mapAutoLicense"
+        :mappingBusy="mappingBusy"
+        @attach="attachMapping"
+        @remove="removeMapping"
+      />
     </div>
   </div>
 </template>

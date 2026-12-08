@@ -117,7 +117,7 @@ async function copyTxt(txt: string) {
       Belum ada custom domain yang didaftarkan.
     </div>
 
-    <ul v-else class="max-w-3xl divide-y divide-slate-200 border-y border-slate-200">
+    <ul v-else class="max-w-3xl divide-y divide-slate-200 border-y-2 border-slate-950">
       <li v-for="d in domains" :key="d.id" class="space-y-2 py-3.5 text-xs">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <span class="font-mono font-semibold text-slate-950">{{ d.domain }}</span>

@@ -57,7 +57,7 @@ const describedBy = computed(() => {
       :aria-describedby="describedBy"
       @input="emit('update:modelValue', ($event.target as HTMLInputElement).value)"
       :class="[
-        'min-h-[44px] w-full rounded-none border-[1.5px] bg-surface px-3 py-2 text-sm text-slate-950 placeholder:text-slate-400 transition-colors focus:bg-amber-50/40 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-0 disabled:cursor-not-allowed disabled:bg-slate-100',
+        'min-h-[44px] w-full rounded-none border-2 bg-surface px-3 py-2 text-sm text-slate-950 placeholder:text-slate-400 transition-colors focus:bg-amber-50/40 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-0 disabled:cursor-not-allowed disabled:bg-slate-100',
         mono ? 'font-mono text-xs tracking-wide' : '',
         error
           ? 'border-rose-600 focus-visible:outline-rose-600'
