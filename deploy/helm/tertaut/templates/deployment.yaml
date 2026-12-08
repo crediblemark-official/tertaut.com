@@ -27,6 +27,12 @@ spec:
               value: {{ .Values.env.WEB_DIST_DIR | quote }}
             - name: BETTER_AUTH_URL
               value: {{ .Values.env.BETTER_AUTH_URL | quote }}
+            - name: CORS_ALLOWED_ORIGINS
+              value: {{ .Values.env.CORS_ALLOWED_ORIGINS | default "" | quote }}
+            - name: CADDY_ADMIN_URL
+              value: {{ .Values.env.CADDY_ADMIN_URL | default "" | quote }}
+            - name: CLOUDFLARE_ZONE_ID
+              value: {{ .Values.env.CLOUDFLARE_ZONE_ID | default "" | quote }}
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:
@@ -42,6 +48,30 @@ spec:
                 secretKeyRef:
                   name: {{ .Release.Name }}-tertaut-secret
                   key: resendApiKey
+                  optional: true
+            - name: TERTAUT_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Release.Name }}-tertaut-secret
+                  key: tertautApiKey
+                  optional: true
+            - name: PLATFORM_XENDIT_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Release.Name }}-tertaut-secret
+                  key: platformXenditSecretKey
+                  optional: true
+            - name: PLATFORM_XENDIT_WEBHOOK_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Release.Name }}-tertaut-secret
+                  key: platformXenditWebhookToken
+                  optional: true
+            - name: CLOUDFLARE_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Release.Name }}-tertaut-secret
+                  key: cloudflareApiToken
                   optional: true
           livenessProbe:
             httpGet:

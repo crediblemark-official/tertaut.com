@@ -125,8 +125,6 @@ pub struct ResellerIssueReq {
     app_id: String,
     customer_email: String,
     max_seats: Option<i32>,
-    gross_amount_cents: Option<i64>,
-    currency: Option<String>,
 }
 
 pub async fn handle_reseller_issue(
@@ -213,16 +211,7 @@ pub async fn handle_reseller_issue(
     )
     .await?;
 
-    let (gross_amount_cents, currency) = if let Some(gross) = req.gross_amount_cents {
-        (
-            gross.max(0),
-            req.currency
-                .as_deref()
-                .map(|c| c.trim().to_ascii_uppercase())
-                .filter(|c| !c.is_empty())
-                .unwrap_or_else(|| "IDR".to_string()),
-        )
-    } else {
+    let (gross_amount_cents, currency) = {
         let price_row = sqlx::query(
             "SELECT amount_idr, amount_usd_cents FROM product_prices WHERE app_id = $1 AND active = TRUE ORDER BY sort_order ASC LIMIT 1",
         )
@@ -238,7 +227,22 @@ pub async fn handle_reseller_issue(
                 (usd.saturating_mul(i64::from(seats)), "USD".to_string())
             }
         } else {
-            (0, "IDR".to_string())
+            let proj_row = sqlx::query(
+                "SELECT default_price_cents, currency FROM projects WHERE id = $1 LIMIT 1",
+            )
+            .bind(&req.app_id)
+            .fetch_optional(&state.db)
+            .await?;
+            if let Some(p) = proj_row {
+                let price: i64 = p.get("default_price_cents");
+                let cur: String = p.get("currency");
+                (
+                    price.max(0).saturating_mul(i64::from(seats)),
+                    cur.trim().to_ascii_uppercase(),
+                )
+            } else {
+                (0, "IDR".to_string())
+            }
         }
     };
 
@@ -371,22 +375,36 @@ pub async fn handle_reseller_me(
 }
 
 async fn fetch_commission_ledger(db: &sqlx::PgPool, reseller_id: &str) -> Result<Value, AppError> {
-    let totals = sqlx::query(
+    let by_currency_rows = sqlx::query(
         r#"
         SELECT
+            currency,
             COALESCE(SUM(CASE WHEN entry_type = 'EARNED' AND status != 'CANCELLED' THEN commission_amount_cents ELSE 0 END), 0)::BIGINT AS earned,
-            COALESCE(SUM(CASE WHEN entry_type = 'PAYOUT' AND status = 'PAID' THEN ABS(commission_amount_cents) ELSE 0 END), 0)::BIGINT AS paid
+            COALESCE(SUM(CASE WHEN entry_type = 'PAYOUT' AND status IN ('PENDING', 'PAID') THEN ABS(commission_amount_cents) ELSE 0 END), 0)::BIGINT AS paid
         FROM reseller_commission_entries
         WHERE reseller_id = $1
+        GROUP BY currency
+        ORDER BY currency ASC
         "#,
     )
     .bind(reseller_id)
-    .fetch_one(db)
+    .fetch_all(db)
     .await?;
 
-    let earned: i64 = totals.get("earned");
-    let paid: i64 = totals.get("paid");
-    let available = earned.saturating_sub(paid);
+    let mut balances_by_currency = serde_json::Map::new();
+    for r in by_currency_rows {
+        let cur: String = r.get("currency");
+        let earned: i64 = r.get("earned");
+        let paid: i64 = r.get("paid");
+        balances_by_currency.insert(
+            cur,
+            json!({
+                "totalEarnedCents": earned,
+                "totalPaidCents": paid,
+                "availableBalanceCents": earned.saturating_sub(paid),
+            }),
+        );
+    }
 
     let rows = sqlx::query(
         r#"
@@ -423,11 +441,7 @@ async fn fetch_commission_ledger(db: &sqlx::PgPool, reseller_id: &str) -> Result
 
     Ok(json!({
         "resellerId": reseller_id,
-        "summary": {
-            "totalEarnedCents": earned,
-            "totalPaidCents": paid,
-            "availableBalanceCents": available,
-        },
+        "balancesByCurrency": balances_by_currency,
         "entries": entries,
     }))
 }
@@ -504,16 +518,24 @@ pub async fn handle_pay_reseller_commission(
     let contact_email: String = row.get("contact_email");
     let commission_bps: i32 = row.get("commission_bps");
 
+    let currency = req
+        .currency
+        .as_deref()
+        .map(|c| c.trim().to_ascii_uppercase())
+        .filter(|c| !c.is_empty())
+        .unwrap_or_else(|| "IDR".to_string());
+
     let totals = sqlx::query(
         r#"
         SELECT
             COALESCE(SUM(CASE WHEN entry_type = 'EARNED' AND status != 'CANCELLED' THEN commission_amount_cents ELSE 0 END), 0)::BIGINT AS earned,
-            COALESCE(SUM(CASE WHEN entry_type = 'PAYOUT' AND status = 'PAID' THEN ABS(commission_amount_cents) ELSE 0 END), 0)::BIGINT AS paid
+            COALESCE(SUM(CASE WHEN entry_type = 'PAYOUT' AND status IN ('PENDING', 'PAID') THEN ABS(commission_amount_cents) ELSE 0 END), 0)::BIGINT AS paid
         FROM reseller_commission_entries
-        WHERE reseller_id = $1
+        WHERE reseller_id = $1 AND currency = $2
         "#,
     )
     .bind(&reseller_id)
+    .bind(&currency)
     .fetch_one(&mut *tx)
     .await?;
 
@@ -522,24 +544,47 @@ pub async fn handle_pay_reseller_commission(
         .saturating_sub(totals.get::<i64, _>("paid"));
     if req.amount_cents > available {
         return Err(AppError::Conflict(format!(
-            "saldo komisi tidak mencukupi: tersedia {available}, diminta {}",
+            "saldo komisi {currency} tidak mencukupi: tersedia {available}, diminta {}",
             req.amount_cents
         )));
     }
 
     let entry_id = Uuid::now_v7();
-    let currency = req
-        .currency
+    let payout_id = Uuid::now_v7();
+    let payout_status = if state.config.sandbox_mode {
+        "PAID"
+    } else {
+        "PENDING"
+    };
+
+    sqlx::query(
+        r#"
+        INSERT INTO payout_requests (id, user_id, destination_type, destination_label, amount_cents, currency, status)
+        VALUES ($1, $2, 'bank_local', $3, $4, $5, $6)
+        "#,
+    )
+    .bind(payout_id)
+    .bind(&reseller_id)
+    .bind(&contact_email)
+    .bind(req.amount_cents)
+    .bind(&currency)
+    .bind(payout_status)
+    .execute(&mut *tx)
+    .await?;
+
+    let ref_str = req
+        .reference
         .as_deref()
-        .map(|c| c.trim().to_ascii_uppercase())
-        .filter(|c| !c.is_empty())
-        .unwrap_or_else(|| "IDR".to_string());
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .unwrap_or_else(|| payout_id.to_string());
 
     sqlx::query(
         r#"
         INSERT INTO reseller_commission_entries
             (id, reseller_id, parent_builder_id, app_id, customer_email, seats, gross_amount_cents, commission_bps, commission_amount_cents, currency, entry_type, status, reference_id)
-        VALUES ($1, $2, $3, 'reseller_payout', $4, 0, 0, $5, $6, $7, 'PAYOUT', 'PAID', $8)
+        VALUES ($1, $2, $3, 'reseller_payout', $4, 0, 0, $5, $6, $7, 'PAYOUT', $8, $9)
         "#,
     )
     .bind(entry_id)
@@ -549,7 +594,8 @@ pub async fn handle_pay_reseller_commission(
     .bind(commission_bps)
     .bind(-req.amount_cents)
     .bind(&currency)
-    .bind(req.reference.as_deref())
+    .bind(payout_status)
+    .bind(&ref_str)
     .execute(&mut *tx)
     .await?;
 
@@ -565,9 +611,11 @@ pub async fn handle_pay_reseller_commission(
         &reseller_id,
         json!({
             "entryId": entry_id,
+            "payoutId": payout_id,
             "amountCents": req.amount_cents,
             "currency": currency,
-            "reference": req.reference,
+            "status": payout_status,
+            "reference": ref_str,
         }),
     )
     .await;
@@ -575,7 +623,10 @@ pub async fn handle_pay_reseller_commission(
     Ok(Json(json!({
         "ok": true,
         "entryId": entry_id,
+        "payoutId": payout_id,
         "resellerId": reseller_id,
+        "currency": currency,
+        "status": payout_status,
         "paidAmountCents": req.amount_cents,
         "remainingBalanceCents": available - req.amount_cents,
     })))

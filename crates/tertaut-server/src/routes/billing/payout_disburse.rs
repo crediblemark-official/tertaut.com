@@ -88,14 +88,19 @@ pub async fn handle_disburse_payout(
 
     let external_disbursement_id: Option<String>;
     let mut sandbox_simulated = false;
+    let mut final_status = "PROCESSING";
 
-    if let Some(xendit_key) = state
+    if state.config.sandbox_mode {
+        sandbox_simulated = true;
+        final_status = "PAID";
+        external_disbursement_id = Some(format!("disb_sandbox_{}", Uuid::now_v7()));
+    } else if let Some(xendit_key) = state
         .config
         .platform_xendit_secret_key
         .as_deref()
         .map(str::trim)
         .filter(|s| !s.is_empty())
-        && dtype == "bank"
+        && (dtype == "bank" || dtype == "bank_local")
     {
         let bank_code = match req
             .bank_code
@@ -195,9 +200,6 @@ pub async fn handle_disburse_payout(
         }
         let body: Value = resp.json().await.unwrap_or_else(|_| json!({}));
         external_disbursement_id = body.get("id").and_then(|v| v.as_str()).map(str::to_string);
-    } else if state.config.sandbox_mode {
-        sandbox_simulated = true;
-        external_disbursement_id = Some(format!("disb_sandbox_{}", Uuid::now_v7()));
     } else {
         let _ = sqlx::query(
             "UPDATE payout_requests SET status = 'PENDING', updated_at = NOW() WHERE id = $1",
@@ -211,9 +213,10 @@ pub async fn handle_disburse_payout(
     }
 
     sqlx::query(
-        "UPDATE payout_requests SET external_disbursement_id = $2, updated_at = NOW() WHERE id = $1",
+        "UPDATE payout_requests SET status = $2, external_disbursement_id = $3, updated_at = NOW() WHERE id = $1",
     )
     .bind(payout_id)
+    .bind(final_status)
     .bind(external_disbursement_id.as_deref())
     .execute(&state.db)
     .await?;
@@ -240,7 +243,7 @@ pub async fn handle_disburse_payout(
     Ok(Json(json!({
         "ok": true,
         "id": payout_id.to_string(),
-        "status": "PROCESSING",
+        "status": final_status,
         "externalDisbursementId": external_disbursement_id,
         "sandbox": sandbox_simulated,
     })))

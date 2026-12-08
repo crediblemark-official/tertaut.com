@@ -113,19 +113,18 @@ class TertautClient:
     def __init__(self, config: TertautConfig) -> None:
         self.config = config
 
-    def fingerprint_current_device(self) -> str:
+    def fingerprint_current_device(self, machine_id_override: str | None = None) -> str:
         """Compute a deterministic cross-SDK SHA-256 device HWID bound to product_id."""
-        machine_id = ""
-        for path in ("/etc/machine-id", "/var/lib/dbus/machine-id"):
-            if os.path.exists(path):
-                try:
-                    with open(path, "r", encoding="utf-8") as fh:
-                        machine_id = fh.read().strip()
-                    break
-                except OSError:
-                    pass
+        machine_id = machine_id_override or ""
         if not machine_id:
-            machine_id = platform.node()
+            for path in ("/etc/machine-id", "/var/lib/dbus/machine-id"):
+                if os.path.exists(path):
+                    try:
+                        with open(path, "r", encoding="utf-8") as fh:
+                            machine_id = fh.read().strip()
+                        break
+                    except OSError:
+                        pass
         os_family = platform.system().lower()
         if os_family == "darwin":
             os_family = "macos"

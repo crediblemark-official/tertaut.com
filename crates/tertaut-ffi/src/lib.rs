@@ -4,7 +4,7 @@ use std::os::raw::c_char;
 use chrono::Utc;
 use serde_json::json;
 use tertaut_core::{
-    OfflineVerifyContext, SignedLicenseLease, collect_hardware_signals, compute_hwid_fingerprint,
+    OfflineVerifyContext, SignedLicenseLease, collect_hardware_signals, compute_portable_hwid,
     verify_lease_offline, verifying_key_from_b64,
 };
 
@@ -25,13 +25,17 @@ fn into_raw_cstr(s: String) -> *mut c_char {
         .into_raw()
 }
 
-/// Computes the deterministic device HWID ("hwid_...") for `product_id`.
+/// Computes the deterministic cross-SDK portable device HWID ("hwid_...") for `product_id`.
 #[unsafe(no_mangle)]
 pub extern "C" fn tertaut_fingerprint_current_device(product_id: *const c_char) -> *mut c_char {
     let pid = cstr_to_opt(product_id).unwrap_or_else(|| "default".to_string());
     let signals = collect_hardware_signals();
-    let fp = compute_hwid_fingerprint(&signals, &pid);
-    into_raw_cstr(fp.primary_hash)
+    let hwid = compute_portable_hwid(
+        &pid,
+        &signals.os_family,
+        signals.machine_id.as_deref().unwrap_or(""),
+    );
+    into_raw_cstr(hwid)
 }
 
 /// Verifies a `SignedLicenseLease` JSON string offline using a raw 32-byte Ed25519 public key (base64).

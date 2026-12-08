@@ -119,8 +119,8 @@ pub async fn handle_topup_wallet(
             ));
         }
 
-        let already_used: Option<String> = sqlx::query_scalar(
-            "SELECT id::text FROM audit_logs WHERE app_id = $1 AND action = 'wallet.topup' AND metadata->>'paymentReference' = $2 LIMIT 1",
+        let already_used: Option<Uuid> = sqlx::query_scalar(
+            "SELECT id FROM credit_wallet_transactions WHERE app_id = $1 AND payment_reference = $2 LIMIT 1",
         )
         .bind(req.app_id.trim())
         .bind(ref_str)
@@ -135,33 +135,64 @@ pub async fn handle_topup_wallet(
     }
 
     let email = req.customer_email.trim().to_ascii_lowercase();
-    if let Some(idem) = req
+    let app_id = req.app_id.trim();
+    let idem = req
         .idempotency_key
         .as_deref()
         .map(str::trim)
-        .filter(|s| !s.is_empty())
-    {
-        let already: Option<String> = sqlx::query_scalar(
-            "SELECT id::text FROM audit_logs WHERE app_id = $1 AND action = 'wallet.topup' AND metadata->>'idempotencyKey' = $2 LIMIT 1",
+        .filter(|s| !s.is_empty());
+
+    let mut tx = state.db.begin().await?;
+
+    if let Some(idem_key) = idem {
+        let already: Option<Uuid> = sqlx::query_scalar(
+            "SELECT id FROM credit_wallet_transactions WHERE app_id = $1 AND tx_type = 'TOPUP' AND idempotency_key = $2 LIMIT 1",
         )
-        .bind(req.app_id.trim())
-        .bind(idem)
-        .fetch_optional(&state.db)
+        .bind(app_id)
+        .bind(idem_key)
+        .fetch_optional(&mut *tx)
         .await?;
         if already.is_some() {
             let current_bal: i64 = sqlx::query_scalar(
                 "SELECT balance_credits FROM credit_wallets WHERE app_id = $1 AND customer_email = $2 LIMIT 1",
             )
-            .bind(req.app_id.trim())
+            .bind(app_id)
             .bind(&email)
-            .fetch_optional(&state.db)
+            .fetch_optional(&mut *tx)
             .await?
             .unwrap_or(0);
+            tx.rollback().await?;
             return Ok(Json(
                 json!({ "ok": true, "deduplicated": true, "balanceCredits": current_bal }),
             ));
         }
     }
+
+    let tx_res = sqlx::query(
+        r#"
+        INSERT INTO credit_wallet_transactions
+            (id, app_id, customer_email, tx_type, credits_delta, payment_reference, idempotency_key, reason)
+        VALUES ($1, $2, $3, 'TOPUP', $4, $5, $6, $7)
+        "#,
+    )
+    .bind(Uuid::now_v7())
+    .bind(app_id)
+    .bind(&email)
+    .bind(req.credits)
+    .bind(payment_ref)
+    .bind(idem)
+    .bind(req.reason.as_deref())
+    .execute(&mut *tx)
+    .await;
+
+    if let Err(sqlx::Error::Database(db_err)) = &tx_res
+        && db_err.code().as_deref() == Some("23505")
+    {
+        return Err(AppError::Conflict(
+            "top-up wallet gagal karena duplikasi paymentReference atau idempotencyKey".into(),
+        ));
+    }
+    tx_res?;
 
     let id = Uuid::now_v7();
     let balance: i64 = sqlx::query_scalar(
@@ -175,17 +206,19 @@ pub async fn handle_topup_wallet(
         "#,
     )
     .bind(id)
-    .bind(req.app_id.trim())
+    .bind(app_id)
     .bind(&email)
     .bind(req.credits)
-    .fetch_one(&state.db)
+    .fetch_one(&mut *tx)
     .await?;
+
+    tx.commit().await?;
 
     let _ = record_audit_log(
         &state.db,
         "builder",
         &builder_id.to_string(),
-        Some(req.app_id.trim()),
+        Some(app_id),
         "wallet.topup",
         "credit_wallet",
         &email,
@@ -214,28 +247,33 @@ pub async fn handle_debit_wallet(
     }
 
     let email = req.customer_email.trim().to_ascii_lowercase();
-    if let Some(idem) = req
+    let app_id = req.app_id.trim();
+    let idem = req
         .idempotency_key
         .as_deref()
         .map(str::trim)
-        .filter(|s| !s.is_empty())
-    {
-        let already: Option<String> = sqlx::query_scalar(
-            "SELECT id::text FROM audit_logs WHERE app_id = $1 AND action = 'wallet.debit' AND metadata->>'idempotencyKey' = $2 LIMIT 1",
+        .filter(|s| !s.is_empty());
+
+    let mut tx = state.db.begin().await?;
+
+    if let Some(idem_key) = idem {
+        let already: Option<Uuid> = sqlx::query_scalar(
+            "SELECT id FROM credit_wallet_transactions WHERE app_id = $1 AND tx_type = 'DEBIT' AND idempotency_key = $2 LIMIT 1",
         )
-        .bind(req.app_id.trim())
-        .bind(idem)
-        .fetch_optional(&state.db)
+        .bind(app_id)
+        .bind(idem_key)
+        .fetch_optional(&mut *tx)
         .await?;
         if already.is_some() {
             let current_bal: i64 = sqlx::query_scalar(
                 "SELECT balance_credits FROM credit_wallets WHERE app_id = $1 AND customer_email = $2 LIMIT 1",
             )
-            .bind(req.app_id.trim())
+            .bind(app_id)
             .bind(&email)
-            .fetch_optional(&state.db)
+            .fetch_optional(&mut *tx)
             .await?
             .unwrap_or(0);
+            tx.rollback().await?;
             return Ok(Json(
                 json!({ "ok": true, "deduplicated": true, "balanceCredits": current_bal }),
             ));
@@ -253,17 +291,36 @@ pub async fn handle_debit_wallet(
         RETURNING balance_credits
         "#,
     )
-    .bind(req.app_id.trim())
+    .bind(app_id)
     .bind(&email)
     .bind(req.credits)
-    .fetch_optional(&state.db)
+    .fetch_optional(&mut *tx)
     .await?;
 
     let Some(new_bal) = balance else {
+        tx.rollback().await?;
         return Err(AppError::BadRequest(
             "saldo kredit tidak mencukupi atau wallet tidak ditemukan".into(),
         ));
     };
+
+    sqlx::query(
+        r#"
+        INSERT INTO credit_wallet_transactions
+            (id, app_id, customer_email, tx_type, credits_delta, idempotency_key, reason)
+        VALUES ($1, $2, $3, 'DEBIT', $4, $5, $6)
+        "#,
+    )
+    .bind(Uuid::now_v7())
+    .bind(app_id)
+    .bind(&email)
+    .bind(-req.credits)
+    .bind(idem)
+    .bind(req.reason.as_deref())
+    .execute(&mut *tx)
+    .await?;
+
+    tx.commit().await?;
 
     let _ = record_audit_log(
         &state.db,

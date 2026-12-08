@@ -22,6 +22,12 @@ const issueTargetId = ref("");
 const issueCustomerEmail = ref("");
 const issueResellerStatus = ref("");
 const issuingReseller = ref(false);
+const commissionTargetId = ref("");
+const commissionLedger = ref<any>(null);
+const loadingCommissions = ref(false);
+const payoutAmount = ref("");
+const payoutCurrency = ref("IDR");
+const payingCommission = ref(false);
 
 const totalAllocatedSeats = computed(() =>
   props.resellers.reduce((acc, r) => acc + Number(r.allocatedSeats || 0), 0)
@@ -67,6 +73,53 @@ async function issueResellerLicense(resellerId: string) {
     emit("toast", msg, "error");
   } finally {
     issuingReseller.value = false;
+  }
+}
+
+async function toggleCommissionLedger(resellerId: string) {
+  if (commissionTargetId.value === resellerId) {
+    commissionTargetId.value = "";
+    commissionLedger.value = null;
+    return;
+  }
+  commissionTargetId.value = resellerId;
+  loadingCommissions.value = true;
+  try {
+    commissionLedger.value = await apiJson<any>(
+      `/v1/reseller/orgs/${encodeURIComponent(resellerId)}/commissions`
+    );
+  } catch (e: any) {
+    emit("toast", extractApiError(e?.message, "Gagal memuat komisi"), "error");
+  } finally {
+    loadingCommissions.value = false;
+  }
+}
+
+async function submitCommissionPayout(resellerId: string) {
+  const amt = Number(payoutAmount.value);
+  if (!Number.isFinite(amt) || amt <= 0) {
+    emit("toast", "Nominal payout harus > 0", "error");
+    return;
+  }
+  payingCommission.value = true;
+  try {
+    await apiJson(`/v1/reseller/orgs/${encodeURIComponent(resellerId)}/payout`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        amountCents: Math.round(amt),
+        currency: payoutCurrency.value,
+      }),
+    });
+    payoutAmount.value = "";
+    emit("toast", "Payout komisi reseller dicatat");
+    commissionLedger.value = await apiJson<any>(
+      `/v1/reseller/orgs/${encodeURIComponent(resellerId)}/commissions`
+    );
+  } catch (e: any) {
+    emit("toast", extractApiError(e?.message, "Gagal memproses payout komisi"), "error");
+  } finally {
+    payingCommission.value = false;
   }
 }
 </script>
@@ -162,6 +215,9 @@ async function issueResellerLicense(resellerId: string) {
                 >
                   {{ issueTargetId === r.id ? "Tutup" : "Terbitkan" }}
                 </AppButton>
+                <AppButton variant="secondary" size="sm" @click="toggleCommissionLedger(r.id)">
+                  {{ commissionTargetId === r.id ? "Tutup Komisi" : "Komisi" }}
+                </AppButton>
                 <AppButton
                   variant="ghost"
                   size="sm"
@@ -194,6 +250,72 @@ async function issueResellerLicense(resellerId: string) {
               />
               <AppButton type="submit" variant="accent" :loading="issuingReseller">Kirim</AppButton>
             </form>
+            <div
+              v-if="commissionTargetId === r.id"
+              class="space-y-3 border-t border-slate-200 pt-3"
+            >
+              <div v-if="loadingCommissions" class="text-xs text-slate-500">Memuat ledger...</div>
+              <template v-else-if="commissionLedger">
+                <div class="flex flex-wrap gap-3 text-xs">
+                  <div
+                    v-for="(bal, cur) in commissionLedger.balancesByCurrency || {}"
+                    :key="String(cur)"
+                    class="border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono"
+                  >
+                    <span class="font-bold">{{ cur }}</span
+                    >: Tersedia
+                    <span class="font-bold text-emerald-700">{{ bal.availableBalanceCents }}</span>
+                    (Total {{ bal.totalEarnedCents }}, Dibayar {{ bal.totalPaidCents }})
+                  </div>
+                </div>
+                <form
+                  @submit.prevent="submitCommissionPayout(r.id)"
+                  class="flex flex-wrap items-center gap-2"
+                >
+                  <select
+                    v-model="payoutCurrency"
+                    class="min-h-[38px] rounded-none border border-[1.5px] border-slate-950 bg-surface px-2 text-xs"
+                  >
+                    <option value="IDR">IDR</option>
+                    <option value="USD">USD</option>
+                  </select>
+                  <input
+                    v-model="payoutAmount"
+                    type="number"
+                    min="1"
+                    required
+                    placeholder="Nominal payout"
+                    class="min-h-[38px] w-40 rounded-none border border-[1.5px] border-slate-950 bg-surface px-2.5 text-xs"
+                  />
+                  <AppButton type="submit" size="sm" variant="accent" :loading="payingCommission">
+                    Ajukan Payout
+                  </AppButton>
+                </form>
+                <div
+                  v-if="commissionLedger.entries?.length"
+                  class="max-h-40 overflow-y-auto border border-slate-200"
+                >
+                  <table class="w-full text-left font-mono text-[11px]">
+                    <thead class="bg-slate-50 text-slate-600">
+                      <tr>
+                        <th class="px-2 py-1">Tipe</th>
+                        <th class="px-2 py-1">Email</th>
+                        <th class="px-2 py-1">Komisi</th>
+                        <th class="px-2 py-1">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-200">
+                      <tr v-for="e in commissionLedger.entries" :key="e.id">
+                        <td class="px-2 py-1">{{ e.entryType }}</td>
+                        <td class="px-2 py-1">{{ e.customerEmail }}</td>
+                        <td class="px-2 py-1">{{ e.commissionAmountCents }} {{ e.currency }}</td>
+                        <td class="px-2 py-1">{{ e.status }}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </template>
+            </div>
           </li>
         </ul>
 

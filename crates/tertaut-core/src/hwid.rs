@@ -291,4 +291,12 @@ mod tests {
         assert!(vm.is_virtual_machine);
         assert!(vm.hypervisor_hint.is_some());
     }
+
+    #[test]
+    fn portable_hwid_matches_cross_sdk_vector() {
+        assert_eq!(
+            compute_portable_hwid("prod_1", "linux", "abc123"),
+            "hwid_c0f41c9cb4ec9b65bc7d081698b5f966"
+        );
+    }
 }

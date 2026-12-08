@@ -95,7 +95,7 @@ pub async fn handle_get_payouts(
     .await?;
 
     let withdrawn_cents: i64 = sqlx::query_scalar(
-        "SELECT COALESCE(SUM(amount_cents), 0)::BIGINT FROM payout_requests WHERE user_id = $1 AND status IN ('PENDING', 'PAID')",
+        "SELECT COALESCE(SUM(amount_cents), 0)::BIGINT FROM payout_requests WHERE user_id = $1 AND status IN ('PENDING', 'PROCESSING', 'PAID')",
     )
     .bind(&user_id)
     .fetch_one(&state.db)
@@ -180,7 +180,7 @@ pub async fn handle_request_payout(
     .await?;
 
     let withdrawn_cents: i64 = sqlx::query_scalar(
-        "SELECT COALESCE(SUM(amount_cents), 0)::BIGINT FROM payout_requests WHERE user_id = $1 AND status IN ('PENDING', 'PAID')",
+        "SELECT COALESCE(SUM(amount_cents), 0)::BIGINT FROM payout_requests WHERE user_id = $1 AND status IN ('PENDING', 'PROCESSING', 'PAID')",
     )
     .bind(&user_id)
     .fetch_one(&mut *tx)

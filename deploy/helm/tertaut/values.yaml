@@ -14,11 +14,18 @@ env:
   PORT: "3000"
   WEB_DIST_DIR: "/app/dist"
   BETTER_AUTH_URL: "https://license.example.com"
+  CORS_ALLOWED_ORIGINS: ""
+  CADDY_ADMIN_URL: ""
+  CLOUDFLARE_ZONE_ID: ""
 
 secrets:
   databaseUrl: ""
   betterAuthSecret: ""
   resendApiKey: ""
+  tertautApiKey: ""
+  platformXenditSecretKey: ""
+  platformXenditWebhookToken: ""
+  cloudflareApiToken: ""
 
 ingress:
   enabled: false

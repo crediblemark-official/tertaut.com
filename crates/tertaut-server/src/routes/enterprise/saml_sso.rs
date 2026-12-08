@@ -524,8 +524,10 @@ fn verify_xmldsig_node(
 }
 
 struct VerifiedSamlAssertion {
+    assertion_id: String,
     issuer: String,
     name_id: String,
+    replay_expires_at: DateTime<Utc>,
 }
 
 fn parse_and_extract_saml_metadata<'a, 'input>(
@@ -562,7 +564,31 @@ fn verify_saml_assertion(
     assertion: Node<'_, '_>,
     issuer: String,
     cert_pem: &str,
+    expected_acs_url: &str,
+    expected_sp_entity_id: &str,
 ) -> Result<VerifiedSamlAssertion, AppError> {
+    let assertion_id = assertion
+        .attribute("ID")
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| AppError::Unauthorized("SAML <Assertion> wajib memiliki atribut ID".into()))?
+        .to_string();
+
+    if let Some(dest) = root.attribute("Destination").map(str::trim)
+        && dest != expected_acs_url
+    {
+        return Err(AppError::Unauthorized(
+            "SAMLResponse Destination tidak cocok dengan ACS URL".into(),
+        ));
+    }
+    if let Some(in_resp_to) = root.attribute("InResponseTo")
+        && in_resp_to.trim().is_empty()
+    {
+        return Err(AppError::Unauthorized(
+            "SAMLResponse InResponseTo tidak boleh kosong".into(),
+        ));
+    }
+
     if let Some(sig) = find_direct_child(assertion, "Signature") {
         verify_xmldsig_node(assertion, sig, cert_pem)?;
     } else if let Some(sig) = find_direct_child(root, "Signature") {
@@ -587,6 +613,7 @@ fn verify_saml_assertion(
             ));
         }
     }
+    let mut replay_expires_at = now + chrono::Duration::minutes(15);
     if let Some(not_on_or_after) = conditions.attribute("NotOnOrAfter") {
         let ts = DateTime::parse_from_rfc3339(not_on_or_after)
             .map_err(|_| AppError::Unauthorized("format NotOnOrAfter SAML tidak valid".into()))?
@@ -594,6 +621,20 @@ fn verify_saml_assertion(
         if now - chrono::Duration::minutes(5) >= ts {
             return Err(AppError::Unauthorized(
                 "SAML assertion sudah kedaluwarsa (NotOnOrAfter)".into(),
+            ));
+        }
+        replay_expires_at = ts + chrono::Duration::minutes(5);
+    }
+
+    for aud_restr in direct_children(conditions, "AudienceRestriction") {
+        let audiences: Vec<&str> = direct_children(aud_restr, "Audience")
+            .into_iter()
+            .filter_map(|n| n.text().map(str::trim))
+            .filter(|s| !s.is_empty())
+            .collect();
+        if !audiences.is_empty() && !audiences.contains(&expected_sp_entity_id) {
+            return Err(AppError::Unauthorized(
+                "SAML AudienceRestriction tidak cocok dengan SP Entity ID".into(),
             ));
         }
     }
@@ -614,7 +655,12 @@ fn verify_saml_assertion(
         ));
     }
 
-    Ok(VerifiedSamlAssertion { issuer, name_id })
+    Ok(VerifiedSamlAssertion {
+        assertion_id,
+        issuer,
+        name_id,
+        replay_expires_at,
+    })
 }
 
 pub async fn handle_saml_acs_callback(
@@ -647,7 +693,37 @@ pub async fn handle_saml_acs_callback(
         ));
     }
 
-    let verified = verify_saml_assertion(root, assertion, issuer, &cert_pem)?;
+    let base = state.config.better_auth_url.trim_end_matches('/');
+    let expected_acs_url = format!("{base}/api/auth/sso/saml2/callback");
+    let expected_sp_entity_id = format!("{base}/v1/enterprise/saml/metadata");
+    let verified = verify_saml_assertion(
+        root,
+        assertion,
+        issuer,
+        &cert_pem,
+        &expected_acs_url,
+        &expected_sp_entity_id,
+    )?;
+
+    let replay_inserted: Option<String> = sqlx::query_scalar(
+        r#"
+        INSERT INTO saml_assertion_replays (assertion_id, issuer, expires_at)
+        VALUES ($1, $2, $3)
+        ON CONFLICT (assertion_id) DO NOTHING
+        RETURNING assertion_id
+        "#,
+    )
+    .bind(&verified.assertion_id)
+    .bind(&verified.issuer)
+    .bind(verified.replay_expires_at)
+    .fetch_optional(&state.db)
+    .await?;
+
+    if replay_inserted.is_none() {
+        return Err(AppError::Unauthorized(
+            "SAML assertion replay terdeteksi".into(),
+        ));
+    }
 
     // Check SCIM directory if provisioned; reject explicitly deactivated users
     let scim_active: Option<bool> = sqlx::query_scalar(
@@ -840,7 +916,15 @@ mod tests {
         let xml = build_signed_saml_response(&pkey, "Alice@Example.com", &nb, &noa);
         let doc = Document::parse(&xml).unwrap();
         let (root, assertion, issuer) = parse_and_extract_saml_metadata(&doc).unwrap();
-        let verified = verify_saml_assertion(root, assertion, issuer, &cert_pem).unwrap();
+        let verified = verify_saml_assertion(
+            root,
+            assertion,
+            issuer,
+            &cert_pem,
+            "http://localhost:3000/api/auth/sso/saml2/callback",
+            "http://localhost:3000/v1/enterprise/saml/metadata",
+        )
+        .unwrap();
         assert_eq!(verified.name_id, "alice@example.com");
     }
 
@@ -855,12 +939,51 @@ mod tests {
         let tampered = xml.replace("alice@example.com", "admin@example.com");
         let doc = Document::parse(&tampered).unwrap();
         let (root, assertion, issuer) = parse_and_extract_saml_metadata(&doc).unwrap();
-        assert!(verify_saml_assertion(root, assertion, issuer, &cert_pem).is_err());
+        assert!(
+            verify_saml_assertion(
+                root,
+                assertion,
+                issuer,
+                &cert_pem,
+                "http://localhost:3000/api/auth/sso/saml2/callback",
+                "http://localhost:3000/v1/enterprise/saml/metadata",
+            )
+            .is_err()
+        );
+
+        // Wrong Destination attribute
+        let wrong_dest = xml.replace(
+            r#"ID="_resp123""#,
+            r#"ID="_resp123" Destination="https://evil.example.com/acs""#,
+        );
+        let doc_dest = Document::parse(&wrong_dest).unwrap();
+        let (rd, ad, idd) = parse_and_extract_saml_metadata(&doc_dest).unwrap();
+        assert!(
+            verify_saml_assertion(
+                rd,
+                ad,
+                idd,
+                &cert_pem,
+                "http://localhost:3000/api/auth/sso/saml2/callback",
+                "http://localhost:3000/v1/enterprise/saml/metadata",
+            )
+            .is_err()
+        );
 
         // Unsigned assertion
         let unsigned = r#"<samlp:Response xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" ID="_r1"><saml:Assertion xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" ID="_a1"><saml:Issuer>https://idp.example.com</saml:Issuer><saml:Subject><saml:NameID>alice@example.com</saml:NameID></saml:Subject><saml:Conditions/></saml:Assertion></samlp:Response>"#;
         let doc2 = Document::parse(unsigned).unwrap();
         let (r2, a2, i2) = parse_and_extract_saml_metadata(&doc2).unwrap();
-        assert!(verify_saml_assertion(r2, a2, i2, &cert_pem).is_err());
+        assert!(
+            verify_saml_assertion(
+                r2,
+                a2,
+                i2,
+                &cert_pem,
+                "http://localhost:3000/api/auth/sso/saml2/callback",
+                "http://localhost:3000/v1/enterprise/saml/metadata",
+            )
+            .is_err()
+        );
     }
 }
