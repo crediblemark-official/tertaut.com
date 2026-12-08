@@ -26,7 +26,8 @@ defineProps<{
     | "zap"
     | "logout"
     | "chevron-left"
-    | "chevron-right";
+    | "chevron-right"
+    | "tag";
   size?: number;
 }>();
 </script>
@@ -169,6 +170,10 @@ defineProps<{
     </template>
     <template v-else-if="name === 'chevron-right'">
       <polyline points="9 18 15 12 9 6" />
+    </template>
+    <template v-else-if="name === 'tag'">
+      <path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z" />
+      <path d="M7 7h.01" />
     </template>
   </svg>
 </template>

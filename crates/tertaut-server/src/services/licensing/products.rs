@@ -26,6 +26,11 @@ pub struct CreateProductRequest {
     pub billing_track: Option<String>,
     pub price_cents: Option<i64>,
     pub currency: Option<String>,
+    pub plan_name: Option<String>,
+    pub pricing_model: Option<String>,
+    pub billing_interval: Option<String>,
+    pub max_seats: Option<i32>,
+    pub license_type: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -134,6 +139,95 @@ pub async fn create_product(
     .await?;
 
     let (_, public_key_b64) = ensure_product_signing_key(db, &app_id).await?;
+
+    // Zero-config onboarding: create real initial product_prices SKU, default pro_access
+    // entitlement, and offering_entitlements mapping so /pay/ & hasEntitlement("pro_access") work immediately.
+    let plan_name = req
+        .plan_name
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("Paket Utama");
+    let pricing_model = match req.pricing_model.as_deref().map(str::trim) {
+        Some(m @ ("one_time" | "subscription" | "perpetual_maintenance" | "credit_pack" | "pwyw")) => m,
+        _ => "one_time",
+    };
+    let billing_interval = if pricing_model == "subscription" {
+        match req.billing_interval.as_deref().map(str::trim) {
+            Some("year") => Some("year"),
+            _ => Some("month"),
+        }
+    } else {
+        None
+    };
+    let max_seats = req.max_seats.unwrap_or(3).clamp(1, 10_000);
+    let license_type = match req.license_type.as_deref().map(str::trim) {
+        Some(
+            lt @ ("node_locked"
+            | "floating"
+            | "perpetual_fallback"
+            | "domain_bound"
+            | "server_bound"
+            | "hardware_feature"),
+        ) => lt,
+        _ => "node_locked",
+    };
+    let (amount_idr, amount_usd_cents) = if currency == "USD" {
+        ((price_cents.saturating_mul(160)).max(0), price_cents.max(0))
+    } else {
+        (price_cents.max(0), ((price_cents / 160).max(100)))
+    };
+    let default_price_id = format!("prc_{}", &Uuid::new_v4().simple().to_string()[..12]);
+    let default_ent_id = format!("ent_{}", &Uuid::new_v4().simple().to_string()[..12]);
+    let default_map_id = format!("map_{}", &Uuid::new_v4().simple().to_string()[..12]);
+    let auto_issue_license = product_mode != "saas_entitlement";
+
+    sqlx::query(
+        r#"
+        INSERT INTO product_prices
+            (id, app_id, name, pricing_model, billing_interval, amount_idr, amount_usd_cents, license_type, max_seats, active, sort_order)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, TRUE, 0)
+        "#,
+    )
+    .bind(&default_price_id)
+    .bind(&app_id)
+    .bind(plan_name)
+    .bind(pricing_model)
+    .bind(billing_interval)
+    .bind(amount_idr)
+    .bind(amount_usd_cents)
+    .bind(license_type)
+    .bind(max_seats)
+    .execute(db)
+    .await?;
+
+    sqlx::query(
+        r#"
+        INSERT INTO entitlements (id, app_id, key, name, description)
+        VALUES ($1, $2, 'pro_access', 'Akses Pro', 'Hak akses utama bawaan produk')
+        ON CONFLICT (app_id, key) DO NOTHING
+        "#,
+    )
+    .bind(&default_ent_id)
+    .bind(&app_id)
+    .execute(db)
+    .await?;
+
+    sqlx::query(
+        r#"
+        INSERT INTO offering_entitlements (id, app_id, price_id, entitlement_id, auto_issue_license)
+        VALUES ($1, $2, $3, $4, $5)
+        ON CONFLICT (price_id, entitlement_id) DO NOTHING
+        "#,
+    )
+    .bind(&default_map_id)
+    .bind(&app_id)
+    .bind(&default_price_id)
+    .bind(&default_ent_id)
+    .bind(auto_issue_license)
+    .execute(db)
+    .await?;
+
     let _ = record_audit_log(
         db,
         "vendor",
@@ -160,6 +254,8 @@ pub async fn create_product(
         "apiKey": api_key,
         "testApiKey": test_api_key,
         "publicKeyB64": public_key_b64,
+        "defaultPriceId": default_price_id,
+        "defaultEntitlementKey": "pro_access",
     }))
 }
 

@@ -215,9 +215,12 @@ pub async fn execute_payout_disbursement(
         .bind(payout_id)
         .execute(&state.db)
         .await;
-        return Err(AppError::Forbidden(
-            "PLATFORM_XENDIT_SECRET_KEY diperlukan untuk disbursement bank produksi".into(),
-        ));
+        let msg = if dtype == "usdc" {
+            "pencairan USDC tidak didukung oleh Xendit; proses secara manual atau gunakan penolakan"
+        } else {
+            "PLATFORM_XENDIT_SECRET_KEY diperlukan untuk disbursement bank produksi"
+        };
+        return Err(AppError::Forbidden(msg.into()));
     }
 
     sqlx::query(

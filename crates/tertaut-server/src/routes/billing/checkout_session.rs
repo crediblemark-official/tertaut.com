@@ -51,9 +51,14 @@ pub async fn handle_create_checkout_session(
     let mut description = quote.product_name.clone();
 
     let bearer = headers
-        .get("authorization")
+        .get("x-tertaut-api-key")
         .and_then(|v| v.to_str().ok())
-        .and_then(|v| v.strip_prefix("Bearer "))
+        .or_else(|| {
+            headers
+                .get("authorization")
+                .and_then(|v| v.to_str().ok())
+                .and_then(|v| v.strip_prefix("Bearer "))
+        })
         .map(str::trim)
         .unwrap_or("");
     let bearer_is_live =

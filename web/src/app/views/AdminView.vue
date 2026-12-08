@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import AppIcon from "../components/AppIcon.vue";
+import AdminDisburseSheet from "../components/admin/AdminDisburseSheet.vue";
+import AdminKpiRail from "../components/admin/AdminKpiRail.vue";
 import AdminSidebar, { type AdminTab } from "../components/admin/AdminSidebar.vue";
 import AdminTables from "../components/admin/AdminTables.vue";
 import AppToast from "../components/common/AppToast.vue";
 import DashboardHeader from "../components/dashboard/shell/DashboardHeader.vue";
 import WorkspaceStatusBar from "../components/dashboard/shell/WorkspaceStatusBar.vue";
 import { useI18n } from "../composables/useI18n";
-import { apiJson, formatCurrency } from "../lib/api";
+import { apiJson } from "../lib/api";
 import { authClient } from "../lib/auth";
 
 const { t } = useI18n();
@@ -19,6 +21,7 @@ const forbidden = ref(false);
 const busyId = ref<string | null>(null);
 const statusFilter = ref("ALL");
 const userEmail = ref("");
+const disburseTarget = ref<any | null>(null);
 const toast = ref<{ message: string; variant: "success" | "error" } | null>(null);
 
 const overview = ref({
@@ -83,14 +86,30 @@ async function loadAll() {
   }
 }
 
-async function disbursePayout(id: string) {
-  busyId.value = id;
+function openDisburseModal(id: string) {
+  disburseTarget.value = payouts.value.find((p) => p.id === id) || null;
+}
+
+async function disbursePayout(payload: {
+  payoutId: string;
+  bankCode: string;
+  accountHolderName: string;
+  accountNumber: string;
+  description: string;
+}) {
+  busyId.value = payload.payoutId;
   try {
-    await apiJson(`/v1/admin/payouts/${id}/disburse`, {
+    await apiJson(`/v1/admin/payouts/${payload.payoutId}/disburse`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({}),
+      body: JSON.stringify({
+        bankCode: payload.bankCode || undefined,
+        accountHolderName: payload.accountHolderName || undefined,
+        accountNumber: payload.accountNumber || undefined,
+        description: payload.description || undefined,
+      }),
     });
+    disburseTarget.value = null;
     showToast("Pencairan dana diproses");
     await loadAll();
   } catch (err: any) {
@@ -201,73 +220,14 @@ onMounted(loadAll);
           </div>
 
           <template v-else>
-            <div class="grid grid-cols-2 gap-3.5 bg-slate-100/80 p-4 lg:grid-cols-4 lg:p-6">
-              <div class="border-2 border-slate-950 bg-surface p-4 wa-cta-offset">
-                <div class="flex items-center justify-between">
-                  <span
-                    class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-700"
-                    >{{ t("admin.kpiBuilders") }}</span
-                  >
-                  <span
-                    class="flex h-6 w-6 items-center justify-center border border-slate-950 bg-slate-100"
-                    ><AppIcon name="users" :size="13"
-                  /></span>
-                </div>
-                <div class="mt-3 font-mono text-3xl font-extrabold tabular-nums">
-                  {{ overview.buildersCount }}
-                </div>
-              </div>
-              <div class="border-2 border-slate-950 bg-surface p-4 wa-cta-offset">
-                <div class="flex items-center justify-between">
-                  <span
-                    class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-700"
-                    >{{ t("admin.kpiProducts") }}</span
-                  >
-                  <span
-                    class="flex h-6 w-6 items-center justify-center border border-slate-950 bg-slate-100"
-                    ><AppIcon name="layers" :size="13"
-                  /></span>
-                </div>
-                <div class="mt-3 font-mono text-3xl font-extrabold tabular-nums">
-                  {{ overview.productsCount }}
-                </div>
-              </div>
-              <div class="border-2 border-slate-950 bg-surface p-4 wa-cta-offset">
-                <div class="flex items-center justify-between">
-                  <span
-                    class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-700"
-                    >{{ t("admin.kpiActiveLicenses") }}</span
-                  >
-                  <span
-                    class="flex h-6 w-6 items-center justify-center border border-slate-950 bg-emerald-100 text-emerald-800"
-                    ><AppIcon name="key" :size="13"
-                  /></span>
-                </div>
-                <div class="mt-3 font-mono text-3xl font-extrabold tabular-nums">
-                  {{ overview.activeLicensesCount }}
-                </div>
-              </div>
-              <button
-                type="button"
-                @click="activeTab = 'payouts'"
-                class="flex flex-col justify-between border-2 border-slate-950 bg-amber-300 p-4 text-left wa-cta-offset transition hover:-translate-y-0.5 hover:bg-amber-200"
-              >
-                <div class="flex w-full items-center justify-between">
-                  <span
-                    class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-950"
-                    >{{ t("admin.kpiPendingPayouts") }}</span
-                  >
-                  <span
-                    class="flex h-6 w-6 items-center justify-center border border-slate-950 bg-surface"
-                    ><AppIcon name="landmark" :size="13"
-                  /></span>
-                </div>
-                <div class="mt-3 truncate font-mono text-2xl font-extrabold tabular-nums">
-                  {{ overview.pendingPayoutsCount }} ·
-                  {{ formatCurrency(overview.pendingPayoutsCents, "IDR") }}
-                </div>
-              </button>
-            </div>
+            <AdminKpiRail
+              :buildersCount="overview.buildersCount"
+              :productsCount="overview.productsCount"
+              :activeLicensesCount="overview.activeLicensesCount"
+              :pendingPayoutsCount="overview.pendingPayoutsCount"
+              :pendingPayoutsCents="overview.pendingPayoutsCents"
+              @openPayouts="activeTab = 'payouts'"
+            />
 
             <AdminTables
               :activeTab="activeTab"
@@ -278,7 +238,7 @@ onMounted(loadAll);
               :busyId="busyId"
               :planDrafts="planDrafts"
               @refresh="loadAll"
-              @disburse="disbursePayout"
+              @disburse="openDisburseModal"
               @reject="rejectPayout"
               @savePlan="saveBuilderPlan"
             />
@@ -309,6 +269,14 @@ onMounted(loadAll);
         </button>
       </div>
     </nav>
+
+    <AdminDisburseSheet
+      :payout="disburseTarget"
+      :sandboxMode="overview.sandboxMode"
+      :busy="Boolean(disburseTarget && busyId === disburseTarget.id)"
+      @close="disburseTarget = null"
+      @submit="disbursePayout"
+    />
 
     <AppToast v-if="toast" :message="toast.message" :variant="toast.variant" />
   </div>

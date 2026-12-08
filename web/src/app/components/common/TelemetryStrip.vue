@@ -10,7 +10,7 @@ export interface TelemetryCell {
   icon?: AppIconName;
   value: string;
   valueClass?: string;
-  sub: string;
+  sub?: string;
   subClass?: string;
   clickable?: boolean;
 }
@@ -67,7 +67,10 @@ const emit = defineEmits<{
         {{ item.value }}
       </div>
       <div class="mt-2.5 h-[3px] w-7 bg-amber-500" aria-hidden="true" />
-      <div :class="['mt-2 truncate font-mono text-[11px]', item.subClass || 'text-slate-600']">
+      <div
+        v-if="item.sub"
+        :class="['mt-2 truncate font-mono text-[11px]', item.subClass || 'text-slate-600']"
+      >
         {{ item.sub }}
       </div>
     </component>

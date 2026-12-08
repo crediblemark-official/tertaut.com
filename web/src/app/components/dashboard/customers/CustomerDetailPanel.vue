@@ -14,15 +14,13 @@ const emit = defineEmits<{
   "update:grantEntitlementId": [v: string];
   grant: [];
   revoke: [entitlementId: string];
+  close: [];
 }>();
 </script>
 
 <template>
-  <div class="border-2 border-slate-950 bg-surface p-5 wa-cta-offset lg:col-span-7">
-    <div v-if="!detail && !loading" class="text-xs text-slate-500">
-      Pilih customer di sebelah kiri untuk melihat detail Customer 360.
-    </div>
-    <div v-else-if="loading" class="text-xs text-slate-500">Memuat profil customer...</div>
+  <div class="bg-surface p-5">
+    <div v-if="loading" class="text-xs text-slate-500">Memuat profil customer...</div>
     <div v-else-if="detail" class="space-y-6">
       <div
         class="flex flex-wrap items-start justify-between gap-3 border-b-2 border-slate-950 pb-4"
@@ -36,13 +34,23 @@ const emit = defineEmits<{
             </span>
           </p>
         </div>
-        <div class="text-right">
-          <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-            Saldo Kredit
-          </p>
-          <p class="font-mono text-sm font-bold text-slate-950">
-            {{ Number(detail.creditBalance || 0).toLocaleString("id-ID") }}
-          </p>
+        <div class="flex items-start gap-4">
+          <div class="text-right">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              Saldo Kredit
+            </p>
+            <p class="font-mono text-sm font-bold text-slate-950">
+              {{ Number(detail.creditBalance || 0).toLocaleString("id-ID") }}
+            </p>
+          </div>
+          <button
+            type="button"
+            aria-label="Tutup detail"
+            @click="emit('close')"
+            class="inline-flex h-8 w-8 items-center justify-center border-2 border-slate-950 bg-surface font-mono text-xs font-extrabold text-slate-950 hover:bg-slate-100"
+          >
+            ✕
+          </button>
         </div>
       </div>
 

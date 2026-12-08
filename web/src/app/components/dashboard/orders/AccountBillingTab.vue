@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import { useI18n } from "../../../composables/useI18n";
 import AppBadge from "../../common/AppBadge.vue";
 import AppButton from "../../common/AppButton.vue";
+
+const { t } = useI18n();
 
 const props = defineProps<{
   accountPlan?: any;
@@ -65,7 +68,7 @@ function formatGb(bytes?: number): string {
           {{ userEmail || "Vendor Workspace" }}
         </span>
         <AppBadge :tone="emailVerified ? 'success' : 'warning'">
-          {{ emailVerified ? "TERVERIFIKASI" : "BELUM VERIFIKASI" }}
+          {{ emailVerified ? t("billing.verified") : t("billing.unverified") }}
         </AppBadge>
       </div>
       <AppBadge v-if="props.accountPlan?.sandboxMode" tone="info"
@@ -95,7 +98,8 @@ function formatGb(bytes?: number): string {
           {{ props.accountPlan?.usage?.activeCustomers ?? 0 }} Customers
         </p>
         <p class="mt-1 text-slate-600">
-          Batas tier: {{ props.accountPlan?.usage?.maxActiveActivations ?? "Unlimited" }}
+          {{ t("billing.tierLimit") }}:
+          {{ props.accountPlan?.usage?.maxActiveActivations ?? "Unlimited" }}
         </p>
       </div>
       <div class="border-2 border-slate-950 bg-surface p-4 wa-cta-offset">
@@ -141,7 +145,9 @@ function formatGb(bytes?: number): string {
           :disabled="switchingPlan || props.accountPlan?.planTier === p.id"
           @click="emit('selectPlan', p.id)"
         >
-          {{ props.accountPlan?.planTier === p.id ? "Paket Aktif" : "Pilih" }}
+          {{
+            props.accountPlan?.planTier === p.id ? t("billing.activePlan") : t("billing.choosePlan")
+          }}
         </AppButton>
       </div>
     </div>
@@ -153,16 +159,16 @@ function formatGb(bytes?: number): string {
       >
         <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-4">
           <div>
-            <div class="font-extrabold text-slate-950">Email Akun Control Plane</div>
+            <div class="font-extrabold text-slate-950">{{ t("billing.accountEmailLabel") }}</div>
             <div class="mt-0.5 font-mono text-slate-600">{{ userEmail || "Vendor Workspace" }}</div>
           </div>
           <AppBadge :tone="emailVerified ? 'success' : 'warning'">
-            {{ emailVerified ? "TERVERIFIKASI" : "BELUM VERIFIKASI" }}
+            {{ emailVerified ? t("billing.verified") : t("billing.unverified") }}
           </AppBadge>
         </div>
         <div class="px-4 py-4">
           <div class="font-extrabold text-slate-950">
-            Autentikasi Control Plane &amp; Data Plane
+            {{ t("billing.authStackLabel") }}
           </div>
           <div class="mt-0.5 font-mono text-slate-600">
             Session Cookie (Dashboard) · Per-Product S2S API Key (Server Backend) · Ed25519 Signed

@@ -18,6 +18,7 @@ const emit = defineEmits<{
 }>();
 
 const createdResellerKey = ref("");
+const showAddModal = ref(false);
 const deletingResellerId = ref<string | null>(null);
 const issueTargetId = ref("");
 const issueCustomerEmail = ref("");
@@ -160,18 +161,19 @@ async function submitCommissionPayout(resellerId: string) {
       "
     />
 
-    <div class="grid grid-cols-1 gap-6 p-4 lg:grid-cols-12 lg:p-6">
-      <AddResellerForm
-        @created="(k) => (createdResellerKey = k)"
-        @refresh="emit('refresh')"
-        @toast="(m, v) => emit('toast', m, v)"
-      />
-
-      <section
-        class="space-y-4 border-2 border-slate-950 bg-surface p-5 wa-cta-offset lg:col-span-7"
+    <div class="bg-surface">
+      <div
+        class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-950 bg-slate-50 px-4 py-2.5 lg:px-5"
       >
-        <h2 class="text-sm font-bold text-slate-950">Daftar Mitra ({{ resellers.length }})</h2>
+        <h2 class="font-mono text-xs font-extrabold uppercase text-slate-950">
+          Daftar Mitra ({{ resellers.length }})
+        </h2>
+        <AppButton size="sm" variant="accent" @click="showAddModal = true"
+          >+ Tambah Mitra</AppButton
+        >
+      </div>
 
+      <section class="space-y-4 p-4 lg:p-6">
         <div
           v-if="createdResellerKey"
           class="rounded-none border border-amber-200 bg-amber-50 p-3 text-xs text-slate-900"
@@ -274,5 +276,13 @@ async function submitCommissionPayout(resellerId: string) {
         </p>
       </section>
     </div>
+
+    <AddResellerForm
+      :open="showAddModal"
+      @close="showAddModal = false"
+      @created="(k) => (createdResellerKey = k)"
+      @refresh="emit('refresh')"
+      @toast="(m, v) => emit('toast', m, v)"
+    />
   </div>
 </template>

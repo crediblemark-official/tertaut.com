@@ -382,7 +382,10 @@ async fn authenticated_vendor_crud_for_entitlements_offerings_and_customers() {
     )
     .await;
     assert_eq!(list_ent_status, StatusCode::OK);
-    assert_eq!(list_ent_resp["entitlements"].as_array().unwrap().len(), 1);
+    let entitlements = list_ent_resp["entitlements"].as_array().unwrap();
+    assert_eq!(entitlements.len(), 2);
+    assert!(entitlements.iter().any(|e| e["key"] == "pro_access"));
+    assert!(entitlements.iter().any(|e| e["key"] == "ai_tokens"));
 
     // 3. Create Price & Map Offering -> Entitlement
     let (prc_status, prc_resp, _) = json_req_with_headers(
@@ -495,6 +498,82 @@ async fn authenticated_vendor_crud_for_entitlements_offerings_and_customers() {
     )
     .await;
     assert_eq!(del_ent_status, StatusCode::OK);
+
+    // 5. Headless API-Key-Only Config Sync, Verify & Anti-IDOR (tanpa cookie session)
+    let api_key = prod_resp["apiKey"].as_str().unwrap().to_string();
+    let (sync_status, sync_resp, _) = json_req_with_headers(
+        &app,
+        "POST",
+        &format!("/v1/products/{app_id}/sync"),
+        Some(json!({
+            "entitlements": [
+                { "key": "team_seats", "name": "Team Seats" }
+            ],
+            "prices": [
+                {
+                    "name": "Team Plan",
+                    "pricingModel": "subscription",
+                    "billingInterval": "month",
+                    "amountIdr": 299000,
+                    "amountUsdCents": 1999,
+                    "maxSeats": 5,
+                    "entitlementKeys": ["team_seats"],
+                    "autoIssueLicense": true
+                }
+            ]
+        })),
+        &[("x-tertaut-api-key", &api_key)],
+    )
+    .await;
+    assert_eq!(sync_status, StatusCode::OK, "sync via api key: {sync_resp}");
+    assert_eq!(sync_resp["synced"], true);
+    assert_eq!(sync_resp["authMode"], "api_key");
+
+    let (verify_status, verify_resp, _) = json_req_with_headers(
+        &app,
+        "GET",
+        &format!("/v1/products/{app_id}/verify"),
+        None,
+        &[("x-tertaut-api-key", &api_key)],
+    )
+    .await;
+    assert_eq!(verify_status, StatusCode::OK, "verify via api key: {verify_resp}");
+    assert_eq!(verify_resp["verified"], true);
+    assert_eq!(verify_resp["checks"]["hasApiKeyAccess"], true);
+    assert_eq!(verify_resp["checks"]["hasPublicKey"], true);
+    assert!(
+        verify_resp["mappings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|m| m["featureKey"] == "team_seats" && m["autoIssueLicense"] == true)
+    );
+
+    // Bearer token format & invalid key anti-IDOR check
+    let bearer_header = format!("Bearer {api_key}");
+    let (coupon_status, _, _) = json_req_with_headers(
+        &app,
+        "POST",
+        &format!("/v1/products/{app_id}/coupons"),
+        Some(json!({
+            "code": "HEADLESS20",
+            "discountType": "percent",
+            "discountValue": 20
+        })),
+        &[("authorization", &bearer_header)],
+    )
+    .await;
+    assert_eq!(coupon_status, StatusCode::OK);
+
+    let (bad_key_status, _, _) = json_req_with_headers(
+        &app,
+        "GET",
+        &format!("/v1/products/{app_id}/verify"),
+        None,
+        &[("x-tertaut-api-key", "tt_live_wrong_key_for_idor_check")],
+    )
+    .await;
+    assert_eq!(bad_key_status, StatusCode::UNAUTHORIZED);
 
     // Cleanup
     let _ = sqlx::query("DELETE FROM customer_entitlements WHERE app_id = $1")

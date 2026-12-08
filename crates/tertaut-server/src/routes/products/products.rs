@@ -6,7 +6,7 @@ use better_auth::integrations::axum::CurrentSession;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::ownership::{assert_product_owner, resolve_builder_id};
+use super::ownership::{ProductAuth, assert_product_owner, resolve_builder_id};
 use crate::{
     auth::AppAuthSchema,
     error::AppError,
@@ -54,13 +54,12 @@ pub async fn handle_create_product(
 }
 
 pub async fn handle_update_product(
-    session: CurrentSession<AppAuthSchema>,
+    auth: ProductAuth,
     State(state): State<AppState>,
     Path(app_id): Path<String>,
     Json(req): Json<UpdateProductRequest>,
 ) -> Result<Json<Value>, AppError> {
-    let builder_id = resolve_builder_id(&state.db, &session).await?;
-    assert_product_owner(&state.db, builder_id, &app_id).await?;
+    auth.authorize_product(&state.db, &app_id).await?;
     let updated = update_product(&state.db, &app_id, req).await?;
     Ok(Json(updated))
 }

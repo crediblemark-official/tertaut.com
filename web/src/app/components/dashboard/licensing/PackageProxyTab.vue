@@ -5,6 +5,9 @@ import AppIcon from "../../AppIcon.vue";
 import AppBadge from "../../common/AppBadge.vue";
 import AppButton from "../../common/AppButton.vue";
 import AppInput from "../../common/AppInput.vue";
+import BottomSheet from "../../common/BottomSheet.vue";
+
+const showModal = ref(false);
 
 const props = defineProps<{
   appId: string;
@@ -86,74 +89,24 @@ async function deleteUpstream(id: string) {
 </script>
 
 <template>
-  <div class="grid grid-cols-1 gap-6 bg-slate-100/60 p-4 lg:grid-cols-12 lg:p-6">
-    <form
-      @submit.prevent="saveProxyUpstream"
-      class="space-y-4 border-2 border-slate-950 bg-surface p-5 wa-cta-offset lg:col-span-5"
+  <div class="bg-surface">
+    <div
+      class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-950 bg-slate-50 px-4 py-2.5 lg:px-5"
     >
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 class="flex items-center gap-2 text-sm font-bold text-slate-950">
-            <AppIcon name="plug" :size="15" />
-            <span>Package Registry Proxy</span>
-          </h2>
-          <p class="mt-0.5 font-mono text-xs text-slate-600">/proxy/{{ proxyEco }}/{{ appId }}/*</p>
-        </div>
+      <div class="flex items-center gap-2.5">
+        <h2 class="font-mono text-xs font-extrabold uppercase text-slate-950">
+          Package Registry Proxy ({{ appUpstreams.length }})
+        </h2>
         <AppBadge tone="success">LICENSE-GATED</AppBadge>
       </div>
+      <AppButton size="sm" variant="accent" @click="showModal = true">+ Tambah Upstream</AppButton>
+    </div>
 
-      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div class="space-y-1.5">
-          <label for="proxy-eco" class="block text-xs font-semibold text-slate-700"
-            >Ekosistem</label
-          >
-          <select
-            id="proxy-eco"
-            v-model="proxyEco"
-            class="min-h-[44px] w-full rounded-none border border-[1.5px] border-slate-950 bg-surface px-3 text-sm text-slate-950 focus:border-amber-600 focus:outline-none"
-          >
-            <option value="npm">npm</option>
-            <option value="cargo">Cargo</option>
-            <option value="composer">Composer</option>
-            <option value="docker">Docker OCI</option>
-            <option value="github">GitHub Private Repo</option>
-          </select>
-        </div>
-        <AppInput
-          id="proxy-feat"
-          v-model="proxyFeature"
-          label="Feature Flag"
-          placeholder="pro_sdk"
-        />
-      </div>
-
-      <AppInput
-        id="proxy-url"
-        v-model="proxyUrl"
-        type="url"
-        label="Upstream Registry URL"
-        placeholder="https://registry.example.com"
-        mono
-        required
-      />
-      <AppInput
-        id="proxy-token"
-        v-model="proxyToken"
-        type="password"
-        label="Upstream Auth Token (Opsional)"
-        placeholder="Token registry private asal"
-        mono
-      />
-      <AppButton type="submit" block :loading="savingProxy">Simpan</AppButton>
-    </form>
-
-    <div
-      class="divide-y-2 divide-slate-950 border-2 border-slate-950 bg-surface wa-cta-offset lg:col-span-7"
-    >
+    <div class="divide-y-2 divide-slate-950">
       <section class="space-y-3 p-4 lg:p-6">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 class="text-sm font-bold text-slate-950">Panduan Konfigurasi Klien</h2>
+            <h3 class="text-sm font-bold text-slate-950">Panduan Konfigurasi Klien</h3>
             <p class="text-xs text-slate-600">
               Pembeli memakai kunci lisensi pada header
               <code class="font-mono">Authorization: Bearer</code>.
@@ -161,7 +114,7 @@ async function deleteUpstream(id: string) {
           </div>
           <AppButton variant="secondary" size="sm" @click="copyCmd">Salin</AppButton>
         </div>
-        <div class="overflow-hidden rounded-none border border-2 border-slate-950 bg-slate-950">
+        <div class="overflow-hidden rounded-none border-2 border-slate-950 bg-slate-950">
           <div class="border-b border-slate-800 px-4 py-1.5 font-mono text-[11px] text-slate-400">
             {{ proxyEco }} · /proxy/{{ proxyEco }}/{{ appId }}
           </div>
@@ -181,11 +134,14 @@ async function deleteUpstream(id: string) {
         >
           Belum ada upstream proxy terdaftar.
         </div>
-        <ul v-else class="divide-y divide-slate-200 border-y-2 border-slate-950 text-xs">
+        <ul
+          v-else
+          class="divide-y divide-slate-200 border-2 border-slate-950 text-xs wa-cta-offset"
+        >
           <li
             v-for="u in appUpstreams"
             :key="u.id"
-            class="flex flex-wrap items-center justify-between gap-3 py-3"
+            class="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
           >
             <div class="min-w-0 space-y-1">
               <div class="flex items-center gap-2">
@@ -199,12 +155,71 @@ async function deleteUpstream(id: string) {
               size="sm"
               :disabled="deletingProxyId === u.id"
               @click="deleteUpstream(u.id)"
+              ><span class="text-rose-700">Hapus</span></AppButton
             >
-              <span class="text-rose-700">Hapus</span>
-            </AppButton>
           </li>
         </ul>
       </section>
     </div>
+
+    <BottomSheet
+      :open="showModal"
+      title="Tambah Package Registry Proxy"
+      maxWidth="lg"
+      @close="showModal = false"
+    >
+      <form
+        @submit.prevent="saveProxyUpstream().then(() => (showModal = false))"
+        class="space-y-4 p-5 text-sm"
+      >
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div class="space-y-1.5">
+            <label
+              for="proxy-eco"
+              class="block font-mono text-[11px] font-bold uppercase tracking-wider text-slate-900"
+              >Ekosistem</label
+            >
+            <select
+              id="proxy-eco"
+              v-model="proxyEco"
+              class="h-[44px] w-full rounded-none border-2 border-slate-950 bg-surface px-3 text-xs font-medium text-slate-950"
+            >
+              <option value="npm">npm</option>
+              <option value="cargo">Cargo</option>
+              <option value="composer">Composer</option>
+              <option value="docker">Docker OCI</option>
+              <option value="github">GitHub Private Repo</option>
+            </select>
+          </div>
+          <AppInput
+            id="proxy-feat"
+            v-model="proxyFeature"
+            label="Feature Flag"
+            placeholder="pro_sdk"
+          />
+        </div>
+        <AppInput
+          id="proxy-url"
+          v-model="proxyUrl"
+          type="url"
+          label="Upstream Registry URL"
+          placeholder="https://registry.example.com"
+          mono
+          required
+        />
+        <AppInput
+          id="proxy-token"
+          v-model="proxyToken"
+          type="password"
+          label="Upstream Auth Token (Opsional)"
+          placeholder="Token registry private asal"
+          mono
+        />
+        <div class="flex justify-end gap-2 pt-2">
+          <AppButton variant="secondary" @click="showModal = false">Batal</AppButton>
+          <AppButton type="submit" :loading="savingProxy">Simpan</AppButton>
+        </div>
+      </form>
+    </BottomSheet>
   </div>
 </template>

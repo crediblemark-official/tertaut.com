@@ -32,6 +32,15 @@ export function useDashboardState() {
   const settingsSubTab = ref<SettingsSubTab>("general");
   const mobileSidebarOpen = ref(false);
   const sidebarCollapsed = ref(false);
+  const showAdvancedMode = ref(
+    typeof window !== "undefined" && window.localStorage.getItem("tertaut_advanced_mode") === "1"
+  );
+  function toggleAdvancedMode() {
+    showAdvancedMode.value = !showAdvancedMode.value;
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem("tertaut_advanced_mode", showAdvancedMode.value ? "1" : "0");
+    }
+  }
 
   const loading = ref(true);
   const loadError = ref("");
@@ -142,22 +151,39 @@ export function useDashboardState() {
       context.value = "product";
       const changed = selectedProductId.value !== appId;
       selectedProductId.value = appId;
-      const legacyMap: Record<string, WsTab> = {
-        pricing: "monetization",
-        licenses: "licensing",
-        integrations: "distribution",
-        enterprise: "distribution",
-      };
-      const mapped = legacyMap[tabParam] || tabParam;
-      const valid: WsTab[] = [
-        "overview",
-        "monetization",
+      const customerSubs: CustomersSubTab[] = [
         "customers",
-        "licensing",
-        "distribution",
-        "settings",
+        "entitlements",
+        "metering",
+        "resellers",
       ];
-      activeWsTab.value = valid.includes(mapped as WsTab) ? (mapped as WsTab) : "overview";
+      if (customerSubs.includes(tabParam as CustomersSubTab)) {
+        activeWsTab.value = "customers";
+        customersSubTab.value = tabParam as CustomersSubTab;
+      } else if (tabParam === "coupons") {
+        activeWsTab.value = "monetization";
+        monetizationSubTab.value = "coupons";
+      } else if (tabParam === "releases") {
+        activeWsTab.value = "distribution";
+        distSubTab.value = "releases";
+      } else {
+        const legacyMap: Record<string, WsTab> = {
+          pricing: "monetization",
+          licenses: "licensing",
+          integrations: "distribution",
+          enterprise: "distribution",
+        };
+        const mapped = legacyMap[tabParam] || tabParam;
+        const valid: WsTab[] = [
+          "overview",
+          "monetization",
+          "customers",
+          "licensing",
+          "distribution",
+          "settings",
+        ];
+        activeWsTab.value = valid.includes(mapped as WsTab) ? (mapped as WsTab) : "overview";
+      }
       if (changed) void fetchProductContextData(appId);
       return;
     }
@@ -191,8 +217,31 @@ export function useDashboardState() {
 
   function switchWs(tab: WsTab) {
     mobileSidebarOpen.value = false;
+    if (tab === "monetization") monetizationSubTab.value = "plans";
     if (!selectedProductId.value) return;
     router.push(`/dashboard/p/${encodeURIComponent(selectedProductId.value)}/${tab}`);
+  }
+
+  function switchCustomerSub(sub: CustomersSubTab) {
+    mobileSidebarOpen.value = false;
+    customersSubTab.value = sub;
+    if (!selectedProductId.value) return;
+    router.push(`/dashboard/p/${encodeURIComponent(selectedProductId.value)}/${sub}`);
+  }
+
+  function switchCoupons() {
+    mobileSidebarOpen.value = false;
+    activeWsTab.value = "monetization";
+    monetizationSubTab.value = "coupons";
+    if (!selectedProductId.value) return;
+    router.push(`/dashboard/p/${encodeURIComponent(selectedProductId.value)}/coupons`);
+  }
+
+  function switchReleases() {
+    mobileSidebarOpen.value = false;
+    distSubTab.value = "releases";
+    if (!selectedProductId.value) return;
+    router.push(`/dashboard/p/${encodeURIComponent(selectedProductId.value)}/releases`);
   }
 
   async function fetchProductContextData(pid: string) {
@@ -266,6 +315,11 @@ export function useDashboardState() {
     startWith?: "empty" | "import";
     priceCents: number;
     currency: string;
+    planName?: string;
+    pricingModel?: string;
+    billingInterval?: string;
+    maxSeats?: number;
+    licenseType?: string;
   }) {
     creatingProd.value = true;
     try {
@@ -286,6 +340,11 @@ export function useDashboardState() {
           billingTrack: payload.billingTrack,
           priceCents: payload.priceCents,
           currency: payload.currency,
+          planName: payload.planName,
+          pricingModel: payload.pricingModel,
+          billingInterval: payload.billingInterval,
+          maxSeats: payload.maxSeats,
+          licenseType: payload.licenseType,
         }),
       });
       showNewProductModal.value = false;
@@ -413,6 +472,11 @@ export function useDashboardState() {
     switchGlobal,
     openWorkspace,
     switchWs,
+    switchCustomerSub,
+    switchCoupons,
+    switchReleases,
+    showAdvancedMode,
+    toggleAdvancedMode,
     loadOverview,
     createProduct,
     copyEd25519Key,

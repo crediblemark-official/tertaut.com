@@ -16,7 +16,7 @@ import ProductSecondaryTabs from "./ProductSecondaryTabs.vue";
 import ProductSubTabBar from "./ProductSubTabBar.vue";
 import AirgapSigningPanel from "../AirgapSigningPanel.vue";
 import AuditMeteringPanel from "../AuditMeteringPanel.vue";
-import BillingPanel from "../BillingPanel.vue";
+import CouponsPanel from "../CouponsPanel.vue";
 import CustomersPanel from "../CustomersPanel.vue";
 import EnterpriseLabPanel from "../EnterpriseLabPanel.vue";
 import EntitlementsPanel from "../EntitlementsPanel.vue";
@@ -46,6 +46,7 @@ defineProps<{
   auditLogs: any[];
   meteringMetrics: any[];
   issueModalOpen?: boolean;
+  addCustomerModalOpen?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -55,6 +56,7 @@ const emit = defineEmits<{
   "update:distSubTab": [v: DistSubTab];
   "update:settingsSubTab": [v: SettingsSubTab];
   closeIssueModal: [];
+  closeAddCustomerModal: [];
   copyKey: [];
   goLicenses: [];
   simulated: [msg: string];
@@ -89,34 +91,20 @@ const emit = defineEmits<{
   />
 
   <div v-else-if="activeWsTab === 'monetization'">
-    <ProductSubTabBar
-      :tabs="MONETIZATION_SUB_TABS"
-      :activeId="monetizationSubTab"
-      @select="(id) => emit('update:monetizationSubTab', id as MonetizationSubTab)"
-    />
-    <PricingPlansPanel
-      v-if="monetizationSubTab === 'plans'"
+    <CouponsPanel
+      v-if="monetizationSubTab === 'coupons'"
       :appId="product.id"
       @toast="(m, v) => emit('toast', m, v)"
     />
-    <BillingPanel
-      v-else
-      :appId="product.id"
-      :connectors="connectors"
-      @refresh="emit('refresh')"
-      @toast="(m, v) => emit('toast', m, v)"
-    />
+    <PricingPlansPanel v-else :appId="product.id" @toast="(m, v) => emit('toast', m, v)" />
   </div>
 
   <div v-else-if="activeWsTab === 'customers'">
-    <ProductSubTabBar
-      :tabs="CUSTOMERS_SUB_TABS"
-      :activeId="customersSubTab"
-      @select="(id) => emit('update:customersSubTab', id as CustomersSubTab)"
-    />
     <CustomersPanel
       v-if="customersSubTab === 'customers'"
       :appId="product.id"
+      :openCreateModal="Boolean(addCustomerModalOpen)"
+      @closeCreateModal="emit('closeAddCustomerModal')"
       @toast="(m, v) => emit('toast', m, v)"
     />
     <EntitlementsPanel

@@ -42,7 +42,11 @@ export async function apiJson<T = any>(url: string, init?: RequestInit): Promise
     }
   }
   if (!res.ok) {
-    throw new Error(extractApiError(parsed, `HTTP ${res.status}`));
+    const err = new Error(extractApiError(parsed, `HTTP ${res.status}`)) as Error & {
+      status?: number;
+    };
+    err.status = res.status;
+    throw err;
   }
   return parsed as T;
 }

@@ -3,7 +3,6 @@ use axum::{
     extract::{Path, Query, State},
     http::HeaderMap,
 };
-use better_auth::integrations::axum::CurrentSession;
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -11,9 +10,8 @@ use sqlx::Row;
 use uuid::Uuid;
 
 use crate::{
-    auth::AppAuthSchema,
     error::AppError,
-    routes::products::{assert_product_owner, resolve_builder_id},
+    routes::products::ProductAuth,
     state::AppState,
 };
 
@@ -57,12 +55,11 @@ pub struct GrantCustomerEntitlementReq {
 }
 
 pub async fn handle_list_entitlements(
-    session: CurrentSession<AppAuthSchema>,
+    auth: ProductAuth,
     State(state): State<AppState>,
     Path(app_id): Path<String>,
 ) -> Result<Json<Value>, AppError> {
-    let builder_id = resolve_builder_id(&state.db, &session).await?;
-    assert_product_owner(&state.db, builder_id, &app_id).await?;
+    auth.authorize_product(&state.db, &app_id).await?;
 
     let rows = sqlx::query(
         "SELECT id, app_id, key, name, description, created_at FROM entitlements WHERE app_id = $1 ORDER BY created_at ASC",
@@ -89,13 +86,12 @@ pub async fn handle_list_entitlements(
 }
 
 pub async fn handle_create_entitlement(
-    session: CurrentSession<AppAuthSchema>,
+    auth: ProductAuth,
     State(state): State<AppState>,
     Path(app_id): Path<String>,
     Json(req): Json<CreateEntitlementReq>,
 ) -> Result<Json<Value>, AppError> {
-    let builder_id = resolve_builder_id(&state.db, &session).await?;
-    assert_product_owner(&state.db, builder_id, &app_id).await?;
+    auth.authorize_product(&state.db, &app_id).await?;
 
     let key = req.key.trim().to_ascii_lowercase().replace(' ', "_");
     if key.is_empty() {
@@ -134,12 +130,11 @@ pub async fn handle_create_entitlement(
 }
 
 pub async fn handle_delete_entitlement(
-    session: CurrentSession<AppAuthSchema>,
+    auth: ProductAuth,
     State(state): State<AppState>,
     Path((app_id, entitlement_id)): Path<(String, String)>,
 ) -> Result<Json<Value>, AppError> {
-    let builder_id = resolve_builder_id(&state.db, &session).await?;
-    assert_product_owner(&state.db, builder_id, &app_id).await?;
+    auth.authorize_product(&state.db, &app_id).await?;
 
     sqlx::query("DELETE FROM offering_entitlements WHERE app_id = $1 AND entitlement_id = $2")
         .bind(&app_id)
@@ -163,12 +158,11 @@ pub async fn handle_delete_entitlement(
 }
 
 pub async fn handle_list_offering_entitlements(
-    session: CurrentSession<AppAuthSchema>,
+    auth: ProductAuth,
     State(state): State<AppState>,
     Path((app_id, price_id)): Path<(String, String)>,
 ) -> Result<Json<Value>, AppError> {
-    let builder_id = resolve_builder_id(&state.db, &session).await?;
-    assert_product_owner(&state.db, builder_id, &app_id).await?;
+    auth.authorize_product(&state.db, &app_id).await?;
 
     let rows = sqlx::query(
         r#"
@@ -204,13 +198,12 @@ pub async fn handle_list_offering_entitlements(
 }
 
 pub async fn handle_upsert_offering_entitlement(
-    session: CurrentSession<AppAuthSchema>,
+    auth: ProductAuth,
     State(state): State<AppState>,
     Path((app_id, price_id)): Path<(String, String)>,
     Json(req): Json<UpsertOfferingEntitlementReq>,
 ) -> Result<Json<Value>, AppError> {
-    let builder_id = resolve_builder_id(&state.db, &session).await?;
-    assert_product_owner(&state.db, builder_id, &app_id).await?;
+    auth.authorize_product(&state.db, &app_id).await?;
 
     let id = format!("ofe_{}", &Uuid::new_v4().simple().to_string()[..12]);
     let auto_issue = req.auto_issue_license.unwrap_or(true);
@@ -237,12 +230,11 @@ pub async fn handle_upsert_offering_entitlement(
 }
 
 pub async fn handle_delete_offering_entitlement(
-    session: CurrentSession<AppAuthSchema>,
+    auth: ProductAuth,
     State(state): State<AppState>,
     Path((app_id, price_id, entitlement_id)): Path<(String, String, String)>,
 ) -> Result<Json<Value>, AppError> {
-    let builder_id = resolve_builder_id(&state.db, &session).await?;
-    assert_product_owner(&state.db, builder_id, &app_id).await?;
+    auth.authorize_product(&state.db, &app_id).await?;
 
     sqlx::query(
         "DELETE FROM offering_entitlements WHERE app_id = $1 AND price_id = $2 AND entitlement_id = $3",
@@ -257,13 +249,12 @@ pub async fn handle_delete_offering_entitlement(
 }
 
 pub async fn handle_list_customers(
-    session: CurrentSession<AppAuthSchema>,
+    auth: ProductAuth,
     State(state): State<AppState>,
     Path(app_id): Path<String>,
     Query(q): Query<ListCustomersQuery>,
 ) -> Result<Json<Value>, AppError> {
-    let builder_id = resolve_builder_id(&state.db, &session).await?;
-    assert_product_owner(&state.db, builder_id, &app_id).await?;
+    auth.authorize_product(&state.db, &app_id).await?;
 
     let search = q
         .q
@@ -308,13 +299,12 @@ pub async fn handle_list_customers(
 }
 
 pub async fn handle_upsert_customer(
-    session: CurrentSession<AppAuthSchema>,
+    auth: ProductAuth,
     State(state): State<AppState>,
     Path(app_id): Path<String>,
     Json(req): Json<UpsertCustomerReq>,
 ) -> Result<Json<Value>, AppError> {
-    let builder_id = resolve_builder_id(&state.db, &session).await?;
-    assert_product_owner(&state.db, builder_id, &app_id).await?;
+    auth.authorize_product(&state.db, &app_id).await?;
 
     let email = req.email.trim().to_ascii_lowercase();
     if email.is_empty() || !email.contains('@') {
@@ -445,12 +435,11 @@ async fn build_customer_360(
 }
 
 pub async fn handle_get_customer_detail(
-    session: CurrentSession<AppAuthSchema>,
+    auth: ProductAuth,
     State(state): State<AppState>,
     Path((app_id, customer_id)): Path<(String, String)>,
 ) -> Result<Json<Value>, AppError> {
-    let builder_id = resolve_builder_id(&state.db, &session).await?;
-    assert_product_owner(&state.db, builder_id, &app_id).await?;
+    auth.authorize_product(&state.db, &app_id).await?;
 
     let row = sqlx::query(
         "SELECT id, email, external_user_id, name FROM customers WHERE app_id = $1 AND id = $2 LIMIT 1",
@@ -466,13 +455,12 @@ pub async fn handle_get_customer_detail(
 }
 
 pub async fn handle_grant_customer_entitlement(
-    session: CurrentSession<AppAuthSchema>,
+    auth: ProductAuth,
     State(state): State<AppState>,
     Path((app_id, customer_id)): Path<(String, String)>,
     Json(req): Json<GrantCustomerEntitlementReq>,
 ) -> Result<Json<Value>, AppError> {
-    let builder_id = resolve_builder_id(&state.db, &session).await?;
-    assert_product_owner(&state.db, builder_id, &app_id).await?;
+    auth.authorize_product(&state.db, &app_id).await?;
 
     let id = format!("ce_{}", &Uuid::new_v4().simple().to_string()[..12]);
     let src_type = req.source_type.as_deref().unwrap_or("manual");
@@ -503,12 +491,11 @@ pub async fn handle_grant_customer_entitlement(
 }
 
 pub async fn handle_revoke_customer_entitlement(
-    session: CurrentSession<AppAuthSchema>,
+    auth: ProductAuth,
     State(state): State<AppState>,
     Path((app_id, customer_id, entitlement_id)): Path<(String, String, String)>,
 ) -> Result<Json<Value>, AppError> {
-    let builder_id = resolve_builder_id(&state.db, &session).await?;
-    assert_product_owner(&state.db, builder_id, &app_id).await?;
+    auth.authorize_product(&state.db, &app_id).await?;
 
     sqlx::query(
         "UPDATE customer_entitlements SET status = 'REVOKED', updated_at = NOW() WHERE app_id = $1 AND customer_id = $2 AND entitlement_id = $3",

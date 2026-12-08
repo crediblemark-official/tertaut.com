@@ -9,6 +9,7 @@ defineProps<{
   context: "global" | "product";
   showNewProductAction: boolean;
   showIssueLicenseAction?: boolean;
+  showAddCustomerAction?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -16,6 +17,7 @@ const emit = defineEmits<{
   openCmd: [];
   newProduct: [];
   issueLicense: [];
+  addCustomer: [];
   backProducts: [];
 }>();
 </script>
@@ -89,6 +91,15 @@ const emit = defineEmits<{
       >
         <AppIcon name="key" :size="14" />
         <span>{{ t("header.issueLicense") }}</span>
+      </button>
+      <button
+        v-if="showAddCustomerAction"
+        type="button"
+        @click="emit('addCustomer')"
+        class="inline-flex min-h-[44px] items-center gap-1.5 rounded-none border-2 border-slate-950 bg-amber-400 px-3 text-xs font-extrabold text-slate-950 wa-btn-neo transition hover:bg-amber-300 sm:min-h-[34px]"
+      >
+        <AppIcon name="plus" :size="14" />
+        <span>{{ t("header.addCustomer") }}</span>
       </button>
       <button
         v-if="showNewProductAction"

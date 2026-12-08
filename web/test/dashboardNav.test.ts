@@ -23,8 +23,8 @@ describe("dashboardNav 4-pillar architecture", () => {
     expect(licensingItem?.badge).toBe("OPSIONAL");
   });
 
-  it("places billing webhooks in monetization and metering/resellers in customers", () => {
-    expect(MONETIZATION_SUB_TABS.map((t) => t.id)).toEqual(["plans", "billing"]);
+  it("keeps global payment connectors out of product monetization and keeps metering/resellers in customers", () => {
+    expect(MONETIZATION_SUB_TABS.map((t) => t.id)).toEqual(["plans"]);
     expect(CUSTOMERS_SUB_TABS.map((t) => t.id)).toEqual([
       "customers",
       "entitlements",

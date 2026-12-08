@@ -1,7 +1,7 @@
 export type GlobalTab = "products" | "customers" | "payout" | "gateways" | "account";
 export type WsTab =
   "overview" | "monetization" | "customers" | "licensing" | "distribution" | "settings";
-export type MonetizationSubTab = "plans" | "billing";
+export type MonetizationSubTab = "plans" | "coupons";
 export type CustomersSubTab = "customers" | "entitlements" | "metering" | "resellers";
 export type LicenseSubTab = "keys" | "airgap" | "policy";
 export type DistSubTab = "proxy" | "releases" | "outbound";
@@ -42,8 +42,7 @@ export const WS_NAV_ITEMS: NavItem<WsTab>[] = [
 ];
 
 export const MONETIZATION_SUB_TABS: NavItem<MonetizationSubTab>[] = [
-  { id: "plans", label: "Paket & Kupon", labelKey: "nav.plansCoupons", icon: "receipt" },
-  { id: "billing", label: "Kait Web Pembayaran", labelKey: "nav.paymentWebhook", icon: "plug" },
+  { id: "plans", label: "Paket Harga", labelKey: "nav.plansCoupons", icon: "receipt" },
 ];
 
 export const CUSTOMERS_SUB_TABS: NavItem<CustomersSubTab>[] = [

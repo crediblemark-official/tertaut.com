@@ -1,18 +1,24 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import { useI18n } from "../../../composables/useI18n";
-import type { GlobalTab, NavItem, WsTab } from "../../../lib/dashboardNav";
+import type { CustomersSubTab, GlobalTab, NavItem, WsTab } from "../../../lib/dashboardNav";
 import AppIcon from "../../AppIcon.vue";
 import BrandLogo from "../../BrandLogo.vue";
 import NavStatusIcon from "./NavStatusIcon.vue";
 
 const { t } = useI18n();
 
-defineProps<{
+const props = defineProps<{
   context: "global" | "product";
   activeGlobalTab: GlobalTab;
   activeWsTab: WsTab;
+  activeMonetizationSubTab?: string;
+  activeCustomersSubTab?: CustomersSubTab;
+  activeDistSubTab?: string;
+  productMode?: string;
   globalNavItems: NavItem<GlobalTab>[];
   wsNavItems: NavItem<WsTab>[];
+  customersSubTabs?: NavItem<CustomersSubTab>[];
   selectedProductName?: string;
   mobileOpen: boolean;
   collapsed: boolean;
@@ -25,9 +31,88 @@ const emit = defineEmits<{
   toggleCollapse: [];
   switchGlobal: [tab: GlobalTab];
   switchWs: [tab: WsTab];
+  selectCustomerSub: [tab: CustomersSubTab];
+  switchCoupons: [];
+  switchReleases: [];
   newProduct: [];
   signOut: [];
 }>();
+
+interface SidebarEntry {
+  id: string;
+  labelKey: string;
+  icon: string;
+  badge?: string | number;
+  active: boolean;
+  onClick: () => void;
+}
+
+const productGroups = computed<{ titleKey: string; items: SidebarEntry[] }[]>(() => {
+  const mode = props.productMode || "hybrid";
+  const isDesktop = mode === "desktop_licensing" || mode === "hybrid";
+
+  const operational: SidebarEntry[] = [
+    {
+      id: "overview",
+      labelKey: "nav.overview",
+      icon: "activity",
+      active: props.activeWsTab === "overview",
+      onClick: () => emit("switchWs", "overview"),
+    },
+    {
+      id: "monetization",
+      labelKey: "nav.monetization",
+      icon: "receipt",
+      active: props.activeWsTab === "monetization" && props.activeMonetizationSubTab !== "coupons",
+      onClick: () => emit("switchWs", "monetization"),
+    },
+    {
+      id: "coupons",
+      labelKey: "nav.coupons",
+      icon: "tag",
+      active: props.activeWsTab === "monetization" && props.activeMonetizationSubTab === "coupons",
+      onClick: () => emit("switchCoupons"),
+    },
+    {
+      id: "customers",
+      labelKey: "nav.customers360",
+      icon: "users",
+      active: props.activeWsTab === "customers",
+      onClick: () => emit("selectCustomerSub", "customers"),
+    },
+  ];
+  if (isDesktop) {
+    operational.push({
+      id: "licensing",
+      labelKey: "nav.licensing",
+      icon: "key",
+      active: props.activeWsTab === "licensing",
+      onClick: () => emit("switchWs", "licensing"),
+    });
+    operational.push({
+      id: "releases",
+      labelKey: "nav.releasesUpdater",
+      icon: "terminal",
+      active: props.activeWsTab === "distribution" && props.activeDistSubTab === "releases",
+      onClick: () => emit("switchReleases"),
+    });
+  }
+
+  const integration: SidebarEntry[] = [
+    {
+      id: "settings",
+      labelKey: "nav.settings",
+      icon: "settings",
+      active: props.activeWsTab === "settings",
+      onClick: () => emit("switchWs", "settings"),
+    },
+  ];
+
+  return [
+    { titleKey: "nav.groupOperational", items: operational },
+    { titleKey: "nav.groupIntegration", items: integration },
+  ];
+});
 </script>
 
 <template>
@@ -35,7 +120,6 @@ const emit = defineEmits<{
     :class="[mobileOpen ? 'flex' : 'hidden lg:flex', collapsed ? 'lg:w-20' : 'lg:w-64']"
     class="fixed left-0 top-14 z-40 h-[calc(100vh-3.5rem)] w-64 shrink-0 flex-col border-r-2 border-slate-950 bg-slate-50 transition-[width] duration-150 lg:sticky lg:top-0 lg:h-screen"
   >
-    <!-- Brand + Collapse -->
     <div
       :class="collapsed ? 'flex-col gap-2.5 px-2 py-3' : 'h-14 justify-between px-4'"
       class="flex shrink-0 items-center border-b-2 border-slate-950 bg-surface"
@@ -43,25 +127,21 @@ const emit = defineEmits<{
       <button
         type="button"
         @click="emit('switchGlobal', 'products')"
-        :title="collapsed ? 'Tertaut — Beranda Produk' : ''"
-        class="flex items-center justify-center transition-opacity hover:opacity-85"
+        class="flex items-center justify-center hover:opacity-85"
       >
         <BrandLogo :size="26" :showWordmark="!collapsed" />
       </button>
-
       <button
         type="button"
         @click="emit('toggleCollapse')"
         :aria-label="collapsed ? 'Perluas sidebar' : 'Ciutkan sidebar'"
-        :title="collapsed ? 'Perluas sidebar' : 'Ciutkan sidebar'"
         :class="collapsed ? 'h-9 w-11' : 'min-h-[36px] min-w-[36px]'"
-        class="hidden items-center justify-center rounded-none bg-transparent text-slate-700 transition hover:bg-slate-100 hover:text-slate-950 lg:inline-flex"
+        class="hidden items-center justify-center rounded-none text-slate-700 hover:bg-slate-100 hover:text-slate-950 lg:inline-flex"
       >
         <AppIcon :name="collapsed ? 'chevron-right' : 'chevron-left'" :size="15" />
       </button>
     </div>
 
-    <!-- Global Nav -->
     <nav
       v-if="context === 'global'"
       aria-label="Navigasi Workspace"
@@ -96,49 +176,54 @@ const emit = defineEmits<{
         <span
           v-if="!collapsed && item.badge !== undefined"
           class="font-mono text-[11px] font-bold tabular-nums text-slate-600"
+          >{{ item.badge }}</span
         >
-          {{ item.badge }}
-        </span>
       </button>
     </nav>
 
-    <!-- Product Nav -->
     <nav
       v-else
       aria-label="Navigasi Produk"
       :class="collapsed ? 'px-2 py-3' : 'p-3'"
-      class="flex-1 space-y-1.5 overflow-y-auto"
+      class="flex-1 space-y-3 overflow-y-auto"
     >
       <div
         v-if="!collapsed"
-        class="truncate px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-widest text-slate-600"
+        class="truncate px-2.5 pt-1 font-mono text-[10px] font-extrabold uppercase tracking-widest text-slate-950"
       >
         {{ selectedProductName }}
       </div>
-      <button
-        v-for="item in wsNavItems"
-        :key="item.id"
-        type="button"
-        @click="emit('switchWs', item.id)"
-        :title="collapsed ? (item.labelKey ? t(item.labelKey) : item.label) : ''"
-        :aria-current="activeWsTab === item.id ? 'page' : undefined"
-        :class="[
-          activeWsTab === item.id
-            ? 'border-2 border-slate-950 bg-amber-400 font-extrabold text-slate-950 wa-btn-neo'
-            : 'border-2 border-transparent font-semibold text-slate-700 hover:border-slate-950 hover:bg-surface hover:text-slate-950',
-          collapsed ? 'mx-auto w-11 justify-center px-0' : 'w-full justify-between px-3',
-        ]"
-        class="flex min-h-[44px] items-center rounded-none text-xs transition-colors"
-      >
-        <span class="flex items-center gap-2.5">
-          <AppIcon :name="item.icon as any" :size="16" />
-          <span v-if="!collapsed">{{ item.labelKey ? t(item.labelKey) : item.label }}</span>
-        </span>
-        <NavStatusIcon v-if="!collapsed && item.badge" :badge="item.badge" />
-      </button>
+      <div v-for="grp in productGroups" :key="grp.titleKey" class="space-y-1">
+        <div
+          v-if="!collapsed"
+          class="px-2.5 pt-1 font-mono text-[10px] font-bold uppercase tracking-widest text-slate-500"
+        >
+          {{ t(grp.titleKey) }}
+        </div>
+        <button
+          v-for="item in grp.items"
+          :key="item.id"
+          type="button"
+          @click="item.onClick()"
+          :title="collapsed ? t(item.labelKey) : ''"
+          :aria-current="item.active ? 'page' : undefined"
+          :class="[
+            item.active
+              ? 'border-2 border-slate-950 bg-amber-400 font-extrabold text-slate-950 wa-btn-neo'
+              : 'border-2 border-transparent font-semibold text-slate-700 hover:border-slate-950 hover:bg-surface hover:text-slate-950',
+            collapsed ? 'mx-auto w-11 justify-center px-0' : 'w-full justify-between px-3',
+          ]"
+          class="flex min-h-[40px] items-center rounded-none text-xs transition-colors"
+        >
+          <span class="flex items-center gap-2.5">
+            <AppIcon :name="item.icon as any" :size="15" />
+            <span v-if="!collapsed">{{ t(item.labelKey) }}</span>
+          </span>
+          <NavStatusIcon v-if="!collapsed && item.badge" :badge="item.badge" />
+        </button>
+      </div>
     </nav>
 
-    <!-- Footer Quota & Actions -->
     <div class="space-y-3 border-t-2 border-slate-950 bg-slate-100 p-3 text-xs text-slate-700">
       <div v-if="!collapsed" class="space-y-1.5 border-2 border-slate-950 bg-surface p-2.5">
         <div class="flex items-center justify-between">
@@ -151,9 +236,9 @@ const emit = defineEmits<{
           <span class="font-mono text-[10px] font-bold uppercase text-slate-600">{{
             t("status.activations")
           }}</span>
-          <span class="font-mono font-bold tabular-nums text-slate-950">
-            {{ activations }} / {{ maxActivations ?? "∞" }}
-          </span>
+          <span class="font-mono font-bold tabular-nums text-slate-950"
+            >{{ activations }} / {{ maxActivations ?? "∞" }}</span
+          >
         </div>
         <div class="h-2 w-full overflow-hidden rounded-none border-2 border-slate-950 bg-slate-200">
           <div
@@ -164,24 +249,21 @@ const emit = defineEmits<{
           ></div>
         </div>
       </div>
-
       <div :class="collapsed ? 'flex flex-col items-center gap-2' : 'flex items-center gap-2'">
         <button
           v-if="context === 'product'"
           type="button"
           @click="emit('switchGlobal', 'products')"
           title="Semua Produk"
-          aria-label="Semua Produk"
-          class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-none border-2 border-slate-950 bg-surface text-slate-950 wa-btn-neo transition hover:bg-slate-50"
+          class="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-none border-2 border-slate-950 bg-surface text-slate-950 wa-btn-neo hover:bg-slate-50"
         >
           <AppIcon name="arrow-left" :size="15" />
         </button>
         <button
           type="button"
           @click="emit('signOut')"
-          aria-label="Keluar dari console"
           :class="collapsed ? 'w-11 px-0' : 'flex-1 px-3'"
-          class="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-none border-2 border-slate-950 bg-surface text-xs font-extrabold text-slate-950 wa-btn-neo transition hover:bg-rose-50"
+          class="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-none border-2 border-slate-950 bg-surface text-xs font-extrabold text-slate-950 wa-btn-neo hover:bg-rose-50"
         >
           <AppIcon name="logout" :size="14" />
           <span v-if="!collapsed">{{ t("nav.logout") }}</span>

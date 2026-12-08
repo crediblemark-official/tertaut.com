@@ -62,7 +62,7 @@ pub struct LicenseStatusDto {
 }
 
 pub struct TertautPluginState {
-    pub client: TertautClient,
+    pub client: Arc<RwLock<TertautClient>>,
     pub lease_path: PathBuf,
     pub cached_lease: Arc<RwLock<Option<VerifiedLease>>>,
     pub pending_events: Arc<RwLock<Vec<UsageMeterEvent>>>,
@@ -77,11 +77,25 @@ impl TertautPluginState {
             public_key_b64: config.public_key_b64,
         });
         Self {
-            client,
+            client: Arc::new(RwLock::new(client)),
             lease_path,
             cached_lease: Arc::new(RwLock::new(None)),
             pending_events: Arc::new(RwLock::new(Vec::new())),
         }
+    }
+
+    pub async fn reconfigure(
+        &self,
+        server_url: String,
+        product_id: String,
+        public_key_b64: String,
+    ) {
+        let next = TertautClient::new(TertautConfig {
+            server_url,
+            product_id,
+            public_key_b64,
+        });
+        *self.client.write().await = next;
     }
 
     pub async fn verify_and_store_lease(
@@ -89,15 +103,13 @@ impl TertautPluginState {
         signed: &SignedLicenseLease,
         persist: bool,
     ) -> Result<LicenseStatusDto, PluginError> {
-        let fp = self.client.fingerprint_current_device();
-        let verified = match self
-            .client
-            .verify_offline(signed, Some(fp.primary_hash.clone()), None)
-        {
+        let client = self.client.read().await.clone();
+        let fp = client.fingerprint_current_device();
+        let verified = match client.verify_offline(signed, Some(fp.primary_hash.clone()), None) {
             Ok(v) => v,
             Err(_) => {
-                let legacy = self.client.legacy_hwid_current_device();
-                self.client.verify_offline(signed, Some(legacy), None)?
+                let legacy = client.legacy_hwid_current_device();
+                client.verify_offline(signed, Some(legacy), None)?
             }
         };
 
@@ -105,7 +117,7 @@ impl TertautPluginState {
             if let Some(parent) = self.lease_path.parent() {
                 std::fs::create_dir_all(parent)?;
             }
-            self.client.save_lease_file(&self.lease_path, signed)?;
+            client.save_lease_file(&self.lease_path, signed)?;
         }
 
         let dto = status_from_verified(&verified, fp.primary_hash);
@@ -114,7 +126,8 @@ impl TertautPluginState {
     }
 
     pub async fn verify_cached_file(&self) -> Result<LicenseStatusDto, PluginError> {
-        let fp = self.client.fingerprint_current_device();
+        let client = self.client.read().await.clone();
+        let fp = client.fingerprint_current_device();
         if !self.lease_path.exists() {
             return Ok(LicenseStatusDto {
                 active: false,
@@ -127,7 +140,7 @@ impl TertautPluginState {
             });
         }
 
-        let signed = self.client.load_lease_file(&self.lease_path)?;
+        let signed = client.load_lease_file(&self.lease_path)?;
         self.verify_and_store_lease(&signed, false).await
     }
 
@@ -138,7 +151,7 @@ impl TertautPluginState {
     ) -> Result<usize, PluginError> {
         let guard = self.cached_lease.read().await;
         let verified = guard.as_ref().ok_or(PluginError::NotActivated)?;
-        let fp = self.client.fingerprint_current_device();
+        let fp = self.client.read().await.fingerprint_current_device();
         let event = TertautClient::new_meter_event(
             verified.payload.license_id,
             Some(fp.primary_hash),
@@ -165,10 +178,23 @@ fn status_from_verified(verified: &VerifiedLease, hwid_hash: String) -> LicenseS
 }
 
 #[tauri::command]
+async fn configure_client(
+    state: State<'_, TertautPluginState>,
+    server_url: String,
+    product_id: String,
+    public_key_b64: String,
+) -> Result<(), PluginError> {
+    state
+        .reconfigure(server_url, product_id, public_key_b64)
+        .await;
+    Ok(())
+}
+
+#[tauri::command]
 async fn get_device_hwid(
     state: State<'_, TertautPluginState>,
 ) -> Result<HwidFingerprint, PluginError> {
-    Ok(state.client.fingerprint_current_device())
+    Ok(state.client.read().await.fingerprint_current_device())
 }
 
 #[tauri::command]
@@ -177,9 +203,9 @@ async fn activate_license(
     license_key: String,
     device_name: Option<String>,
 ) -> Result<LicenseStatusDto, PluginError> {
-    let fp = state.client.fingerprint_current_device();
-    let res = state
-        .client
+    let client = state.client.read().await.clone();
+    let fp = client.fingerprint_current_device();
+    let res = client
         .activate(&license_key, Some(&fp.primary_hash), device_name.as_deref())
         .await?;
     state.verify_and_store_lease(&res.signed_lease, true).await
@@ -209,7 +235,8 @@ async fn sync_usage(state: State<'_, TertautPluginState>) -> Result<usize, Plugi
     };
     let count = events.len();
     if count > 0 {
-        if let Err(err) = state.client.sync_metering(events.clone()).await {
+        let client = state.client.read().await.clone();
+        if let Err(err) = client.sync_metering(events.clone()).await {
             let mut queue = state.pending_events.write().await;
             queue.splice(0..0, events);
             return Err(err.into());
@@ -231,6 +258,7 @@ async fn clear_license(state: State<'_, TertautPluginState>) -> Result<(), Plugi
 pub fn init<R: Runtime>(config: TertautPluginConfig) -> TauriPlugin<R> {
     Builder::<R>::new("tertaut")
         .invoke_handler(tauri::generate_handler![
+            configure_client,
             get_device_hwid,
             activate_license,
             verify_cached_license,
@@ -275,7 +303,7 @@ mod tests {
         let initial = state.verify_cached_file().await.unwrap();
         assert!(!initial.active);
 
-        let fp = state.client.fingerprint_current_device();
+        let fp = state.client.read().await.fingerprint_current_device();
         let now = Utc::now();
         let payload = LicenseLeasePayload {
             lease_id: Uuid::now_v7(),

@@ -2,16 +2,14 @@ use axum::{
     Json,
     extract::{Path, State},
 };
-use better_auth::integrations::axum::CurrentSession;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::Row;
 use uuid::Uuid;
 
 use crate::{
-    auth::AppAuthSchema,
     error::AppError,
-    routes::products::{assert_product_owner, resolve_builder_id},
+    routes::products::ProductAuth,
     state::AppState,
 };
 
@@ -53,12 +51,11 @@ pub struct CreateProductPriceReq {
 }
 
 pub async fn handle_list_product_prices(
-    session: CurrentSession<AppAuthSchema>,
+    auth: ProductAuth,
     State(state): State<AppState>,
     Path(app_id): Path<String>,
 ) -> Result<Json<Value>, AppError> {
-    let builder_id = resolve_builder_id(&state.db, &session).await?;
-    assert_product_owner(&state.db, builder_id, &app_id).await?;
+    auth.authorize_product(&state.db, &app_id).await?;
     let rows = sqlx::query(
         r#"
         SELECT id, app_id, name, pricing_model, billing_interval, amount_idr, amount_usd_cents,
@@ -78,13 +75,12 @@ pub async fn handle_list_product_prices(
 }
 
 pub async fn handle_create_product_price(
-    session: CurrentSession<AppAuthSchema>,
+    auth: ProductAuth,
     State(state): State<AppState>,
     Path(app_id): Path<String>,
     Json(req): Json<CreateProductPriceReq>,
 ) -> Result<Json<Value>, AppError> {
-    let builder_id = resolve_builder_id(&state.db, &session).await?;
-    assert_product_owner(&state.db, builder_id, &app_id).await?;
+    auth.authorize_product(&state.db, &app_id).await?;
     let name = req.name.trim();
     if name.is_empty() {
         return Err(AppError::BadRequest("nama paket harga wajib diisi".into()));
@@ -149,12 +145,11 @@ pub async fn handle_create_product_price(
 }
 
 pub async fn handle_delete_product_price(
-    session: CurrentSession<AppAuthSchema>,
+    auth: ProductAuth,
     State(state): State<AppState>,
     Path((app_id, price_id)): Path<(String, String)>,
 ) -> Result<Json<Value>, AppError> {
-    let builder_id = resolve_builder_id(&state.db, &session).await?;
-    assert_product_owner(&state.db, builder_id, &app_id).await?;
+    auth.authorize_product(&state.db, &app_id).await?;
     let res = sqlx::query("DELETE FROM product_prices WHERE id = $1 AND app_id = $2")
         .bind(price_id.trim())
         .bind(app_id.trim())
@@ -177,12 +172,11 @@ pub struct CreateProductCouponReq {
 }
 
 pub async fn handle_list_product_coupons(
-    session: CurrentSession<AppAuthSchema>,
+    auth: ProductAuth,
     State(state): State<AppState>,
     Path(app_id): Path<String>,
 ) -> Result<Json<Value>, AppError> {
-    let builder_id = resolve_builder_id(&state.db, &session).await?;
-    assert_product_owner(&state.db, builder_id, &app_id).await?;
+    auth.authorize_product(&state.db, &app_id).await?;
     let rows = sqlx::query(
         r#"
         SELECT id, app_id, code, discount_type, discount_value, max_redemptions, redeemed_count, expires_at, active
@@ -215,13 +209,12 @@ pub async fn handle_list_product_coupons(
 }
 
 pub async fn handle_create_product_coupon(
-    session: CurrentSession<AppAuthSchema>,
+    auth: ProductAuth,
     State(state): State<AppState>,
     Path(app_id): Path<String>,
     Json(req): Json<CreateProductCouponReq>,
 ) -> Result<Json<Value>, AppError> {
-    let builder_id = resolve_builder_id(&state.db, &session).await?;
-    assert_product_owner(&state.db, builder_id, &app_id).await?;
+    auth.authorize_product(&state.db, &app_id).await?;
     let code = req.code.trim().to_ascii_uppercase();
     if code.is_empty() || code.len() > 32 {
         return Err(AppError::BadRequest(
@@ -268,12 +261,11 @@ pub async fn handle_create_product_coupon(
 }
 
 pub async fn handle_delete_product_coupon(
-    session: CurrentSession<AppAuthSchema>,
+    auth: ProductAuth,
     State(state): State<AppState>,
     Path((app_id, coupon_id)): Path<(String, String)>,
 ) -> Result<Json<Value>, AppError> {
-    let builder_id = resolve_builder_id(&state.db, &session).await?;
-    assert_product_owner(&state.db, builder_id, &app_id).await?;
+    auth.authorize_product(&state.db, &app_id).await?;
     let res = sqlx::query("DELETE FROM product_coupons WHERE id = $1 AND app_id = $2")
         .bind(coupon_id.trim())
         .bind(app_id.trim())

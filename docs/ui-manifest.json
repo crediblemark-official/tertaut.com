@@ -102,6 +102,18 @@
       "status": "stable"
     },
     {
+      "name": "AdminDisburseSheet",
+      "file": "web/src/app/components/admin/AdminDisburseSheet.vue",
+      "kind": "overlay",
+      "status": "stable"
+    },
+    {
+      "name": "AdminKpiRail",
+      "file": "web/src/app/components/admin/AdminKpiRail.vue",
+      "kind": "data",
+      "status": "stable"
+    },
+    {
       "name": "DashboardSidebar",
       "file": "web/src/app/components/dashboard/shell/DashboardSidebar.vue",
       "kind": "layout",

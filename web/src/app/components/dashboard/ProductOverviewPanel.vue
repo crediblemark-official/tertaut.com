@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { apiJson, copyText, extractApiError, formatCurrency } from "../../lib/api";
 import AppIcon from "../AppIcon.vue";
 import AppButton from "../common/AppButton.vue";
 import TelemetryStrip, { type TelemetryCell } from "../common/TelemetryStrip.vue";
 import ProductCredentialsSection from "./overview/ProductCredentialsSection.vue";
 import ProductQuickstartSection from "./overview/ProductQuickstartSection.vue";
+import ProductVerifyStrip from "./overview/ProductVerifyStrip.vue";
 
 const props = defineProps<{
   appId: string;
@@ -30,7 +31,6 @@ const emit = defineEmits<{
   apiKeyRotated: [payload: { mode?: string; apiKey: string; apiKeyPreview: string }];
 }>();
 
-const simulating = ref(false);
 const rotatingApiKey = ref(false);
 const confirmRotateApiKey = ref(false);
 const rotatingTestApiKey = ref(false);
@@ -95,26 +95,70 @@ async function rotateApiKey(mode: "live" | "test") {
   }
 }
 
-async function simulatePurchase() {
-  simulating.value = true;
+const showManualCode = ref(false);
+const verifying = ref(false);
+const liveSnapshot = ref<any>(null);
+
+async function loadVerifySnapshot(notify = false) {
+  verifying.value = true;
   try {
-    const data = await apiJson<any>("/v1/checkout/complete", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        appId: props.appId,
-        customerEmail: `pembeli.${Math.floor(Math.random() * 900 + 100)}@contoh.id`,
-        paymentMethod: "qris",
-        testMode: true,
-      }),
-    });
-    emit("simulated", `Simulasi Test Mode sukses: ${data.licenseKey || "lisensi terbit"}`);
+    liveSnapshot.value = await apiJson<any>(
+      `/v1/products/${encodeURIComponent(props.appId)}/verify`
+    );
+    if (notify) emit("toast", "Verifikasi konfigurasi produk berhasil.");
   } catch (e: any) {
-    emit("error", extractApiError(e?.message, "Gagal menjalankan simulasi"));
+    if (notify) emit("error", extractApiError(e?.message, "Gagal memverifikasi setup produk"));
   } finally {
-    simulating.value = false;
+    verifying.value = false;
   }
 }
+
+watch(
+  () => props.appId,
+  () => void loadVerifySnapshot(false)
+);
+onMounted(() => void loadVerifySnapshot(false));
+
+const verifyResult = computed(() => {
+  if (!liveSnapshot.value) return null;
+  const s = liveSnapshot.value;
+  return {
+    ready: Boolean(s?.checks?.readyForCheckout),
+    pricesCount: Array.isArray(s?.prices) ? s.prices.length : 0,
+    entitlementsCount: Array.isArray(s?.entitlements) ? s.entitlements.length : 0,
+    mappingsCount: Array.isArray(s?.mappings) ? s.mappings.length : 0,
+    hasPublicKey: Boolean(s?.checks?.hasPublicKey),
+  };
+});
+
+const aiPrompt = computed(() => {
+  const key = activeRevealedKey.value || "<TERTAUT_API_KEY>";
+  const modeTag = viewMode.value === "test" ? "MODE TEST" : "MODE LIVE";
+  const prices = Array.isArray(liveSnapshot.value?.prices) ? liveSnapshot.value.prices : [];
+  const ents = Array.isArray(liveSnapshot.value?.entitlements)
+    ? liveSnapshot.value.entitlements
+    : [];
+  const priceLine = prices.length
+    ? prices
+        .map((p: any) => `${p.id} (${p.name}: ${formatCurrency(p.amountIdr ?? 0, "IDR")})`)
+        .join(", ")
+    : "belum ada paket aktif (sync lewat /sync)";
+  const entLine = ents.length ? ents.map((e: any) => e.key).join(", ") : "pro_access";
+
+  return [
+    `Integrasikan aplikasi ini dengan Tertaut (${baseOrigin.value}) [${modeTag}]:`,
+    `1. Env: TERTAUT_BASE_URL=${baseOrigin.value}, TERTAUT_APP_ID=${props.appId}, TERTAUT_PUBLIC_KEY=${safePublicKey.value}, TERTAUT_API_KEY=${key}`,
+    `2. Konfigurasi Aktif Saat Ini:`,
+    `   - Paket Harga: ${priceLine}`,
+    `   - Entitlements: ${entLine}`,
+    `3. Auto-Konfigurasi & Verifikasi via API (header x-tertaut-api-key: $TERTAUT_API_KEY):`,
+    `   - Verifikasi status: GET ${baseOrigin.value}/v1/products/${props.appId}/verify`,
+    `   - Sync paket/entitlement (idempoten): POST ${baseOrigin.value}/v1/products/${props.appId}/sync`,
+    `4. Checkout /pay/: ${baseOrigin.value}/pay/?app=${props.appId}${viewMode.value === "test" ? "&test=1" : ""}`,
+    `5. Cek hak akses SaaS (backend): GET ${baseOrigin.value}/v1/customers/<email>/entitlements (header x-tertaut-api-key) -> cek key aktif (${entLine}).`,
+    `6. Lisensi & Offline Ed25519: pelajari tipe lisensi (node_locked, floating, perpetual_fallback, domain_bound, server_bound, hardware_feature) & SDK di ${baseOrigin.value}/docs.`,
+  ].join("\n");
+});
 </script>
 
 <template>
@@ -171,18 +215,6 @@ async function simulatePurchase() {
       </div>
 
       <div class="flex flex-wrap items-center gap-3">
-        <Transition name="wa-fade">
-          <button
-            v-if="viewMode === 'test'"
-            type="button"
-            :disabled="simulating"
-            @click="simulatePurchase"
-            class="inline-flex min-h-[32px] items-center gap-1.5 border-2 border-slate-950 bg-amber-400 px-3 text-xs font-bold text-slate-950 wa-btn-neo transition hover:bg-amber-300 disabled:opacity-50"
-          >
-            <AppIcon name="zap" :size="13" />
-            <span>{{ simulating ? "Memproses..." : "Simulasi" }}</span>
-          </button>
-        </Transition>
         <a
           :href="
             viewMode === 'test'
@@ -207,8 +239,6 @@ async function simulatePurchase() {
             icon: 'key',
             label: 'Lisensi Aktif',
             value: String(activeLicensesCount),
-            sub: '// Siap verifikasi Ed25519',
-            subClass: 'text-emerald-700',
           },
           {
             id: 'price',
@@ -216,7 +246,6 @@ async function simulatePurchase() {
             icon: 'receipt',
             label: 'Harga Default',
             value: formatCurrency(priceCents ?? 299000, currency || 'IDR'),
-            sub: `// ${appType}`,
           },
           {
             id: 'connectors',
@@ -224,7 +253,6 @@ async function simulatePurchase() {
             icon: 'plug',
             label: 'Konektor Aktif',
             value: String(connectorsCount),
-            sub: '// Gateway Lokal & Global',
           },
           {
             id: 'offline',
@@ -233,13 +261,21 @@ async function simulatePurchase() {
             label: 'Verifikasi Offline',
             value: '<1 ms',
             valueClass: 'text-emerald-700',
-            sub: '// Ed25519 Signed Lease',
           },
         ] satisfies TelemetryCell[]
       "
     />
 
     <div class="space-y-6 bg-slate-100/60 p-4 lg:p-6">
+      <ProductVerifyStrip
+        :appId="appId"
+        :aiPrompt="aiPrompt"
+        :verifying="verifying"
+        :verifyResult="verifyResult"
+        @copyPrompt="copyField(aiPrompt, 'Prompt AI')"
+        @verify="loadVerifySnapshot(true)"
+      />
+
       <ProductCredentialsSection
         :appId="appId"
         :publicKey="publicKey"
@@ -251,6 +287,7 @@ async function simulatePurchase() {
         :rotatingApiKey="rotatingApiKey"
         :rotatingTestApiKey="rotatingTestApiKey"
         @copyEnv="copyField(envTemplate, 'Template .env')"
+        @copyPrompt="copyField(aiPrompt, 'Prompt AI')"
         @copyAppId="copyField(appId, 'App ID')"
         @copyPubKey="emit('copyKey')"
         @copyApiKey="copyField(activeRevealedKey, 'S2S API Key')"
@@ -260,13 +297,29 @@ async function simulatePurchase() {
         @cancelRotateTest="confirmRotateTestApiKey = false"
       />
 
-      <ProductQuickstartSection
-        :origin="baseOrigin"
-        :appId="appId"
-        :pubKey="safePublicKey"
-        :apiKey="activeRevealedKey || '<TERTAUT_API_KEY>'"
-        @copy="copyField"
-      />
+      <div class="border-2 border-slate-950 bg-surface">
+        <button
+          type="button"
+          @click="showManualCode = !showManualCode"
+          class="flex w-full items-center justify-between px-4 py-2.5 font-mono text-xs font-bold text-slate-800 hover:bg-slate-50"
+        >
+          <span>{{
+            showManualCode
+              ? "Sembunyikan Contoh Kode Manual"
+              : "Lihat Contoh Kode Manual (cURL / SDK)"
+          }}</span>
+          <span class="text-slate-500">{{ showManualCode ? "−" : "+" }}</span>
+        </button>
+        <div v-if="showManualCode" class="border-t-2 border-slate-950">
+          <ProductQuickstartSection
+            :origin="baseOrigin"
+            :appId="appId"
+            :pubKey="safePublicKey"
+            :apiKey="activeRevealedKey || '<TERTAUT_API_KEY>'"
+            @copy="copyField"
+          />
+        </div>
+      </div>
     </div>
   </section>
 </template>

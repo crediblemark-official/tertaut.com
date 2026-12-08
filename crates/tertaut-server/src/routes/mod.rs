@@ -57,7 +57,17 @@ fn product_and_licensing_routes() -> Router<AppState> {
         )
         .route(
             "/v1/products/{app_id}",
-            patch(products::handle_update_product).delete(products::handle_delete_product),
+            get(products::handle_verify_product_config)
+                .patch(products::handle_update_product)
+                .delete(products::handle_delete_product),
+        )
+        .route(
+            "/v1/products/{app_id}/verify",
+            get(products::handle_verify_product_config),
+        )
+        .route(
+            "/v1/products/{app_id}/sync",
+            post(products::handle_sync_product_config),
         )
         .route(
             "/v1/products/{app_id}/prices",

@@ -4,6 +4,9 @@ import { apiJson, copyText, extractApiError, formatCurrency } from "../../../lib
 import AppBadge from "../../common/AppBadge.vue";
 import AppButton from "../../common/AppButton.vue";
 import AppInput from "../../common/AppInput.vue";
+import BottomSheet from "../../common/BottomSheet.vue";
+
+const showModal = ref(false);
 
 const props = defineProps<{
   appId: string;
@@ -91,123 +94,22 @@ async function copyCheckoutLink(priceId: string) {
 </script>
 
 <template>
-  <div class="grid grid-cols-1 gap-6 bg-slate-100/60 p-4 lg:grid-cols-12 lg:p-6">
-    <form
-      @submit.prevent="createPlan"
-      class="space-y-4 border-2 border-slate-950 bg-surface p-5 wa-cta-offset lg:col-span-5"
+  <div class="bg-surface">
+    <div
+      class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-950 bg-slate-50 px-4 py-2.5 lg:px-5"
     >
-      <div class="flex items-center justify-between gap-2">
-        <div>
-          <h3 class="text-sm font-bold text-slate-950">Tambah Paket Harga (SKU)</h3>
-          <p class="text-xs text-slate-600">Atur model lisensi, seat, dan harga IDR/USD.</p>
-        </div>
-        <AppBadge tone="warning">DUAL-CURRENCY</AppBadge>
-      </div>
-
-      <AppInput
-        id="prc-name"
-        v-model="name"
-        label="Nama Paket"
-        placeholder="Solo Lifetime / Studio Floating"
-        required
-      />
-
-      <div class="grid grid-cols-2 gap-3">
-        <div class="space-y-1.5">
-          <label for="prc-model" class="block text-xs font-semibold text-slate-700">Model</label>
-          <select
-            id="prc-model"
-            v-model="pricingModel"
-            class="min-h-[44px] w-full rounded-none border border-[1.5px] border-slate-950 bg-surface px-3 text-sm text-slate-950 focus:border-amber-600 focus:outline-none"
-          >
-            <option value="one_time">One-Time</option>
-            <option value="subscription">Subscription</option>
-            <option value="perpetual_maintenance">Perpetual + Maint</option>
-            <option value="credit_pack">Credit Pack</option>
-            <option value="pwyw">Pay-What-You-Want</option>
-          </select>
-        </div>
-        <div v-if="pricingModel === 'subscription'" class="space-y-1.5">
-          <label for="prc-interval" class="block text-xs font-semibold text-slate-700"
-            >Interval</label
-          >
-          <select
-            id="prc-interval"
-            v-model="billingInterval"
-            class="min-h-[44px] w-full rounded-none border border-[1.5px] border-slate-950 bg-surface px-3 text-sm text-slate-950 focus:border-amber-600 focus:outline-none"
-          >
-            <option value="month">Bulanan</option>
-            <option value="year">Tahunan</option>
-          </select>
-        </div>
-        <AppInput v-else id="prc-seats" v-model="maxSeats" type="number" label="Max Seats" mono />
-      </div>
-
-      <div class="grid grid-cols-2 gap-3">
-        <AppInput id="prc-idr" v-model="amountIdr" type="number" label="Harga IDR (Rp)" mono />
-        <AppInput
-          id="prc-usd"
-          v-model="amountUsdCents"
-          type="number"
-          label="Harga USD (cents)"
-          mono
-        />
-      </div>
-
-      <div class="grid grid-cols-2 gap-3">
-        <div class="space-y-1.5">
-          <label for="prc-lic" class="block text-xs font-semibold text-slate-700"
-            >Tipe Lisensi</label
-          >
-          <select
-            id="prc-lic"
-            v-model="licenseType"
-            class="min-h-[44px] w-full rounded-none border border-[1.5px] border-slate-950 bg-surface px-3 font-mono text-xs text-slate-950 focus:border-amber-600 focus:outline-none"
-          >
-            <option value="node_locked">node_locked</option>
-            <option value="floating">floating</option>
-            <option value="perpetual_fallback">perpetual_fallback</option>
-            <option value="domain_bound">domain_bound</option>
-          </select>
-        </div>
-        <AppInput
-          v-if="pricingModel === 'perpetual_maintenance'"
-          id="prc-maint"
-          v-model="maintenanceDays"
-          type="number"
-          label="Maintenance (Hari)"
-          mono
-        />
-        <AppInput
-          v-else-if="pricingModel === 'credit_pack'"
-          id="prc-cred"
-          v-model="creditsGrant"
-          type="number"
-          label="Bonus Kredit"
-          mono
-        />
-        <AppInput
-          v-else-if="pricingModel === 'pwyw'"
-          id="prc-min"
-          v-model="minAmountIdr"
-          type="number"
-          label="Minimal IDR"
-          mono
-        />
-      </div>
-
-      <AppButton type="submit" block :loading="savingPlan">Simpan</AppButton>
-    </form>
-
-    <div class="border-2 border-slate-950 bg-surface p-5 wa-cta-offset lg:col-span-7">
-      <div class="mb-4 flex items-center justify-between gap-2">
-        <div>
-          <h3 class="text-sm font-bold text-slate-950">Daftar Paket ({{ prices.length }})</h3>
-          <p class="text-xs text-slate-600">Setiap paket memiliki tautan checkout langsung.</p>
-        </div>
+      <div class="flex items-center gap-2.5">
+        <h3 class="font-mono text-xs font-extrabold uppercase text-slate-950">
+          Daftar Paket ({{ prices.length }})
+        </h3>
         <span v-if="loading" class="font-mono text-xs text-slate-600">Memuat...</span>
       </div>
+      <AppButton size="sm" variant="accent" @click="showModal = true"
+        >+ Tambah Paket Harga</AppButton
+      >
+    </div>
 
+    <div class="p-4 lg:p-6">
       <div
         v-if="prices.length === 0"
         class="rounded-none border border-[1.5px] border-dashed border-slate-950 bg-slate-50 p-6 text-center text-xs text-slate-600"
@@ -216,11 +118,14 @@ async function copyCheckoutLink(priceId: string) {
         <p class="mt-1">Checkout saat ini memakai harga default produk.</p>
       </div>
 
-      <ul v-else class="divide-y divide-slate-200 border-y-2 border-slate-950 text-xs">
+      <ul
+        v-else
+        class="divide-y divide-slate-200 border-2 border-slate-950 bg-surface text-xs wa-cta-offset"
+      >
         <li
           v-for="p in prices"
           :key="p.id"
-          class="flex flex-wrap items-center justify-between gap-3 py-3.5"
+          class="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5"
         >
           <div class="min-w-0 space-y-1">
             <div class="flex flex-wrap items-center gap-2">
@@ -241,12 +146,127 @@ async function copyCheckoutLink(priceId: string) {
             <AppButton variant="secondary" size="sm" @click="copyCheckoutLink(p.id)"
               >Salin Link</AppButton
             >
-            <AppButton variant="ghost" size="sm" @click="deletePlan(p.id)">
-              <span class="text-rose-700">Hapus</span>
-            </AppButton>
+            <AppButton variant="ghost" size="sm" @click="deletePlan(p.id)"
+              ><span class="text-rose-700">Hapus</span></AppButton
+            >
           </div>
         </li>
       </ul>
     </div>
+
+    <BottomSheet
+      :open="showModal"
+      title="Tambah Paket Harga (SKU)"
+      maxWidth="lg"
+      @close="showModal = false"
+    >
+      <form
+        @submit.prevent="createPlan().then(() => (showModal = false))"
+        class="space-y-4 p-5 text-sm"
+      >
+        <AppInput
+          id="prc-name"
+          v-model="name"
+          label="Nama Paket"
+          placeholder="Solo Lifetime / Studio Floating"
+          required
+        />
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div class="space-y-1.5">
+            <label
+              for="prc-model"
+              class="block font-mono text-[11px] font-bold uppercase tracking-wider text-slate-900"
+              >Model</label
+            >
+            <select
+              id="prc-model"
+              v-model="pricingModel"
+              class="h-[44px] w-full rounded-none border-2 border-slate-950 bg-surface px-3 text-xs font-medium text-slate-950"
+            >
+              <option value="one_time">One-Time</option>
+              <option value="subscription">Subscription</option>
+              <option value="perpetual_maintenance">Perpetual + Maint</option>
+              <option value="credit_pack">Credit Pack</option>
+              <option value="pwyw">Pay-What-You-Want</option>
+            </select>
+          </div>
+          <div v-if="pricingModel === 'subscription'" class="space-y-1.5">
+            <label
+              for="prc-interval"
+              class="block font-mono text-[11px] font-bold uppercase tracking-wider text-slate-900"
+              >Interval</label
+            >
+            <select
+              id="prc-interval"
+              v-model="billingInterval"
+              class="h-[44px] w-full rounded-none border-2 border-slate-950 bg-surface px-3 text-xs font-medium text-slate-950"
+            >
+              <option value="month">Bulanan</option>
+              <option value="year">Tahunan</option>
+            </select>
+          </div>
+          <AppInput v-else id="prc-seats" v-model="maxSeats" type="number" label="Max Seats" mono />
+        </div>
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <AppInput id="prc-idr" v-model="amountIdr" type="number" label="Harga IDR (Rp)" mono />
+          <AppInput
+            id="prc-usd"
+            v-model="amountUsdCents"
+            type="number"
+            label="Harga USD (cents)"
+            mono
+          />
+        </div>
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div class="space-y-1.5">
+            <label
+              for="prc-lic"
+              class="block font-mono text-[11px] font-bold uppercase tracking-wider text-slate-900"
+              >Tipe Lisensi</label
+            >
+            <select
+              id="prc-lic"
+              v-model="licenseType"
+              class="h-[44px] w-full rounded-none border-2 border-slate-950 bg-surface px-3 font-mono text-xs text-slate-950"
+            >
+              <option value="node_locked">node_locked</option>
+              <option value="floating">floating</option>
+              <option value="perpetual_fallback">perpetual_fallback</option>
+              <option value="domain_bound">domain_bound</option>
+              <option value="server_bound">server_bound</option>
+              <option value="hardware_feature">hardware_feature</option>
+            </select>
+          </div>
+          <AppInput
+            v-if="pricingModel === 'perpetual_maintenance'"
+            id="prc-maint"
+            v-model="maintenanceDays"
+            type="number"
+            label="Maintenance (Hari)"
+            mono
+          />
+          <AppInput
+            v-else-if="pricingModel === 'credit_pack'"
+            id="prc-cred"
+            v-model="creditsGrant"
+            type="number"
+            label="Bonus Kredit"
+            mono
+          />
+          <AppInput
+            v-else-if="pricingModel === 'pwyw'"
+            id="prc-min"
+            v-model="minAmountIdr"
+            type="number"
+            label="Minimal IDR"
+            mono
+          />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <AppButton variant="secondary" @click="showModal = false">Batal</AppButton>
+          <AppButton type="submit" :loading="savingPlan">Simpan</AppButton>
+        </div>
+      </form>
+    </BottomSheet>
   </div>
 </template>

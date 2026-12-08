@@ -1,14 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 
 export interface HwidFingerprint {
-  primaryHash: string;
-  signals: {
-    motherboardUuid?: string;
-    cpuId?: string;
-    diskSerial?: string;
-    machineId?: string;
-    osFamily: string;
-  };
+  primary_hash: string;
+  component_hashes: string[];
 }
 
 export interface LicenseStatusDto {
@@ -19,6 +13,14 @@ export interface LicenseStatusDto {
   entitlements: Record<string, unknown>;
   expiresAt: string | null;
   hwidHash: string;
+}
+
+export async function configureClient(
+  serverUrl: string,
+  productId: string,
+  publicKeyB64: string
+): Promise<void> {
+  return invoke("plugin:tertaut|configure_client", { serverUrl, productId, publicKeyB64 });
 }
 
 export async function getDeviceHwid(): Promise<HwidFingerprint> {

@@ -18,6 +18,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   copyEnv: [];
+  copyPrompt: [];
   copyAppId: [];
   copyPubKey: [];
   copyApiKey: [];
@@ -56,10 +57,16 @@ function onCancelRotate() {
         <AppIcon name="key" :size="14" />
         <span>Kredensial Developer</span>
       </h2>
-      <AppButton variant="ghost" size="sm" @click="emit('copyEnv')">
-        <AppIcon name="copy" :size="13" />
-        <span>Salin .env</span>
-      </AppButton>
+      <div class="flex items-center gap-2">
+        <AppButton variant="accent" size="sm" @click="emit('copyPrompt')">
+          <AppIcon name="zap" :size="13" />
+          <span>Salin Prompt AI</span>
+        </AppButton>
+        <AppButton variant="ghost" size="sm" @click="emit('copyEnv')">
+          <AppIcon name="copy" :size="13" />
+          <span>Salin .env</span>
+        </AppButton>
+      </div>
     </div>
 
     <div

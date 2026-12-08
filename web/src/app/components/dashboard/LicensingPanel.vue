@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { ref } from "vue";
+import { apiJson, extractApiError } from "../../lib/api";
 import { useLicensingPanel } from "../../composables/useLicensingPanel";
 import AppIcon from "../AppIcon.vue";
 import AppBadge from "../common/AppBadge.vue";
@@ -52,6 +54,30 @@ const {
   () => emit("refresh"),
   (m, v) => emit("toast", m, v)
 );
+
+const simulating = ref(false);
+
+async function simulatePurchase() {
+  simulating.value = true;
+  try {
+    const data = await apiJson<any>("/v1/checkout/complete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        appId: props.appId,
+        customerEmail: `pembeli.${Math.floor(Math.random() * 900 + 100)}@contoh.id`,
+        paymentMethod: "qris",
+        testMode: true,
+      }),
+    });
+    emit("toast", `Simulasi Test Mode sukses: ${data.licenseKey || "lisensi terbit"}`, "success");
+    emit("refresh");
+  } catch (e: any) {
+    emit("toast", extractApiError(e?.message, "Gagal menjalankan simulasi"), "error");
+  } finally {
+    simulating.value = false;
+  }
+}
 </script>
 
 <template>
@@ -76,8 +102,8 @@ const {
         <slot name="tabs" />
       </div>
       <div
-        :class="selectedLicense ? '' : 'lg:w-72 lg:border-l-2 lg:border-slate-950'"
-        class="flex items-center gap-2 border-t-2 border-slate-950 px-4 lg:border-t-0 lg:px-5"
+        :class="selectedLicense ? '' : 'lg:border-l-2 lg:border-slate-950'"
+        class="flex items-center gap-2 border-t-2 border-slate-950 px-4 py-1.5 lg:border-t-0 lg:px-5"
       >
         <AppIcon name="search" :size="14" class="shrink-0 text-slate-500" />
         <input
@@ -85,8 +111,17 @@ const {
           type="text"
           aria-label="Filter lisensi"
           placeholder="Cari kunci atau email..."
-          class="min-h-[40px] w-full bg-transparent text-xs text-slate-950 placeholder:text-slate-500 focus:outline-none"
+          class="min-h-[36px] w-full bg-transparent text-xs text-slate-950 placeholder:text-slate-500 focus:outline-none lg:w-56"
         />
+        <button
+          type="button"
+          :disabled="simulating"
+          @click="simulatePurchase"
+          class="inline-flex min-h-[32px] shrink-0 items-center gap-1.5 border-2 border-slate-950 bg-amber-400 px-3 text-xs font-bold text-slate-950 wa-btn-neo transition hover:bg-amber-300 disabled:opacity-50"
+        >
+          <AppIcon name="zap" :size="13" />
+          <span>{{ simulating ? "Memproses..." : "Simulasi" }}</span>
+        </button>
       </div>
     </div>
 

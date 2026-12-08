@@ -1,11 +1,16 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import { apiJson, extractApiError } from "../../../lib/api";
-import AppIcon from "../../AppIcon.vue";
 import AppButton from "../../common/AppButton.vue";
 import AppInput from "../../common/AppInput.vue";
+import BottomSheet from "../../common/BottomSheet.vue";
+
+defineProps<{
+  open: boolean;
+}>();
 
 const emit = defineEmits<{
+  close: [];
   created: [resellerApiKey: string];
   refresh: [];
   toast: [msg: string, variant?: "success" | "error"];
@@ -36,6 +41,7 @@ async function createReseller() {
     emit("created", data.resellerApiKey || "");
     emit("toast", `Reseller ${data.name} ditambahkan`);
     emit("refresh");
+    emit("close");
   } catch (e: any) {
     const msg = extractApiError(e?.message, "Gagal membuat reseller");
     resStatus.value = msg;
@@ -47,12 +53,8 @@ async function createReseller() {
 </script>
 
 <template>
-  <section class="space-y-4 border-2 border-slate-950 bg-surface p-5 wa-cta-offset lg:col-span-5">
-    <h2 class="flex items-center gap-2 text-sm font-bold text-slate-950">
-      <AppIcon name="users" :size="15" />
-      <span>Tambah Mitra Reseller</span>
-    </h2>
-    <form @submit.prevent="createReseller" class="space-y-3.5">
+  <BottomSheet :open="open" title="Tambah Mitra Reseller" maxWidth="lg" @close="emit('close')">
+    <form @submit.prevent="createReseller" class="space-y-4 p-5 text-sm">
       <AppInput
         id="reseller-name"
         v-model="resName"
@@ -73,7 +75,6 @@ async function createReseller() {
         </div>
         <AppInput id="reseller-seats" v-model="resSeats" type="number" label="Kuota Seat" mono />
       </div>
-      <AppButton type="submit" block :loading="creating">Tambah</AppButton>
       <p
         v-if="resStatus"
         role="status"
@@ -81,6 +82,10 @@ async function createReseller() {
       >
         {{ resStatus }}
       </p>
+      <div class="flex justify-end gap-2 pt-2">
+        <AppButton variant="secondary" @click="emit('close')">Batal</AppButton>
+        <AppButton type="submit" :loading="creating">Tambah</AppButton>
+      </div>
     </form>
-  </section>
+  </BottomSheet>
 </template>

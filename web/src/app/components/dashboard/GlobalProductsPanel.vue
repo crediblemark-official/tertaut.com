@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import { useI18n } from "../../composables/useI18n";
 import { formatCurrency } from "../../lib/api";
 import AppIcon from "../AppIcon.vue";
 import AppBadge from "../common/AppBadge.vue";
 import AppButton from "../common/AppButton.vue";
 import GlobalKpiRail from "./orders/GlobalKpiRail.vue";
+
+const { t } = useI18n();
 
 const props = defineProps<{
   products: any[];
@@ -59,13 +62,13 @@ const productNameById = computed<Record<string, string>>(() => {
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2.5">
             <h2 class="text-base font-extrabold tracking-tight text-slate-950">
-              Produk &amp; Workspace
+              {{ t("products.workspaceHeading") }}
             </h2>
             <AppBadge tone="warning">{{ products.length }}</AppBadge>
           </div>
           <AppButton size="sm" variant="accent" @click="emit('newProduct')">
             <AppIcon name="plus" :size="14" />
-            <span>Tambah Produk</span>
+            <span>{{ t("products.addBtn") }}</span>
           </AppButton>
         </div>
 
@@ -73,19 +76,17 @@ const productNameById = computed<Record<string, string>>(() => {
           v-if="loading && products.length === 0"
           class="border-2 border-slate-950 bg-surface p-8 text-center text-xs font-semibold text-slate-600 wa-cta-offset"
         >
-          Memuat workspace produk...
+          {{ t("products.loadingWorkspace") }}
         </div>
         <div
           v-else-if="products.length === 0"
           class="space-y-3 border-2 border-dashed border-slate-950 bg-surface p-8 text-center"
         >
-          <p class="text-sm font-extrabold text-slate-950">Belum ada produk terdaftar</p>
-          <p class="text-xs text-slate-600">
-            Buat produk pertama untuk memperoleh App ID &amp; Ed25519 Keypair.
-          </p>
+          <p class="text-sm font-extrabold text-slate-950">{{ t("products.emptyTitle") }}</p>
+          <p class="text-xs text-slate-600">{{ t("products.emptyDesc") }}</p>
           <AppButton size="sm" variant="accent" @click="emit('newProduct')">
             <AppIcon name="plus" :size="14" />
-            <span>Buat Produk</span>
+            <span>{{ t("products.createBtn") }}</span>
           </AppButton>
         </div>
         <div v-else class="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -141,7 +142,7 @@ const productNameById = computed<Record<string, string>>(() => {
         >
           <div class="flex items-center gap-2">
             <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-950">
-              Aktivitas Lisensi
+              {{ t("products.licenseFeed") }}
             </h2>
             <AppBadge>{{ licenses.length }}</AppBadge>
           </div>
@@ -150,17 +151,17 @@ const productNameById = computed<Record<string, string>>(() => {
             @click="emit('goOrders')"
             class="inline-flex min-h-[36px] items-center gap-1 font-mono text-[11px] font-bold text-slate-950 underline decoration-amber-500 decoration-2 underline-offset-4 hover:text-amber-700"
           >
-            <span>Semua</span>
+            <span>{{ t("common.all") }}</span>
             <AppIcon name="arrow-right" :size="12" />
           </button>
         </div>
 
         <div v-if="loading && licenses.length === 0" class="p-6 text-center text-xs text-slate-600">
-          Memuat data lisensi...
+          {{ t("products.loadingLicenses") }}
         </div>
         <div v-else-if="recentLicenses.length === 0" class="p-6 text-center text-xs text-slate-600">
-          <p class="font-bold text-slate-950">Belum ada lisensi terbit</p>
-          <p class="mt-1">Terbitkan lisensi manual atau uji checkout produk.</p>
+          <p class="font-bold text-slate-950">{{ t("products.emptyLicensesTitle") }}</p>
+          <p class="mt-1">{{ t("products.emptyLicensesDesc") }}</p>
         </div>
         <div v-else class="divide-y divide-slate-200">
           <button

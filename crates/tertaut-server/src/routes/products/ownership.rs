@@ -1,8 +1,125 @@
+use axum::{
+    extract::FromRequestParts,
+    http::{HeaderMap, request::Parts},
+};
 use better_auth::integrations::axum::CurrentSession;
-use sqlx::PgPool;
+use sqlx::{PgPool, Row};
 use uuid::Uuid;
 
-use crate::{auth::AppAuthSchema, error::AppError};
+use crate::{
+    auth::AppAuthSchema,
+    error::AppError,
+    services::billing_connectors::constant_time_eq,
+    state::AppState,
+};
+
+#[derive(Debug, Clone)]
+pub struct ProductAuthContext {
+    pub builder_id: Uuid,
+    pub is_test_mode: bool,
+    pub via_api_key: bool,
+}
+
+pub enum ProductAuth {
+    Session(CurrentSession<AppAuthSchema>),
+    ApiKey(String),
+}
+
+fn extract_api_key_from_headers(headers: &HeaderMap) -> Option<String> {
+    if let Some(key) = headers
+        .get("x-tertaut-api-key")
+        .and_then(|v| v.to_str().ok())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        return Some(key.to_string());
+    }
+
+    headers
+        .get("authorization")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer "))
+        .map(str::trim)
+        .filter(|s| s.starts_with("tt_live_") || s.starts_with("tt_test_"))
+        .map(ToString::to_string)
+}
+
+impl FromRequestParts<AppState> for ProductAuth {
+    type Rejection = AppError;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
+        if let Some(api_key) = extract_api_key_from_headers(&parts.headers) {
+            return Ok(Self::ApiKey(api_key));
+        }
+        let session = CurrentSession::<AppAuthSchema>::from_request_parts(parts, state)
+            .await
+            .map_err(|_| {
+                AppError::Unauthorized(
+                    "autentikasi diperlukan: login sesi atau kirim header x-tertaut-api-key".into(),
+                )
+            })?;
+        Ok(Self::Session(session))
+    }
+}
+
+impl ProductAuth {
+    pub async fn authorize_product(
+        &self,
+        db: &PgPool,
+        app_id: &str,
+    ) -> Result<ProductAuthContext, AppError> {
+        let clean_app_id = app_id.trim();
+        match self {
+            Self::Session(session) => {
+                let builder_id = resolve_builder_id(db, session).await?;
+                assert_product_owner(db, builder_id, clean_app_id).await?;
+                Ok(ProductAuthContext {
+                    builder_id,
+                    is_test_mode: false,
+                    via_api_key: false,
+                })
+            }
+            Self::ApiKey(api_key) => {
+                let row = sqlx::query(
+                    "SELECT builder_id, api_key, COALESCE(test_api_key, '') AS test_api_key FROM projects WHERE id = $1 LIMIT 1",
+                )
+                .bind(clean_app_id)
+                .fetch_optional(db)
+                .await?;
+
+                let Some(r) = row else {
+                    return Err(AppError::NotFound(format!(
+                        "produk '{clean_app_id}' tidak ditemukan"
+                    )));
+                };
+
+                let builder_id: Uuid = r.get("builder_id");
+                let live_key: String = r.get("api_key");
+                let test_key: String = r.get("test_api_key");
+
+                let matches_live = !live_key.is_empty()
+                    && constant_time_eq(live_key.as_bytes(), api_key.as_bytes());
+                let matches_test = !test_key.is_empty()
+                    && constant_time_eq(test_key.as_bytes(), api_key.as_bytes());
+
+                if !matches_live && !matches_test {
+                    return Err(AppError::Unauthorized(
+                        "TERTAUT_API_KEY tidak valid untuk produk ini".into(),
+                    ));
+                }
+
+                Ok(ProductAuthContext {
+                    builder_id,
+                    is_test_mode: matches_test && !matches_live,
+                    via_api_key: true,
+                })
+            }
+        }
+    }
+}
 
 pub async fn resolve_builder_id_from_user(
     db: &PgPool,

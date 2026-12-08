@@ -5,6 +5,9 @@ import AppIcon from "../../AppIcon.vue";
 import AppBadge from "../../common/AppBadge.vue";
 import AppButton from "../../common/AppButton.vue";
 import AppInput from "../../common/AppInput.vue";
+import BottomSheet from "../../common/BottomSheet.vue";
+
+const showModal = ref(false);
 
 const props = defineProps<{
   appId: string;
@@ -82,23 +85,71 @@ async function deleteWebhook(id: string) {
 </script>
 
 <template>
-  <div class="divide-y-2 divide-slate-950 bg-slate-100/60">
-    <div class="grid grid-cols-1 gap-6 p-4 lg:grid-cols-12 lg:p-6">
-      <form
-        @submit.prevent="createWebhook"
-        class="space-y-4 border-2 border-slate-950 bg-surface p-5 wa-cta-offset lg:col-span-5"
-      >
-        <div class="flex items-center justify-between gap-2">
-          <div>
-            <h3 class="flex items-center gap-2 text-sm font-bold text-slate-950">
-              <AppIcon name="plug" :size="15" />
-              <span>Tambah Webhook Outbound</span>
-            </h3>
-            <p class="mt-0.5 text-xs text-slate-600">Notifikasi real-time bertanda tangan HMAC.</p>
-          </div>
-          <AppBadge tone="warning">BETA</AppBadge>
-        </div>
+  <div class="divide-y-2 divide-slate-950 bg-surface">
+    <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-50 px-4 py-2.5 lg:px-5">
+      <div class="flex items-center gap-2.5">
+        <h3 class="font-mono text-xs font-extrabold uppercase text-slate-950">
+          Endpoints Terdaftar ({{ webhooks.length }})
+        </h3>
+        <AppBadge tone="warning">BETA</AppBadge>
+      </div>
+      <AppButton size="sm" variant="accent" @click="showModal = true">+ Tambah Kait Web</AppButton>
+    </div>
 
+    <div v-if="createdWhSecret" class="bg-amber-50 px-4 py-3 font-mono text-xs lg:px-6">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="font-bold text-slate-950"
+          >HMAC Signing Secret (simpan sekarang): {{ createdWhSecret }}</span
+        >
+        <AppButton variant="secondary" size="sm" @click="copyStr(createdWhSecret, 'Secret disalin')"
+          >Salin</AppButton
+        >
+      </div>
+    </div>
+
+    <div class="p-4 lg:p-6">
+      <div
+        v-if="webhooks.length === 0"
+        class="rounded-none border border-[1.5px] border-dashed border-slate-950 bg-slate-50 p-6 text-center text-xs text-slate-600"
+      >
+        Belum ada outbound webhook.
+      </div>
+      <ul v-else class="divide-y divide-slate-200 border-2 border-slate-950 text-xs wa-cta-offset">
+        <li
+          v-for="w in webhooks"
+          :key="w.id"
+          class="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+        >
+          <div class="min-w-0 space-y-1">
+            <div class="truncate font-mono font-semibold text-slate-950">{{ w.targetUrl }}</div>
+            <AppBadge>Event: {{ w.eventFilter }}</AppBadge>
+          </div>
+          <div class="flex shrink-0 items-center gap-2">
+            <AppButton
+              variant="secondary"
+              size="sm"
+              :loading="testingWhId === w.id"
+              @click="testWebhook(w.id)"
+              >Test Ping</AppButton
+            >
+            <AppButton variant="ghost" size="sm" @click="deleteWebhook(w.id)"
+              ><span class="text-rose-700">Hapus</span></AppButton
+            >
+          </div>
+        </li>
+      </ul>
+    </div>
+
+    <BottomSheet
+      :open="showModal"
+      title="Tambah Webhook Outbound"
+      maxWidth="lg"
+      @close="showModal = false"
+    >
+      <form
+        @submit.prevent="createWebhook().then(() => (showModal = false))"
+        class="space-y-4 p-5 text-sm"
+      >
         <AppInput
           id="wh-url"
           v-model="whUrl"
@@ -115,69 +166,12 @@ async function deleteWebhook(id: string) {
           placeholder="* atau license.issued,license.revoked"
           mono
         />
-        <AppButton type="submit" block :loading="whBusy">Simpan</AppButton>
-
-        <div
-          v-if="createdWhSecret"
-          class="rounded-none border border-amber-200 bg-amber-50 p-3 font-mono text-xs"
-        >
-          <div class="font-bold text-slate-950">HMAC Signing Secret (simpan sekarang):</div>
-          <div class="mt-1.5 flex items-center justify-between gap-2">
-            <span class="truncate font-semibold">{{ createdWhSecret }}</span>
-            <AppButton
-              variant="secondary"
-              size="sm"
-              @click="copyStr(createdWhSecret, 'Secret disalin')"
-              >Salin</AppButton
-            >
-          </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <AppButton variant="secondary" @click="showModal = false">Batal</AppButton>
+          <AppButton type="submit" :loading="whBusy">Simpan</AppButton>
         </div>
       </form>
-
-      <div class="space-y-4 border-2 border-slate-950 bg-surface p-5 wa-cta-offset lg:col-span-7">
-        <div>
-          <h3 class="text-sm font-bold text-slate-950">
-            Endpoints Terdaftar ({{ webhooks.length }})
-          </h3>
-          <p class="text-xs text-slate-600">
-            Uji koneksi target atau hapus listener yang tidak digunakan.
-          </p>
-        </div>
-
-        <div
-          v-if="webhooks.length === 0"
-          class="rounded-none border border-[1.5px] border-dashed border-slate-950 bg-slate-50 p-6 text-center text-xs text-slate-600"
-        >
-          Belum ada outbound webhook.
-        </div>
-
-        <ul v-else class="divide-y divide-slate-200 border-y-2 border-slate-950 text-xs">
-          <li
-            v-for="w in webhooks"
-            :key="w.id"
-            class="flex flex-wrap items-center justify-between gap-3 py-3"
-          >
-            <div class="min-w-0 space-y-1">
-              <div class="truncate font-mono font-semibold text-slate-950">{{ w.targetUrl }}</div>
-              <AppBadge>Event: {{ w.eventFilter }}</AppBadge>
-            </div>
-            <div class="flex shrink-0 items-center gap-2">
-              <AppButton
-                variant="secondary"
-                size="sm"
-                :loading="testingWhId === w.id"
-                @click="testWebhook(w.id)"
-              >
-                Test Ping
-              </AppButton>
-              <AppButton variant="ghost" size="sm" @click="deleteWebhook(w.id)">
-                <span class="text-rose-700">Hapus</span>
-              </AppButton>
-            </div>
-          </li>
-        </ul>
-      </div>
-    </div>
+    </BottomSheet>
 
     <div class="space-y-3 p-4 lg:p-6">
       <h3 class="text-sm font-bold text-slate-950">Riwayat Pengiriman ({{ deliveries.length }})</h3>

@@ -14,14 +14,20 @@ import NavStatusIcon from "../components/dashboard/shell/NavStatusIcon.vue";
 import WorkspaceStatusBar from "../components/dashboard/shell/WorkspaceStatusBar.vue";
 import { useDashboardState } from "../composables/useDashboardState";
 import { useI18n } from "../composables/useI18n";
-import { WS_NAV_ITEMS } from "../lib/dashboardNav";
+import { CUSTOMERS_SUB_TABS, WS_NAV_ITEMS } from "../lib/dashboardNav";
 
 const state = useDashboardState();
 const { t } = useI18n();
 
 const showIssueModal = ref(false);
+const showAddCustomerModal = ref(false);
 const headerTitle = computed(() => {
   if (state.context.value === "product" && state.selectedProduct.value) {
+    if (state.activeWsTab.value === "customers") {
+      const sub = CUSTOMERS_SUB_TABS.find((tab) => tab.id === state.customersSubTab.value);
+      const subLabel = sub?.labelKey ? t(sub.labelKey) : sub?.label || t("nav.wsCustomers");
+      return `${state.selectedProduct.value.name} · ${subLabel}`;
+    }
     const item = WS_NAV_ITEMS.find((tab) => tab.id === state.activeWsTab.value);
     const tabLabel = item?.labelKey ? t(item.labelKey) : item?.label || "Workspace";
     return `${state.selectedProduct.value.name} · ${tabLabel}`;
@@ -50,8 +56,13 @@ const headerTitle = computed(() => {
         :context="state.context.value"
         :activeGlobalTab="state.activeGlobalTab.value"
         :activeWsTab="state.activeWsTab.value"
+        :activeMonetizationSubTab="state.monetizationSubTab.value"
+        :activeCustomersSubTab="state.customersSubTab.value"
+        :activeDistSubTab="state.distSubTab.value"
+        :productMode="state.selectedProduct.value?.productMode || 'hybrid'"
         :globalNavItems="state.globalNavItems.value"
         :wsNavItems="WS_NAV_ITEMS"
+        :customersSubTabs="CUSTOMERS_SUB_TABS"
         :selectedProductName="state.selectedProduct.value?.name"
         :mobileOpen="state.mobileSidebarOpen.value"
         :collapsed="state.sidebarCollapsed.value"
@@ -61,6 +72,9 @@ const headerTitle = computed(() => {
         @toggleCollapse="state.toggleSidebar"
         @switchGlobal="state.switchGlobal"
         @switchWs="state.switchWs"
+        @selectCustomerSub="state.switchCustomerSub"
+        @switchCoupons="state.switchCoupons"
+        @switchReleases="state.switchReleases"
         @newProduct="state.showNewProductModal.value = true"
         @signOut="state.signOut"
       />
@@ -75,6 +89,11 @@ const headerTitle = computed(() => {
             state.activeWsTab.value === 'licensing' &&
             state.licenseSubTab.value === 'keys'
           "
+          :showAddCustomerAction="
+            state.context.value === 'product' &&
+            state.activeWsTab.value === 'customers' &&
+            state.customersSubTab.value === 'customers'
+          "
           @toggleMobileSidebar="state.mobileSidebarOpen.value = !state.mobileSidebarOpen.value"
           @openCmd="
             state.showCmdModal.value = true;
@@ -82,6 +101,7 @@ const headerTitle = computed(() => {
           "
           @newProduct="state.showNewProductModal.value = true"
           @issueLicense="showIssueModal = true"
+          @addCustomer="showAddCustomerModal = true"
           @backProducts="state.switchGlobal('products')"
         />
 
@@ -186,6 +206,8 @@ const headerTitle = computed(() => {
             :meteringMetrics="state.meteringMetrics.value"
             :issueModalOpen="showIssueModal"
             @closeIssueModal="showIssueModal = false"
+            :addCustomerModalOpen="showAddCustomerModal"
+            @closeAddCustomerModal="showAddCustomerModal = false"
             @update:monetizationSubTab="(v) => (state.monetizationSubTab.value = v)"
             @update:customersSubTab="(v) => (state.customersSubTab.value = v)"
             @update:licenseSubTab="(v) => (state.licenseSubTab.value = v)"
