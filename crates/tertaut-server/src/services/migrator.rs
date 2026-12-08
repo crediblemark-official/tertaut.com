@@ -65,7 +65,13 @@ pub async fn import_legacy_licenses(
         }
         let lic_id = format!("lic_{}", Uuid::now_v7());
         let lease_uuid = Uuid::new_v5(&Uuid::NAMESPACE_OID, lic_id.as_bytes());
-        let status = match rec.status.as_deref().unwrap_or("ACTIVE").to_ascii_uppercase().as_str() {
+        let status = match rec
+            .status
+            .as_deref()
+            .unwrap_or("ACTIVE")
+            .to_ascii_uppercase()
+            .as_str()
+        {
             "REVOKED" | "DISABLED" => "REVOKED",
             "EXPIRED" => "EXPIRED",
             _ => "ACTIVE",
@@ -141,7 +147,9 @@ fn validate_account_id(raw: &str) -> Result<&str, AppError> {
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
     {
-        return Err(AppError::BadRequest("invalid Keygen accountId format".into()));
+        return Err(AppError::BadRequest(
+            "invalid Keygen accountId format".into(),
+        ));
     }
     Ok(trimmed)
 }
@@ -152,23 +160,26 @@ pub async fn pull_and_import_legacy_licenses(
     req: PullMigrateRequest,
 ) -> Result<ImportLicensesResult, AppError> {
     let mut records = Vec::new();
-    let max_pages = 10usize;
+    let max_pages = 500usize;
 
     for page in 1..=max_pages {
         let url = match req.source {
             MigrationSource::LemonSqueezy => {
-                format!("https://api.lemonsqueezy.com/v1/license-keys?page[size]=100&page[number]={page}")
+                format!(
+                    "https://api.lemonsqueezy.com/v1/license-keys?page[size]=100&page[number]={page}"
+                )
             }
             MigrationSource::Polar => {
                 format!("https://api.polar.sh/v1/license-keys?limit=100&page={page}")
             }
             MigrationSource::Keygen => {
-                let acc = req
-                    .account_id
-                    .as_deref()
-                    .ok_or_else(|| AppError::BadRequest("account_id is required for Keygen pull".into()))?;
+                let acc = req.account_id.as_deref().ok_or_else(|| {
+                    AppError::BadRequest("account_id is required for Keygen pull".into())
+                })?;
                 let safe_acc = validate_account_id(acc)?;
-                format!("https://api.keygen.sh/v1/accounts/{safe_acc}/licenses?page[size]=100&page[number]={page}")
+                format!(
+                    "https://api.keygen.sh/v1/accounts/{safe_acc}/licenses?page[size]=100&page[number]={page}"
+                )
             }
         };
 
@@ -178,7 +189,9 @@ pub async fn pull_and_import_legacy_licenses(
             .header("accept", "application/json")
             .send()
             .await
-            .map_err(|e| AppError::Internal(anyhow::anyhow!("migrator upstream request failed: {e}")))?;
+            .map_err(|e| {
+                AppError::Internal(anyhow::anyhow!("migrator upstream request failed: {e}"))
+            })?;
 
         if !resp.status().is_success() {
             let status = resp.status();
@@ -188,10 +201,9 @@ pub async fn pull_and_import_legacy_licenses(
             )));
         }
 
-        let body: Value = resp
-            .json()
-            .await
-            .map_err(|e| AppError::Internal(anyhow::anyhow!("invalid JSON from upstream migrator: {e}")))?;
+        let body: Value = resp.json().await.map_err(|e| {
+            AppError::Internal(anyhow::anyhow!("invalid JSON from upstream migrator: {e}"))
+        })?;
 
         let items = body
             .get("data")

@@ -1,0 +1,3 @@
+ALTER TABLE reseller_orgs
+    ADD COLUMN IF NOT EXISTS api_key_hash TEXT,
+    ADD COLUMN IF NOT EXISTS commission_bps INTEGER NOT NULL DEFAULT 2000;

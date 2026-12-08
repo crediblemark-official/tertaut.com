@@ -1,6 +1,8 @@
+use std::net::SocketAddr;
+
 use axum::{
-    Json,
-    extract::{Path, Query, State},
+    Extension, Json,
+    extract::{ConnectInfo, Path, Query, State},
     http::HeaderMap,
 };
 use better_auth::integrations::axum::CurrentSession;
@@ -13,6 +15,7 @@ use crate::{
     auth::AppAuthSchema,
     error::AppError,
     routes::products::{assert_product_owner, resolve_builder_id},
+    security::resolve_client_ip,
     services::{
         licensing::{
             ActivateRequest, FloatingHeartbeatRequest, FloatingReleaseRequest, activate_license,
@@ -27,13 +30,11 @@ use crate::{
 
 pub async fn handle_activate(
     State(state): State<AppState>,
+    peer: Option<Extension<ConnectInfo<SocketAddr>>>,
     headers: HeaderMap,
     Json(req): Json<ActivateRequest>,
 ) -> Result<Json<Value>, AppError> {
-    let ip = headers
-        .get("x-forwarded-for")
-        .and_then(|v| v.to_str().ok())
-        .map(|s| s.split(',').next().unwrap_or(s).trim().to_string());
+    let ip = resolve_client_ip(peer.map(|Extension(c)| c.0), &headers);
     let resp = activate_license(&state.db, req, ip).await?;
     dispatch_outbound_event(
         state.db.clone(),
@@ -42,11 +43,14 @@ pub async fn handle_activate(
         "license.activated".into(),
         json!({ "licenseId": resp.license_id }),
     );
-    Ok(Json(serde_json::to_value(resp).map_err(anyhow::Error::from)?))
+    Ok(Json(
+        serde_json::to_value(resp).map_err(anyhow::Error::from)?,
+    ))
 }
 
 pub async fn handle_floating_heartbeat(
     State(state): State<AppState>,
+    peer: Option<Extension<ConnectInfo<SocketAddr>>>,
     headers: HeaderMap,
     Json(req): Json<FloatingHeartbeatRequest>,
 ) -> Result<Json<Value>, AppError> {
@@ -61,12 +65,11 @@ pub async fn handle_floating_heartbeat(
         enforce_feature_tier(tier, "floating")?;
     }
 
-    let ip = headers
-        .get("x-forwarded-for")
-        .and_then(|v| v.to_str().ok())
-        .map(|s| s.split(',').next().unwrap_or(s).trim().to_string());
+    let ip = resolve_client_ip(peer.map(|Extension(c)| c.0), &headers);
     let resp = floating_heartbeat(&state.db, req, ip).await?;
-    Ok(Json(serde_json::to_value(resp).map_err(anyhow::Error::from)?))
+    Ok(Json(
+        serde_json::to_value(resp).map_err(anyhow::Error::from)?,
+    ))
 }
 
 pub async fn handle_floating_release(
@@ -81,6 +84,7 @@ pub async fn handle_floating_release(
 #[serde(rename_all = "camelCase")]
 pub struct AirGapExchangeReq {
     challenge_token: String,
+    format: Option<tertaut_core::LeaseFormat>,
 }
 
 pub async fn handle_airgap_exchange(
@@ -98,7 +102,7 @@ pub async fn handle_airgap_exchange(
         enforce_feature_tier(tier, "airgap")?;
     }
 
-    let response_token = airgap_exchange(&state.db, &req.challenge_token).await?;
+    let response_token = airgap_exchange(&state.db, &req.challenge_token, req.format).await?;
     Ok(Json(json!({ "responseToken": response_token })))
 }
 

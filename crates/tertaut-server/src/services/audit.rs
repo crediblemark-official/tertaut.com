@@ -149,45 +149,62 @@ pub async fn list_audit_logs_for_builder(
 }
 
 pub async fn verify_audit_chain(db: &PgPool) -> Result<Value, AppError> {
-    let rows = sqlx::query(
-        r#"
-        SELECT id, actor_type, actor_id, action, resource_id, metadata, prev_hash, entry_hash
-        FROM immutable_audit_logs
-        ORDER BY created_at ASC, id ASC
-        LIMIT 5000
-        "#,
-    )
-    .fetch_all(db)
-    .await?;
-
     let mut expected_prev = "GENESIS".to_string();
     let mut broken_at: Option<String> = None;
-    let total = rows.len();
+    let mut total: usize = 0;
+    let mut offset: i64 = 0;
+    const BATCH_SIZE: i64 = 5000;
 
-    for r in rows {
-        let id: String = r.get("id");
-        let prev_hash: String = r.get("prev_hash");
-        let entry_hash: String = r.get("entry_hash");
-        let actor_type: String = r.get("actor_type");
-        let actor_id: String = r.get("actor_id");
-        let action: String = r.get("action");
-        let resource_id: String = r.get("resource_id");
-        let metadata: Value = r.get("metadata");
+    loop {
+        let rows = sqlx::query(
+            r#"
+            SELECT id, actor_type, actor_id, action, resource_id, metadata, prev_hash, entry_hash
+            FROM immutable_audit_logs
+            ORDER BY created_at ASC, id ASC
+            LIMIT $1 OFFSET $2
+            "#,
+        )
+        .bind(BATCH_SIZE)
+        .bind(offset)
+        .fetch_all(db)
+        .await?;
 
-        let recomputed = compute_entry_hash(
-            &prev_hash,
-            &actor_type,
-            &actor_id,
-            &action,
-            &resource_id,
-            &metadata,
-        );
-
-        if prev_hash != expected_prev || recomputed != entry_hash {
-            broken_at = Some(id);
+        if rows.is_empty() {
             break;
         }
-        expected_prev = entry_hash;
+        let batch_len = rows.len() as i64;
+        total += rows.len();
+
+        for r in rows {
+            let id: String = r.get("id");
+            let prev_hash: String = r.get("prev_hash");
+            let entry_hash: String = r.get("entry_hash");
+            let actor_type: String = r.get("actor_type");
+            let actor_id: String = r.get("actor_id");
+            let action: String = r.get("action");
+            let resource_id: String = r.get("resource_id");
+            let metadata: Value = r.get("metadata");
+
+            let recomputed = compute_entry_hash(
+                &prev_hash,
+                &actor_type,
+                &actor_id,
+                &action,
+                &resource_id,
+                &metadata,
+            );
+
+            if prev_hash != expected_prev || recomputed != entry_hash {
+                broken_at = Some(id);
+                break;
+            }
+            expected_prev = entry_hash;
+        }
+
+        if broken_at.is_some() || batch_len < BATCH_SIZE {
+            break;
+        }
+        offset += batch_len;
     }
 
     Ok(serde_json::json!({

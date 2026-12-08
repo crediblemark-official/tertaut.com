@@ -19,6 +19,121 @@ fn sign_payload(secret: &str, body: &[u8]) -> String {
     hex::encode(mac.finalize().into_bytes())
 }
 
+pub async fn retry_pending_deliveries(db: PgPool, http: reqwest::Client) {
+    let Ok(rows) = sqlx::query(
+        r#"
+        SELECT d.id, d.webhook_id, d.app_id, d.event_type, d.payload, w.target_url, w.secret
+        FROM outbound_webhook_deliveries d
+        JOIN outbound_webhooks w ON w.id = d.webhook_id
+        WHERE d.status = 'PENDING' AND w.enabled = TRUE
+        ORDER BY d.created_at ASC
+        LIMIT 100
+        "#,
+    )
+    .fetch_all(&db)
+    .await
+    else {
+        return;
+    };
+
+    for r in rows {
+        let delivery_id: Uuid = r.get("id");
+        let target_url: String = r.get("target_url");
+        let event_type: String = r.get("event_type");
+        let payload: Value = r.get("payload");
+        let secret: Option<String> = r.get("secret");
+        attempt_delivery(
+            &db,
+            &http,
+            delivery_id,
+            &target_url,
+            &event_type,
+            &payload,
+            secret.as_deref(),
+        )
+        .await;
+    }
+}
+
+async fn attempt_delivery(
+    db: &PgPool,
+    http: &reqwest::Client,
+    delivery_id: Uuid,
+    target_url: &str,
+    event_type: &str,
+    body_json: &Value,
+    secret: Option<&str>,
+) -> (String, Option<i32>, Option<String>) {
+    if let Err(err) = validate_safe_external_url(target_url).await {
+        let err_str = err.to_string();
+        update_delivery(db, delivery_id, "BLOCKED", 1, None, Some(&err_str)).await;
+        return ("BLOCKED".into(), None, Some(err_str));
+    }
+
+    let Ok(body_bytes) = serde_json::to_vec(body_json) else {
+        update_delivery(
+            db,
+            delivery_id,
+            "FAILED",
+            1,
+            None,
+            Some("serialization error"),
+        )
+        .await;
+        return ("FAILED".into(), None, Some("serialization error".into()));
+    };
+
+    let mut status_str = "FAILED".to_string();
+    let mut resp_code: Option<i32> = None;
+    let mut last_err: Option<String> = None;
+    let mut attempts_used = 0i32;
+
+    for attempt in 1..=3 {
+        attempts_used = attempt;
+        let mut req = http
+            .post(target_url)
+            .header("content-type", "application/json")
+            .header("x-tertaut-event", event_type)
+            .body(body_bytes.clone());
+
+        if let Some(sec) = secret.filter(|s| !s.is_empty()) {
+            req = req.header("x-tertaut-signature", sign_payload(sec, &body_bytes));
+        }
+
+        match req.send().await {
+            Ok(resp) => {
+                let code = i32::from(resp.status().as_u16());
+                resp_code = Some(code);
+                if resp.status().is_success() {
+                    status_str = "DELIVERED".to_string();
+                    last_err = None;
+                    break;
+                } else {
+                    last_err = Some(format!("HTTP {code}"));
+                }
+            }
+            Err(e) => {
+                last_err = Some(e.to_string());
+            }
+        }
+
+        if attempt < 3 {
+            tokio::time::sleep(Duration::from_millis(250 * u64::from(attempt as u32))).await;
+        }
+    }
+
+    update_delivery(
+        db,
+        delivery_id,
+        &status_str,
+        attempts_used,
+        resp_code,
+        last_err.as_deref(),
+    )
+    .await;
+    (status_str, resp_code, last_err)
+}
+
 pub fn dispatch_outbound_event(
     db: PgPool,
     http: reqwest::Client,
@@ -27,7 +142,9 @@ pub fn dispatch_outbound_event(
     payload: Value,
 ) {
     tokio::spawn(async move {
-        if let Err(err) = deliver_matching_webhooks(&db, &http, &app_id, &event_type, &payload, None).await {
+        if let Err(err) =
+            deliver_matching_webhooks(&db, &http, &app_id, &event_type, &payload, None).await
+        {
             tracing::warn!(%app_id, %event_type, error = %err, "outbound webhook dispatch failed");
         }
     });
@@ -82,88 +199,64 @@ async fn deliver_matching_webhooks(
         "createdAt": Utc::now().to_rfc3339(),
         "data": payload,
     });
-    let body_bytes = serde_json::to_vec(&body_json)?;
-
     for r in rows {
         let webhook_id: Uuid = r.get("id");
         let target_url: String = r.get("target_url");
         let filter: String = r.get("event_filter");
         let secret: Option<String> = r.get("secret");
 
-        if only_webhook_id.is_none() && filter != "*" && !filter.split(',').any(|f| f.trim() == event_type) {
+        if only_webhook_id.is_none()
+            && filter != "*"
+            && !filter.split(',').any(|f| f.trim() == event_type)
+        {
             continue;
         }
 
-        if let Err(err) = validate_safe_external_url(&target_url).await {
-            let err_str = err.to_string();
-            record_delivery(db, webhook_id, app_id, event_type, &body_json, "BLOCKED", 1, None, Some(&err_str)).await;
-            last_result = ("BLOCKED".into(), None, Some(err_str));
-            continue;
-        }
-
-        let mut status_str = "FAILED".to_string();
-        let mut resp_code: Option<i32> = None;
-        let mut last_err: Option<String> = None;
-        let mut attempts_used = 0i32;
-
-        for attempt in 1..=3 {
-            attempts_used = attempt;
-            let mut req = http
-                .post(&target_url)
-                .header("content-type", "application/json")
-                .header("x-tertaut-event", event_type)
-                .body(body_bytes.clone());
-
-            if let Some(sec) = secret.as_deref().filter(|s| !s.is_empty()) {
-                req = req.header("x-tertaut-signature", sign_payload(sec, &body_bytes));
-            }
-
-            match req.send().await {
-                Ok(resp) => {
-                    let code = i32::from(resp.status().as_u16());
-                    resp_code = Some(code);
-                    if resp.status().is_success() {
-                        status_str = "DELIVERED".to_string();
-                        last_err = None;
-                        break;
-                    } else {
-                        last_err = Some(format!("HTTP {code}"));
-                    }
-                }
-                Err(e) => {
-                    last_err = Some(e.to_string());
-                }
-            }
-
-            if attempt < 3 {
-                tokio::time::sleep(Duration::from_millis(250 * u64::from(attempt as u32))).await;
-            }
-        }
-
-        record_delivery(
+        let delivery_id =
+            insert_pending_delivery(db, webhook_id, app_id, event_type, &body_json).await;
+        last_result = attempt_delivery(
             db,
-            webhook_id,
-            app_id,
+            http,
+            delivery_id,
+            &target_url,
             event_type,
             &body_json,
-            &status_str,
-            attempts_used,
-            resp_code,
-            last_err.as_deref(),
+            secret.as_deref(),
         )
         .await;
-        last_result = (status_str, resp_code, last_err);
     }
 
     Ok(last_result)
 }
 
-async fn record_delivery(
+async fn insert_pending_delivery(
     db: &PgPool,
     webhook_id: Uuid,
     app_id: &str,
     event_type: &str,
     payload: &Value,
+) -> Uuid {
+    let id = Uuid::now_v7();
+    let _ = sqlx::query(
+        r#"
+        INSERT INTO outbound_webhook_deliveries
+            (id, webhook_id, app_id, event_type, payload, status, attempts)
+        VALUES ($1, $2, $3, $4, $5, 'PENDING', 0)
+        "#,
+    )
+    .bind(id)
+    .bind(webhook_id)
+    .bind(app_id)
+    .bind(event_type)
+    .bind(payload)
+    .execute(db)
+    .await;
+    id
+}
+
+async fn update_delivery(
+    db: &PgPool,
+    delivery_id: Uuid,
     status: &str,
     attempts: i32,
     response_code: Option<i32>,
@@ -176,16 +269,16 @@ async fn record_delivery(
     };
     let _ = sqlx::query(
         r#"
-        INSERT INTO outbound_webhook_deliveries
-            (id, webhook_id, app_id, event_type, payload, status, attempts, response_code, last_error, delivered_at)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+        UPDATE outbound_webhook_deliveries
+        SET status = $2,
+            attempts = $3,
+            response_code = $4,
+            last_error = $5,
+            delivered_at = $6
+        WHERE id = $1
         "#,
     )
-    .bind(Uuid::now_v7())
-    .bind(webhook_id)
-    .bind(app_id)
-    .bind(event_type)
-    .bind(payload)
+    .bind(delivery_id)
     .bind(status)
     .bind(attempts)
     .bind(response_code)

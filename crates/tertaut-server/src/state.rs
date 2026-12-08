@@ -17,6 +17,7 @@ impl AppState {
     pub fn new(db: PgPool, config: Config, auth: Arc<TertautAuth>) -> Self {
         let http = reqwest::Client::builder()
             .user_agent("Tertaut-Server/3.0")
+            .redirect(reqwest::redirect::Policy::none())
             .connect_timeout(Duration::from_secs(5))
             .timeout(Duration::from_secs(20))
             .build()

@@ -14,7 +14,11 @@ use uuid::Uuid;
 
 async fn setup_app() -> Option<(axum::Router, sqlx::PgPool)> {
     let cfg = Config::from_env();
-    let Ok(db) = PgPoolOptions::new().max_connections(5).connect(&cfg.database_url).await else {
+    let Ok(db) = PgPoolOptions::new()
+        .max_connections(5)
+        .connect(&cfg.database_url)
+        .await
+    else {
         return None;
     };
     sqlx::migrate!("./migrations").run(&db).await.ok()?;
@@ -124,7 +128,13 @@ async fn end_to_end_licensing_webhook_floating_airgap_and_portal() {
     .await
     .unwrap();
 
-    let (status, chk_prod) = json_req(&app, "GET", &format!("/v1/checkout/product/{test_app_id}"), None).await;
+    let (status, chk_prod) = json_req(
+        &app,
+        "GET",
+        &format!("/v1/checkout/product/{test_app_id}"),
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(chk_prod["appId"], test_app_id);
     assert_eq!(chk_prod["prices"].as_array().unwrap().len(), 1);
@@ -147,31 +157,72 @@ async fn end_to_end_licensing_webhook_floating_airgap_and_portal() {
     assert_eq!(cp_res["discountAmount"], 60000);
     assert_eq!(cp_res["finalAmount"], 240000);
 
-    // 4. Dual-Track Webhook (Mayar) auto-issues license & deduplicates replay
+    // 4. Dual-Track Webhook (Mayar) requires configured connector + valid signature, auto-issues license & deduplicates replay
+    let webhook_secret = "whsec_integration_mayar_test";
+    sqlx::query(
+        "INSERT INTO billing_connectors (id, builder_id, provider, track, webhook_secret, api_key, enabled) VALUES ($1, $2, 'mayar', 'local_id', $3, '', TRUE)",
+    )
+    .bind(format!("bcn_{}", Uuid::now_v7()))
+    .bind(test_builder_id)
+    .bind(webhook_secret)
+    .execute(&db)
+    .await
+    .unwrap();
+
     let ext_evt = format!("evt_mayar_{}", Uuid::new_v4().simple());
-    let customer_email = format!("buyer_{}@example.com", &Uuid::new_v4().simple().to_string()[..8]);
+    let customer_email = format!(
+        "buyer_{}@example.com",
+        &Uuid::new_v4().simple().to_string()[..8]
+    );
     let webhook_body = json!({
         "id": ext_evt,
         "type": "payment.completed",
-        "data": { "amount": 299000, "currency": "IDR", "customer": { "email": customer_email } }
+        "data": { "amount": 299000, "currency": "IDR", "customer": { "email": customer_email }, "metadata": { "priceId": price_id } }
     });
+    let webhook_raw = webhook_body.to_string();
 
-    let (status, wh1) = json_req(
+    // Unsigned webhook must be rejected
+    let (status, _) = json_req(
         &app,
         "POST",
         &format!("/v1/webhooks/mayar/{test_app_id}"),
         Some(webhook_body.clone()),
     )
     .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+
+    use hmac::{Hmac, Mac};
+    use sha2::{Digest, Sha256};
+    let mut mac = Hmac::<Sha256>::new_from_slice(webhook_secret.as_bytes()).unwrap();
+    mac.update(webhook_raw.as_bytes());
+    let sig_hex = hex::encode(mac.finalize().into_bytes());
+
+    let (status, wh1) = json_req_with_headers(
+        &app,
+        "POST",
+        &format!("/v1/webhooks/mayar/{test_app_id}"),
+        Some(webhook_body.clone()),
+        &[("x-tertaut-signature", &sig_hex)],
+    )
+    .await;
     assert_eq!(status, StatusCode::OK, "webhook response: {wh1}");
     assert_eq!(wh1["action"], "issued");
     let license_key = wh1["licenseKey"].as_str().unwrap().to_string();
 
-    let (status, wh2) = json_req(
+    let issued_max_seats: i32 =
+        sqlx::query_scalar("SELECT max_seats FROM licenses WHERE license_key = $1")
+            .bind(&license_key)
+            .fetch_one(&db)
+            .await
+            .unwrap();
+    assert_eq!(issued_max_seats, 5);
+
+    let (status, wh2) = json_req_with_headers(
         &app,
         "POST",
         &format!("/v1/webhooks/mayar/{test_app_id}"),
         Some(webhook_body),
+        &[("x-tertaut-signature", &sig_hex)],
     )
     .await;
     assert_eq!(status, StatusCode::OK);
@@ -207,7 +258,17 @@ async fn end_to_end_licensing_webhook_floating_airgap_and_portal() {
     .unwrap();
     assert_eq!(verified.payload.hwid.as_deref(), Some(hwid));
 
-    // 5b. Metering sync using lease payload license_id matches real license
+    // 5b. Metering sync using lease payload license_id matches real license and deducts credit wallet
+    sqlx::query(
+        "INSERT INTO credit_wallets (id, app_id, customer_email, balance_credits) VALUES ($1, $2, $3, 100)",
+    )
+    .bind(Uuid::now_v7())
+    .bind(&test_app_id)
+    .bind(&customer_email)
+    .execute(&db)
+    .await
+    .unwrap();
+
     let batch = UsageMeterBatch {
         events: vec![UsageMeterEvent {
             event_id: Uuid::now_v7(),
@@ -228,6 +289,16 @@ async fn end_to_end_licensing_webhook_floating_airgap_and_portal() {
     .await;
     assert_eq!(status, StatusCode::OK, "metering resp: {mtr}");
     assert_eq!(mtr["syncedEvents"], 1);
+
+    let remaining_credits: i64 = sqlx::query_scalar(
+        "SELECT balance_credits FROM credit_wallets WHERE app_id = $1 AND customer_email = $2",
+    )
+    .bind(&test_app_id)
+    .bind(&customer_email)
+    .fetch_one(&db)
+    .await
+    .unwrap();
+    assert_eq!(remaining_credits, 58);
 
     // 6. Floating heartbeat & release
     let (status, hb) = json_req(
@@ -268,7 +339,12 @@ async fn end_to_end_licensing_webhook_floating_airgap_and_portal() {
     )
     .await;
     assert_eq!(status, StatusCode::OK, "airgap resp: {ag}");
-    assert!(ag["responseToken"].as_str().unwrap().starts_with("TAUT-RES-"));
+    assert!(
+        ag["responseToken"]
+            .as_str()
+            .unwrap()
+            .starts_with("TAUT-RES-")
+    );
 
     let (status, _) = json_req(
         &app,
@@ -298,7 +374,10 @@ async fn end_to_end_licensing_webhook_floating_airgap_and_portal() {
     .await;
     assert_eq!(status, StatusCode::OK, "portal verify: {pv}");
     let portal_token = pv["portalSessionToken"].as_str().unwrap().to_string();
-    let act_id = pv["licenses"][0]["activations"][0]["id"].as_str().unwrap().to_string();
+    let act_id = pv["licenses"][0]["activations"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
 
     // Replay of magic link must fail
     let (status, _) = json_req(
@@ -333,9 +412,184 @@ async fn end_to_end_licensing_webhook_floating_airgap_and_portal() {
     assert_eq!(status, StatusCode::OK, "unlink: {unlinked}");
     assert_eq!(unlinked["unlinked"], true);
 
+    // 9. Signed Release & Tauri latest.json manifest
+    sqlx::query(
+        "INSERT INTO product_releases (id, app_id, version, platform, artifact_url, sha256, notes, requires_active_maintenance) VALUES ($1, $2, '1.2.0', 'windows', 'https://cdn.example.com/app-1.2.0.msi', 'deadbeef', 'Bugfixes', FALSE)",
+    )
+    .bind(Uuid::now_v7())
+    .bind(&test_app_id)
+    .execute(&db)
+    .await
+    .unwrap();
+
+    let (status, latest) = json_req(
+        &app,
+        "GET",
+        &format!("/v1/releases/{test_app_id}/latest.json"),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "latest.json: {latest}");
+    assert_eq!(latest["version"], "1.2.0");
+    assert!(
+        latest["platforms"]["windows"]["signature"]
+            .as_str()
+            .is_some()
+    );
+    assert!(latest["publicKeyB64"].as_str().is_some());
+
+    // 10. SAML SSO ACS Callback creates session for active SCIM/directory user
+    let idp_entity = format!("https://idp.example.com/{test_app_id}");
+    let saml_email = format!(
+        "sso_{}@example.com",
+        &Uuid::new_v4().simple().to_string()[..8]
+    );
+    sqlx::query(
+        "INSERT INTO saml_configs (builder_id, idp_entity_id, idp_sso_url, idp_certificate_pem, enabled) VALUES ($1, $2, 'https://idp.example.com/sso', '-----BEGIN CERTIFICATE-----\nTEST\n-----END CERTIFICATE-----', TRUE)",
+    )
+    .bind(test_builder_id)
+    .bind(&idp_entity)
+    .execute(&db)
+    .await
+    .unwrap();
+
+    use base64::{Engine as _, engine::general_purpose::STANDARD as B64};
+    let saml_xml = format!(
+        "<samlp:Response xmlns:samlp=\"urn:oasis:names:tc:SAML:2.0:protocol\" xmlns:saml=\"urn:oasis:names:tc:SAML:2.0:assertion\"><saml:Issuer>{idp_entity}</saml:Issuer><saml:Assertion><saml:Subject><saml:NameID>{saml_email}</saml:NameID></saml:Subject></saml:Assertion></samlp:Response>"
+    );
+    let saml_b64 = B64.encode(saml_xml.as_bytes());
+    let form_body = format!(
+        "SAMLResponse={}&RelayState=%2Fdashboard",
+        saml_b64
+            .replace('+', "%2B")
+            .replace('/', "%2F")
+            .replace('=', "%3D")
+    );
+    let saml_req = Request::builder()
+        .method("POST")
+        .uri("/api/auth/sso/saml2/callback")
+        .header("content-type", "application/x-www-form-urlencoded")
+        .body(Body::from(form_body))
+        .unwrap();
+    let saml_resp = app.clone().oneshot(saml_req).await.unwrap();
+    assert_eq!(saml_resp.status(), StatusCode::OK);
+    let saml_bytes = to_bytes(saml_resp.into_body(), 1024 * 1024).await.unwrap();
+    let saml_json: Value = serde_json::from_slice(&saml_bytes).unwrap();
+    assert_eq!(saml_json["ok"], true);
+    assert_eq!(saml_json["email"], saml_email);
+    assert!(saml_json["sessionToken"].as_str().is_some());
+
+    // 11. Reseller self-serve issue via x-tertaut-reseller-key & commission_bps
+    let reseller_id = format!("rsl_int_{}", &Uuid::new_v4().simple().to_string()[..8]);
+    let reseller_raw_key = format!("rsl_key_int_{}", Uuid::new_v4().simple());
+    let reseller_key_hash = hex::encode(Sha256::digest(reseller_raw_key.as_bytes()));
+    sqlx::query(
+        "INSERT INTO reseller_orgs (id, parent_builder_id, name, contact_email, tier_level, allocated_seats, api_key_hash, commission_bps) VALUES ($1, $2, 'Partner Int', 'partner@example.com', 1, 10, $3, 2500)",
+    )
+    .bind(&reseller_id)
+    .bind(test_builder_id)
+    .bind(&reseller_key_hash)
+    .execute(&db)
+    .await
+    .unwrap();
+
+    let (status, rsl_me) = json_req_with_headers(
+        &app,
+        "GET",
+        "/v1/reseller/me",
+        None,
+        &[("x-tertaut-reseller-key", &reseller_raw_key)],
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "reseller me: {rsl_me}");
+    assert_eq!(rsl_me["status"], "BETA");
+    assert_eq!(rsl_me["reseller"]["commissionBps"], 2500);
+
+    let (status, rsl_issue) = json_req_with_headers(
+        &app,
+        "POST",
+        &format!("/v1/reseller/orgs/{reseller_id}/issue"),
+        Some(json!({
+            "appId": test_app_id,
+            "customerEmail": "resold@example.com",
+            "maxSeats": 2
+        })),
+        &[("x-tertaut-reseller-key", &reseller_raw_key)],
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "reseller issue: {rsl_issue}");
+    assert_eq!(rsl_issue["commissionBps"], 2500);
+    assert_eq!(rsl_issue["usedSeats"], 2);
+
+    // 12. Auth providers discovery & Google OAuth sign-in URL generation (when configured)
+    let (status, providers) = json_req(&app, "GET", "/v1/auth/providers", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(providers["emailPassword"], true);
+    if providers["google"] == true {
+        let (status, oauth_resp) = json_req(
+            &app,
+            "POST",
+            "/api/auth/sign-in/social",
+            Some(json!({ "provider": "google", "callbackURL": "/dashboard/products" })),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "google social init: {oauth_resp}");
+        let auth_url = oauth_resp["url"].as_str().unwrap_or("");
+        assert!(
+            auth_url.contains("accounts.google.com"),
+            "unexpected oauth url: {auth_url}"
+        );
+    }
+
+    // 13. Password reset request endpoint is active
+    let (status, reset_resp) = json_req(
+        &app,
+        "POST",
+        "/api/auth/request-password-reset",
+        Some(json!({ "email": "nonexistent@example.com", "redirectTo": "/login/" })),
+    )
+    .await;
+    assert_eq!(
+        status,
+        StatusCode::OK,
+        "request-password-reset: {reset_resp}"
+    );
+
     // Cleanup test rows
-    let _ = sqlx::query("DELETE FROM projects WHERE id = $1").bind(&test_app_id).execute(&db).await;
-    let _ = sqlx::query("DELETE FROM vendor_subscriptions WHERE user_id = $1").bind(test_builder_id.to_string()).execute(&db).await;
-    let _ = sqlx::query("DELETE FROM builders WHERE id = $1").bind(test_builder_id).execute(&db).await;
-    let _ = sqlx::query("DELETE FROM billing_webhook_events WHERE external_event_id = $1").bind(&ext_evt).execute(&db).await;
+    let _ = sqlx::query("DELETE FROM reseller_orgs WHERE id = $1")
+        .bind(&reseller_id)
+        .execute(&db)
+        .await;
+    let _ = sqlx::query(r#"DELETE FROM "session" WHERE user_id = $1"#)
+        .bind(saml_json["userId"].as_str().unwrap_or(""))
+        .execute(&db)
+        .await;
+    let _ = sqlx::query(r#"DELETE FROM "user" WHERE id = $1"#)
+        .bind(saml_json["userId"].as_str().unwrap_or(""))
+        .execute(&db)
+        .await;
+    let _ = sqlx::query("DELETE FROM saml_configs WHERE builder_id = $1")
+        .bind(test_builder_id)
+        .execute(&db)
+        .await;
+    let _ = sqlx::query("DELETE FROM product_releases WHERE app_id = $1")
+        .bind(&test_app_id)
+        .execute(&db)
+        .await;
+    let _ = sqlx::query("DELETE FROM projects WHERE id = $1")
+        .bind(&test_app_id)
+        .execute(&db)
+        .await;
+    let _ = sqlx::query("DELETE FROM vendor_subscriptions WHERE user_id = $1")
+        .bind(test_builder_id.to_string())
+        .execute(&db)
+        .await;
+    let _ = sqlx::query("DELETE FROM builders WHERE id = $1")
+        .bind(test_builder_id)
+        .execute(&db)
+        .await;
+    let _ = sqlx::query("DELETE FROM billing_webhook_events WHERE external_event_id = $1")
+        .bind(&ext_evt)
+        .execute(&db)
+        .await;
 }

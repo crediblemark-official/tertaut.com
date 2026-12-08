@@ -14,6 +14,9 @@ pub struct Config {
     pub mail_from: String,
     pub email_reply_to: Option<String>,
     pub server_api_key: Option<String>,
+    pub platform_xendit_secret_key: Option<String>,
+    pub google_client_id: Option<String>,
+    pub google_client_secret: Option<String>,
     pub sandbox_mode: bool,
     pub is_production: bool,
     pub cors_allowed_origins: Vec<String>,
@@ -35,8 +38,12 @@ impl Config {
             .to_ascii_lowercase();
         let is_production = matches!(app_env.as_str(), "production" | "prod");
 
-        let database_url_env = env::var("DATABASE_URL").ok().filter(|s| !s.trim().is_empty());
-        let secret_env = env::var("BETTER_AUTH_SECRET").ok().filter(|s| !s.trim().is_empty());
+        let database_url_env = env::var("DATABASE_URL")
+            .ok()
+            .filter(|s| !s.trim().is_empty());
+        let secret_env = env::var("BETTER_AUTH_SECRET")
+            .ok()
+            .filter(|s| !s.trim().is_empty());
 
         if is_production {
             if database_url_env.is_none() {
@@ -52,12 +59,17 @@ impl Config {
             }
         }
 
-        let better_auth_url = env::var("BETTER_AUTH_URL")
-            .unwrap_or_else(|_| "http://localhost:3000".into());
+        let better_auth_url =
+            env::var("BETTER_AUTH_URL").unwrap_or_else(|_| "http://localhost:3000".into());
 
         let sandbox_mode = env::var("TERTAUT_SANDBOX_MODE")
             .ok()
-            .map(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes" | "on"))
+            .map(|v| {
+                matches!(
+                    v.trim().to_ascii_lowercase().as_str(),
+                    "1" | "true" | "yes" | "on"
+                )
+            })
             .unwrap_or_else(|| !is_production);
 
         let mut cors_allowed_origins: Vec<String> = env::var("CORS_ALLOWED_ORIGINS")
@@ -84,11 +96,27 @@ impl Config {
             better_auth_secret: secret_env.unwrap_or_else(|| DEV_DEFAULT_AUTH_SECRET.into()),
             better_auth_url,
             web_dist_dir: env::var("WEB_DIST_DIR").unwrap_or_else(|_| "dist".into()),
-            resend_api_key: env::var("RESEND_API_KEY").ok().filter(|s| !s.trim().is_empty()),
+            resend_api_key: env::var("RESEND_API_KEY")
+                .ok()
+                .filter(|s| !s.trim().is_empty()),
             mail_from: env::var("MAIL_FROM")
                 .unwrap_or_else(|_| "Tertaut <no-reply@mail.tertaut.com>".into()),
-            email_reply_to: env::var("EMAIL_REPLY_TO").ok().filter(|s| !s.trim().is_empty()),
-            server_api_key: env::var("TERTAUT_API_KEY").ok().filter(|s| !s.trim().is_empty()),
+            email_reply_to: env::var("EMAIL_REPLY_TO")
+                .ok()
+                .filter(|s| !s.trim().is_empty()),
+            server_api_key: env::var("TERTAUT_API_KEY")
+                .ok()
+                .filter(|s| !s.trim().is_empty()),
+            platform_xendit_secret_key: env::var("PLATFORM_XENDIT_SECRET_KEY")
+                .or_else(|_| env::var("XENDIT_SECRET_KEY"))
+                .ok()
+                .filter(|s| !s.trim().is_empty()),
+            google_client_id: env::var("GOOGLE_CLIENT_ID")
+                .ok()
+                .filter(|s| !s.trim().is_empty()),
+            google_client_secret: env::var("GOOGLE_CLIENT_SECRET")
+                .ok()
+                .filter(|s| !s.trim().is_empty()),
             sandbox_mode,
             is_production,
             cors_allowed_origins,

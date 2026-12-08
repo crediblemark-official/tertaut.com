@@ -1,16 +1,93 @@
-use std::sync::Arc;
+use std::{future::Future, pin::Pin, sync::Arc};
 
 use better_auth::{
-    AuthConfig, AuthSchema, BetterAuth,
     __private_core::BaseUrl,
-    plugins::{EmailPasswordPlugin, SessionManagementPlugin},
+    AuthConfig, AuthResult, AuthSchema, BetterAuth, FieldValue,
+    plugins::{
+        EmailPasswordPlugin, EmailVerificationPlugin, OAuthPlugin, PasswordManagementConfig,
+        PasswordManagementPlugin, SendResetPassword, SendVerificationEmail,
+        SessionManagementPlugin, oauth::OAuthProvider,
+    },
     seaorm::{
         AuthEntity, Database, DatabaseConnection, SeaOrmStore,
         sea_orm::{self, ConnectionTrait, Schema, entity::prelude::*},
     },
 };
 
-use crate::config::Config;
+use crate::{
+    config::Config,
+    services::email::{send_vendor_reset_password_email, send_vendor_verification_email},
+};
+
+struct ResendResetSender {
+    http: reqwest::Client,
+    config: Config,
+}
+
+impl SendResetPassword for ResendResetSender {
+    fn send<'life0, 'life1, 'life2, 'life3, 'async_trait>(
+        &'life0 self,
+        user: &'life1 serde_json::Value,
+        url: &'life2 str,
+        _token: &'life3 str,
+    ) -> Pin<Box<dyn Future<Output = AuthResult<()>> + Send + 'async_trait>>
+    where
+        'life0: 'async_trait,
+        'life1: 'async_trait,
+        'life2: 'async_trait,
+        'life3: 'async_trait,
+        Self: 'async_trait,
+    {
+        let email = user
+            .get("email")
+            .and_then(|v| v.as_str())
+            .map(str::to_string);
+        let url = url.to_string();
+        let http = self.http.clone();
+        let config = self.config.clone();
+        Box::pin(async move {
+            if let Some(email) = email {
+                let _ = send_vendor_reset_password_email(&http, &config, &email, &url).await;
+            }
+            Ok(())
+        })
+    }
+}
+
+struct ResendVerifySender {
+    http: reqwest::Client,
+    config: Config,
+}
+
+impl SendVerificationEmail for ResendVerifySender {
+    fn send<'life0, 'life1, 'life2, 'life3, 'async_trait>(
+        &'life0 self,
+        user: &'life1 FieldValue,
+        url: &'life2 str,
+        _token: &'life3 str,
+    ) -> Pin<Box<dyn Future<Output = AuthResult<()>> + Send + 'async_trait>>
+    where
+        'life0: 'async_trait,
+        'life1: 'async_trait,
+        'life2: 'async_trait,
+        'life3: 'async_trait,
+        Self: 'async_trait,
+    {
+        let email = user
+            .as_object()
+            .and_then(|m| m.get("email").ok().flatten())
+            .and_then(|v| v.as_str().map(str::to_string));
+        let url = url.to_string();
+        let http = self.http.clone();
+        let config = self.config.clone();
+        Box::pin(async move {
+            if let Some(email) = email {
+                let _ = send_vendor_verification_email(&http, &config, &email, &url).await;
+            }
+            Ok(())
+        })
+    }
+}
 
 mod user {
     use super::*;
@@ -131,12 +208,41 @@ pub async fn init_auth(config: &Config) -> anyhow::Result<Arc<TertautAuth>> {
     ensure_auth_tables(&db).await?;
     let store = SeaOrmStore::<AppAuthSchema>::new(auth_cfg.clone(), db);
 
-    let auth = BetterAuth::<AppAuthSchema>::new(auth_cfg)
+    let http = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(std::time::Duration::from_secs(10))
+        .build()?;
+    let pw_cfg = PasswordManagementConfig {
+        send_reset_password: Some(Arc::new(ResendResetSender {
+            http: http.clone(),
+            config: config.clone(),
+        })),
+        ..Default::default()
+    };
+
+    let mut builder = BetterAuth::<AppAuthSchema>::new(auth_cfg)
         .store(store)
         .plugin(EmailPasswordPlugin::new().enable_signup(true))
         .plugin(SessionManagementPlugin::new())
-        .build()
-        .await?;
+        .plugin(PasswordManagementPlugin::with_config(pw_cfg))
+        .plugin(
+            EmailVerificationPlugin::new().custom_send_verification_email(Arc::new(
+                ResendVerifySender {
+                    http,
+                    config: config.clone(),
+                },
+            )),
+        );
+
+    if let (Some(cid), Some(csec)) = (
+        config.google_client_id.as_deref(),
+        config.google_client_secret.as_deref(),
+    ) {
+        builder = builder
+            .plugin(OAuthPlugin::new().add_provider("google", OAuthProvider::google(cid, csec)));
+    }
+
+    let auth = builder.build().await?;
 
     Ok(Arc::new(auth))
 }
@@ -144,10 +250,22 @@ pub async fn init_auth(config: &Config) -> anyhow::Result<Arc<TertautAuth>> {
 async fn ensure_auth_tables(db: &DatabaseConnection) -> Result<(), sea_orm::DbErr> {
     let schema = Schema::new(db.get_database_backend());
     for stmt in [
-        schema.create_table_from_entity(user::Entity).if_not_exists().to_owned(),
-        schema.create_table_from_entity(session::Entity).if_not_exists().to_owned(),
-        schema.create_table_from_entity(account::Entity).if_not_exists().to_owned(),
-        schema.create_table_from_entity(verification::Entity).if_not_exists().to_owned(),
+        schema
+            .create_table_from_entity(user::Entity)
+            .if_not_exists()
+            .to_owned(),
+        schema
+            .create_table_from_entity(session::Entity)
+            .if_not_exists()
+            .to_owned(),
+        schema
+            .create_table_from_entity(account::Entity)
+            .if_not_exists()
+            .to_owned(),
+        schema
+            .create_table_from_entity(verification::Entity)
+            .if_not_exists()
+            .to_owned(),
     ] {
         let _ = db.execute(&stmt).await?;
     }

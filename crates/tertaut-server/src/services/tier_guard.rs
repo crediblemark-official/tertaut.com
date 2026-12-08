@@ -94,14 +94,22 @@ pub async fn resolve_app_owner_tier(db: &PgPool, app_id: &str) -> Result<PlanTie
     };
     let status: Option<String> = r.get("status");
     let raw: Option<String> = r.get("plan_tier");
-    if status.as_deref().map(|s| s.eq_ignore_ascii_case("active")).unwrap_or(false) {
+    if status
+        .as_deref()
+        .map(|s| s.eq_ignore_ascii_case("active"))
+        .unwrap_or(false)
+    {
         Ok(PlanTier::from_str_or_default(raw.as_deref()))
     } else {
         Ok(PlanTier::Free)
     }
 }
 
-pub async fn check_activation_quota(db: &PgPool, app_id: &str, tier: PlanTier) -> Result<(), AppError> {
+pub async fn check_activation_quota(
+    db: &PgPool,
+    app_id: &str,
+    tier: PlanTier,
+) -> Result<(), AppError> {
     let Some(limit) = tier.max_active_activations() else {
         return Ok(());
     };
@@ -142,7 +150,11 @@ pub fn enforce_feature_tier(tier: PlanTier, feature: &str) -> Result<(), AppErro
     Ok(())
 }
 
-pub async fn check_product_quota(db: &PgPool, builder_id: Uuid, tier: PlanTier) -> Result<(), AppError> {
+pub async fn check_product_quota(
+    db: &PgPool,
+    builder_id: Uuid,
+    tier: PlanTier,
+) -> Result<(), AppError> {
     let Some(limit) = tier.max_products() else {
         return Ok(());
     };
@@ -165,8 +177,14 @@ mod tests {
     #[test]
     fn tier_limits_and_safe_default_match_blueprint() {
         assert_eq!(PlanTier::from_str_or_default(None), PlanTier::Free);
-        assert_eq!(PlanTier::from_str_or_default(Some("unknown_tier")), PlanTier::Free);
-        assert_eq!(PlanTier::from_str_or_default(Some("enterprise")), PlanTier::Enterprise);
+        assert_eq!(
+            PlanTier::from_str_or_default(Some("unknown_tier")),
+            PlanTier::Free
+        );
+        assert_eq!(
+            PlanTier::from_str_or_default(Some("enterprise")),
+            PlanTier::Enterprise
+        );
         assert_eq!(PlanTier::Free.max_active_activations(), Some(250));
         assert_eq!(PlanTier::Free.max_products(), Some(1));
         assert!(!PlanTier::Free.allows_floating());
