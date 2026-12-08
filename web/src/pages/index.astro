@@ -4,28 +4,28 @@ import PublicLayout from "../layouts/PublicLayout.astro";
 
 <PublicLayout>
   <!-- Hero -->
-  <section class="border-b border-slate-200">
-    <div class="mx-auto grid max-w-6xl gap-10 px-4 py-20 sm:px-6 lg:grid-cols-12 lg:items-center">
+  <section class="w-full border-b border-slate-200 px-0 sm:px-6 lg:px-8">
+    <div class="wa-rail grid gap-10 px-4 py-14 sm:px-6 sm:py-20 lg:grid-cols-12 lg:items-center">
       <div class="lg:col-span-7">
         <p class="font-mono text-xs font-semibold uppercase tracking-widest text-amber-700">
-          Ed25519 Offline-First • Rust Core • Dual-Track MoR
+          Ed25519 Offline-First · Rust Core · Lokal &amp; Global
         </p>
-        <h1 class="mt-4 text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl">
-          Proteksi &amp; Monetisasi Software Tanpa Jebakan Kuota API.
+        <h1 class="mt-4 text-3xl font-extrabold tracking-tight text-slate-950 sm:text-5xl sm:leading-[1.12]">
+          Proteksi &amp; Monetisasi Software <span class="text-amber-600">Tanpa Jebakan Kuota API.</span>
         </h1>
-        <p class="mt-5 max-w-2xl text-base leading-relaxed text-slate-600">
+        <p class="mt-5 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base">
           10 menit pasang, jalan offline tanpa server dengan kriptografi Ed25519 (&lt;1 ms), HWID fingerprinting tahan pembaruan OS, License-Gated Package Proxy, dan konektor otomatis ke Stripe, Polar.sh, Paddle, Creem, Xendit, serta Mayar.id.
         </p>
         <div class="mt-8 flex flex-wrap gap-3">
           <a
             href="/dashboard/"
-            class="rounded-lg bg-slate-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800"
+            class="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-slate-950 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition-all duration-150 hover:bg-slate-800 active:scale-[0.98]"
           >
             Mulai Gratis (250 Aktivasi)
           </a>
           <a
             href="/tools/"
-            class="rounded-lg border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-800 transition hover:bg-slate-50"
+            class="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-slate-300 bg-surface px-5 py-2.5 text-sm font-semibold text-slate-900 shadow-xs transition-all duration-150 hover:bg-slate-50 active:scale-[0.98]"
           >
             Coba Ed25519 Tools
           </a>
@@ -33,7 +33,7 @@ import PublicLayout from "../layouts/PublicLayout.astro";
       </div>
 
       <div class="lg:col-span-5">
-        <div class="overflow-hidden rounded-xl border border-slate-800 bg-slate-950 shadow-sm">
+        <div class="overflow-hidden rounded-lg border border-slate-800 bg-slate-950 shadow-sm">
           <div class="flex items-center justify-between border-b border-slate-800 px-4 py-2.5 text-xs text-slate-400">
             <span class="font-mono">src/main.rs — tertaut-sdk</span>
             <span class="font-mono text-amber-400">&lt;1 ms offline</span>
@@ -53,101 +53,101 @@ let verified = client.verify_offline(&amp;lease, Some(hwid), None)?;</code></pre
     </div>
   </section>
 
-  <!-- Core Pillars -->
-  <section class="border-b border-slate-200 bg-white">
-    <div class="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-      <div class="grid gap-8 md:grid-cols-3">
-        <div>
-          <p class="font-mono text-xs font-semibold text-amber-700">01 / OFFLINE &amp; AIR-GAPPED</p>
-          <h2 class="mt-2 text-lg font-semibold text-slate-900">Ed25519 Lease + HWID Deterministik</h2>
-          <p class="mt-2 text-sm leading-relaxed text-slate-600">
-            Validasi sewa terenkripsi JSON/MessagePack di perangkat tanpa internet, dengan grace period 7–30 hari serta pertukaran token QR untuk lingkungan terisolasi.
-          </p>
-        </div>
-        <div>
-          <p class="font-mono text-xs font-semibold text-amber-700">02 / DUAL-TRACK BILLING</p>
-          <h2 class="mt-2 text-lg font-semibold text-slate-900">Lokal (IDR) &amp; Global (USD/EUR)</h2>
-          <p class="mt-2 text-sm leading-relaxed text-slate-600">
-            Integrasi webhook 1-klik ke Mayar.id, Xendit, Midtrans untuk pasar Indonesia dan Polar.sh, Creem.io, Paddle, Stripe untuk transaksi global.
-          </p>
-        </div>
-        <div>
-          <p class="font-mono text-xs font-semibold text-amber-700">03 / PACKAGE PROXY &amp; MIGRATOR</p>
-          <h2 class="mt-2 text-lg font-semibold text-slate-900">Proxy Registry + Impor Tanpa Ganti Kunci</h2>
-          <p class="mt-2 text-sm leading-relaxed text-slate-600">
-            Jual akses npm, Cargo, Composer, Docker, atau GitHub private repo pakai license key, plus migrasi 1-klik dari Lemon Squeezy, Polar, dan Keygen.
-          </p>
-        </div>
+  <!-- Core Pillars (Hairline Grid) -->
+  <section class="w-full border-b border-slate-200 bg-surface px-0 sm:px-6 lg:px-8">
+    <div class="wa-rail grid divide-y divide-slate-200 md:grid-cols-3 md:divide-x md:divide-y-0">
+      <div class="px-4 py-8 sm:px-6 sm:py-12">
+        <p class="font-mono text-xs font-semibold text-amber-700">01 / OFFLINE &amp; AIR-GAPPED</p>
+        <h2 class="mt-2 text-lg font-extrabold tracking-tight text-slate-950">Ed25519 Lease + HWID Deterministik</h2>
+        <p class="mt-2 text-sm leading-relaxed text-slate-600">
+          Validasi sewa terenkripsi JSON (semua SDK) &amp; MessagePack (Rust/FFI) di perangkat tanpa internet, dengan grace period 7–30 hari serta pertukaran token untuk lingkungan terisolasi.
+        </p>
+      </div>
+      <div class="px-4 py-8 sm:px-6 sm:py-12">
+        <p class="font-mono text-xs font-semibold text-amber-700">02 / PEMBAYARAN LOKAL &amp; GLOBAL</p>
+        <h2 class="mt-2 text-lg font-extrabold tracking-tight text-slate-950">Lokal (IDR) &amp; Global (USD/EUR)</h2>
+        <p class="mt-2 text-sm leading-relaxed text-slate-600">
+          Integrasi webhook 1-klik ke Mayar.id, Xendit, Midtrans untuk pasar Indonesia dan Polar.sh, Creem.io, Paddle, Stripe untuk transaksi global.
+        </p>
+      </div>
+      <div class="px-4 py-8 sm:px-6 sm:py-12">
+        <p class="font-mono text-xs font-semibold text-amber-700">03 / PACKAGE PROXY &amp; MIGRATOR</p>
+        <h2 class="mt-2 text-lg font-extrabold tracking-tight text-slate-950">Proxy Registry + Impor Tanpa Ganti Kunci</h2>
+        <p class="mt-2 text-sm leading-relaxed text-slate-600">
+          Jual akses npm, Cargo, Composer, Docker, atau GitHub private repo pakai license key, plus migrasi 1-klik dari Lemon Squeezy, Polar, dan Keygen.
+        </p>
       </div>
     </div>
   </section>
 
   <!-- Multi-Ecosystem Quickstart -->
-  <section class="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-    <div class="max-w-2xl">
-      <p class="font-mono text-xs font-semibold uppercase tracking-widest text-amber-700">
-        10 Menit Pasang • Native SDK &amp; Package Proxy
-      </p>
-      <h2 class="mt-2 text-2xl font-bold tracking-tight text-slate-900">
-        Siap untuk Desktop, AI Lokal, Web Self-Hosted, &amp; Registry Komersial
-      </h2>
-    </div>
-    <div class="mt-8 grid gap-6 md:grid-cols-2">
-      <div class="overflow-hidden rounded-xl border border-slate-200 bg-white">
-        <div class="border-b border-slate-100 px-4 py-2.5 font-mono text-xs font-semibold text-slate-700">
-          TypeScript / Node / Electron — @tertaut/sdk
-        </div>
-        <pre class="overflow-x-auto bg-slate-950 p-4 font-mono text-xs leading-relaxed text-slate-200"><code>import &#123; verifyEd25519LeaseOffline &#125; from "@tertaut/sdk";
+  <section class="w-full border-b border-slate-200 px-0 sm:px-6 lg:px-8">
+    <div class="wa-rail px-4 py-12 sm:px-6 sm:py-16">
+      <div class="max-w-2xl">
+        <p class="font-mono text-xs font-semibold uppercase tracking-widest text-amber-700">
+          10 Menit Pasang · Native SDK &amp; Package Proxy
+        </p>
+        <h2 class="mt-2 text-2xl font-extrabold tracking-tight text-slate-950">
+          Siap untuk Desktop, AI Lokal, Web Self-Hosted, &amp; Registry Komersial
+        </h2>
+      </div>
+      <div class="mt-8 grid gap-6 md:grid-cols-2">
+        <div class="overflow-hidden rounded-lg border border-slate-200 bg-surface">
+          <div class="border-b border-slate-200 bg-slate-50 px-4 py-2.5 font-mono text-xs font-semibold text-slate-700">
+            TypeScript / Node / Electron — @tertaut/sdk
+          </div>
+          <pre class="overflow-x-auto bg-slate-950 p-4 font-mono text-xs leading-relaxed text-slate-200"><code>import &#123; verifyEd25519LeaseOffline &#125; from "@tertaut/sdk";
 
 const res = await verifyEd25519LeaseOffline(lease, &#123;
   publicKeyB64: process.env.TERTAUT_PUBKEY!,
   currentHwid: deviceHwid,
 &#125;);
 if (!res.valid) throw new Error(res.reason);</code></pre>
-      </div>
-      <div class="overflow-hidden rounded-xl border border-slate-200 bg-white">
-        <div class="border-b border-slate-100 px-4 py-2.5 font-mono text-xs font-semibold text-slate-700">
-          License-Gated Package Proxy — npm / Cargo / Docker
         </div>
-        <pre class="overflow-x-auto bg-slate-950 p-4 font-mono text-xs leading-relaxed text-slate-200"><code># .npmrc pelanggan komersial
+        <div class="overflow-hidden rounded-lg border border-slate-200 bg-surface">
+          <div class="border-b border-slate-200 bg-slate-50 px-4 py-2.5 font-mono text-xs font-semibold text-slate-700">
+            License-Gated Package Proxy — npm / Cargo / Docker
+          </div>
+          <pre class="overflow-x-auto bg-slate-950 p-4 font-mono text-xs leading-relaxed text-slate-200"><code># .npmrc pelanggan komersial
 @vendor:registry=https://api.tertaut.com/proxy/npm/app_ui_kit/
 //api.tertaut.com/proxy/npm/app_ui_kit/:_authToken=TT-XXXX-YYYY-ZZZZ</code></pre>
+        </div>
       </div>
     </div>
   </section>
 
   <!-- 6 Sektor Target -->
-  <section class="border-t border-zinc-900/15 bg-white">
-    <div class="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+  <section class="w-full bg-surface px-0 sm:px-6 lg:px-8">
+    <div class="wa-rail px-4 py-12 sm:px-6 sm:py-16">
       <p class="font-mono text-xs font-bold uppercase tracking-widest text-amber-700">
         6 Kategori Produk &amp; Industri
       </p>
-      <h2 class="mt-2 text-2xl font-bold tracking-tight text-slate-900">
+      <h2 class="mt-2 text-2xl font-extrabold tracking-tight text-slate-950">
         Dibangun untuk Setiap Software di Luar Cloud Vendor
       </h2>
       <div class="mt-8 grid divide-y divide-slate-200 border-y border-slate-200 sm:grid-cols-2 sm:gap-6 sm:divide-y-0 sm:border-y-0 lg:grid-cols-3">
         <div class="py-4 sm:py-0">
-          <h3 class="text-sm font-semibold text-slate-900">1. Aplikasi Desktop Modern</h3>
+          <h3 class="text-sm font-bold text-slate-950">1. Aplikasi Desktop Modern</h3>
           <p class="mt-1 text-xs leading-relaxed text-slate-600">Tauri, Rust, Electron, Swift, C#/.NET dengan node-locked 2–3 device &amp; perpetual fallback.</p>
         </div>
         <div class="py-4 sm:py-0">
-          <h3 class="text-sm font-semibold text-slate-900">2. Plugin Audio, Video &amp; CAD/3D</h3>
+          <h3 class="text-sm font-bold text-slate-950">2. Plugin Audio, Video &amp; CAD/3D</h3>
           <p class="mt-1 text-xs leading-relaxed text-slate-600">VST3/AU/CLAP, Blender, Adobe, &amp; add-in CAD dengan validasi offline ketat &amp; floating seats.</p>
         </div>
         <div class="py-4 sm:py-0">
-          <h3 class="text-sm font-semibold text-slate-900">3. AI Lokal &amp; Agen On-Premise</h3>
+          <h3 class="text-sm font-bold text-slate-950">3. AI Lokal &amp; Agen On-Premise</h3>
           <p class="mt-1 text-xs leading-relaxed text-slate-600">Local-first usage metering untuk token inference, durasi GPU, dan feature gating.</p>
         </div>
         <div class="py-4 sm:py-0">
-          <h3 class="text-sm font-semibold text-slate-900">4. Enterprise &amp; Air-Gapped</h3>
-          <p class="mt-1 text-xs leading-relaxed text-slate-600">Challenge-response file/QR tanpa internet, reseller multi-tier, SAML SSO, &amp; Docker/Helm self-hosted.</p>
+          <h3 class="text-sm font-bold text-slate-950">4. Enterprise &amp; Air-Gapped</h3>
+          <p class="mt-1 text-xs leading-relaxed text-slate-600">Challenge-response file/token tanpa internet, reseller API, SAML SSO (Lab), &amp; Docker/Helm self-hosted.</p>
         </div>
         <div class="py-4 sm:py-0">
-          <h3 class="text-sm font-semibold text-slate-900">5. CLI, SDK &amp; UI Kit Komersial</h3>
+          <h3 class="text-sm font-bold text-slate-950">5. CLI, SDK &amp; UI Kit Komersial</h3>
           <p class="mt-1 text-xs leading-relaxed text-slate-600">License-Gated Package Proxy (npm, Cargo, Composer, Docker, GitHub) dengan auto-revoke saat refund.</p>
         </div>
         <div class="py-4 sm:py-0">
-          <h3 class="text-sm font-semibold text-slate-900">6. Android B2B/POS &amp; Embedded IoT</h3>
+          <h3 class="text-sm font-bold text-slate-950">6. Android B2B/POS &amp; Embedded IoT</h3>
           <p class="mt-1 text-xs leading-relaxed text-slate-600">Aktivasi offline untuk kiosk/POS &amp; feature-on-demand pada perangkat keras ARM/Linux embedded.</p>
         </div>
       </div>

@@ -23,7 +23,10 @@ defineProps<{
     | "activity"
     | "plug"
     | "settings"
-    | "zap";
+    | "zap"
+    | "logout"
+    | "chevron-left"
+    | "chevron-right";
   size?: number;
 }>();
 </script>
@@ -155,6 +158,17 @@ defineProps<{
     </template>
     <template v-else-if="name === 'zap'">
       <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+    </template>
+    <template v-else-if="name === 'logout'">
+      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+      <polyline points="16 17 21 12 16 7" />
+      <line x1="21" y1="12" x2="9" y2="12" />
+    </template>
+    <template v-else-if="name === 'chevron-left'">
+      <polyline points="15 18 9 12 15 6" />
+    </template>
+    <template v-else-if="name === 'chevron-right'">
+      <polyline points="9 18 15 12 9 6" />
     </template>
   </svg>
 </template>

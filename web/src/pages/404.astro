@@ -3,18 +3,30 @@ import PublicLayout from "../layouts/PublicLayout.astro";
 ---
 
 <PublicLayout title="404 — Halaman Tidak Ditemukan | Tertaut">
-  <section class="mx-auto flex max-w-xl flex-col items-center px-4 py-24 text-center">
-    <div class="brutal-card w-full p-8">
-      <span class="brutal-badge-beta">HTTP 404</span>
-      <h1 class="mt-4 text-3xl font-bold tracking-tight text-zinc-950">
+  <section class="w-full px-0 sm:px-6 lg:px-8">
+    <div class="wa-rail flex flex-col items-center px-4 py-20 text-center sm:py-28">
+      <span class="rounded border border-amber-200 bg-amber-50 px-2.5 py-0.5 font-mono text-xs font-bold uppercase tracking-wider text-amber-800">
+        HTTP 404
+      </span>
+      <h1 class="mt-4 text-3xl font-extrabold tracking-tight text-slate-950">
         Halaman Tidak Ditemukan
       </h1>
-      <p class="mt-2 text-sm text-zinc-600">
+      <p class="mt-2 max-w-md text-sm text-slate-600">
         Tautan yang Anda buka mungkin sudah berpindah atau tidak tersedia.
       </p>
       <div class="mt-6 flex flex-wrap justify-center gap-3">
-        <a href="/" class="brutal-btn">Kembali ke Beranda</a>
-        <a href="/dashboard/products" class="brutal-btn-secondary">Buka Console</a>
+        <a
+          href="/"
+          class="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-slate-950 px-5 text-sm font-semibold text-white transition hover:bg-slate-800"
+        >
+          Beranda
+        </a>
+        <a
+          href="/dashboard/products"
+          class="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-slate-300 bg-surface px-5 text-sm font-semibold text-slate-900 transition hover:bg-slate-50"
+        >
+          Dashboard
+        </a>
       </div>
     </div>
   </section>

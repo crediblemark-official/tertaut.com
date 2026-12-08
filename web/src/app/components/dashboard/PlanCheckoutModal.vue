@@ -1,0 +1,105 @@
+<script setup lang="ts">
+import type { PlanCheckoutModalState } from "../../composables/usePlanCheckout";
+import { formatCurrency } from "../../lib/api";
+import BrandLogo from "../BrandLogo.vue";
+import AppBadge from "../common/AppBadge.vue";
+import AppButton from "../common/AppButton.vue";
+import BottomSheet from "../common/BottomSheet.vue";
+import CheckoutChannelPanel from "./orders/CheckoutChannelPanel.vue";
+
+defineProps<{
+  modal: PlanCheckoutModalState | null;
+  busy: boolean;
+  ewalletPhone: string;
+}>();
+
+const emit = defineEmits<{
+  close: [];
+  selectMethod: [planTier: string, method: PlanCheckoutModalState["method"], subCode?: string];
+  simulate: [];
+  "update:ewalletPhone": [val: string];
+}>();
+
+const METHODS: Array<{ id: PlanCheckoutModalState["method"]; label: string; sub: string }> = [
+  { id: "qris", label: "QRIS", sub: "Scan Instan" },
+  { id: "va", label: "Virtual Account", sub: "BNI, BRI, Mandiri, Permata" },
+  { id: "ewallet", label: "E-Wallet", sub: "OVO, ShopeePay, AstraPay" },
+  { id: "otc", label: "Gerai Retail", sub: "Alfamart, Indomaret" },
+  { id: "card", label: "Kartu", sub: "Visa, Mastercard, JCB" },
+  { id: "paylater", label: "Akulaku", sub: "Cicilan PayLater" },
+];
+</script>
+
+<template>
+  <BottomSheet :open="Boolean(modal?.open)" maxWidth="3xl" @close="emit('close')">
+    <template #header>
+      <div class="flex items-center gap-2.5">
+        <BrandLogo :size="22" />
+        <AppBadge v-if="modal?.sandboxMode" tone="warning">SANDBOX</AppBadge>
+      </div>
+    </template>
+
+    <div v-if="modal" class="p-5 text-xs max-sm:p-4">
+      <div
+        v-if="modal.paid"
+        class="my-4 rounded-none border border-emerald-200 bg-emerald-50 p-6 text-center"
+      >
+        <p class="text-base font-bold text-emerald-900">Pembayaran Diterima!</p>
+        <p class="mt-1 text-xs text-emerald-800">
+          Paket <strong>{{ modal.label }}</strong> sudah aktif pada akun Anda.
+        </p>
+        <AppButton class="mt-4" @click="emit('close')">Selesai</AppButton>
+      </div>
+
+      <div v-else class="grid grid-cols-1 gap-5 md:grid-cols-12">
+        <div class="flex flex-col gap-3.5 md:col-span-5">
+          <div class="rounded-none border border-slate-200 bg-slate-50 px-4 py-3">
+            <p class="font-mono text-[10px] font-bold uppercase tracking-wider text-amber-700">
+              Upgrade Langganan
+            </p>
+            <h3 class="mt-0.5 text-sm font-bold text-slate-950">{{ modal.label }}</h3>
+            <div class="mt-2.5 flex items-baseline justify-between border-t border-slate-200 pt-2">
+              <span class="font-mono text-[10px] text-slate-600">Total Tagihan</span>
+              <span class="font-mono text-base font-bold text-slate-950">
+                {{ formatCurrency(modal.amountIdr, "IDR") }}
+              </span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-1.5 md:grid-cols-1">
+            <button
+              v-for="m in METHODS"
+              :key="m.id"
+              type="button"
+              :disabled="busy"
+              @click="emit('selectMethod', modal.planTier, m.id)"
+              class="flex min-h-[44px] flex-col justify-center rounded-none border px-3 py-2 text-left transition"
+              :class="
+                modal.method === m.id
+                  ? 'border-slate-950 bg-slate-950 text-white'
+                  : 'border-slate-200 bg-surface text-slate-800 hover:border-slate-300'
+              "
+            >
+              <span class="text-xs font-bold leading-tight">{{ m.label }}</span>
+              <span
+                class="mt-0.5 truncate font-mono text-[10px]"
+                :class="modal.method === m.id ? 'text-slate-300' : 'text-slate-600'"
+              >
+                {{ m.sub }}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <CheckoutChannelPanel
+          :modal="modal"
+          :busy="busy"
+          :ewalletPhone="ewalletPhone"
+          @selectMethod="(t, m, s) => emit('selectMethod', t, m, s)"
+          @simulate="emit('simulate')"
+          @update:ewalletPhone="(v) => emit('update:ewalletPhone', v)"
+        />
+      </div>
+    </div>
+  </BottomSheet>
+</template>

@@ -1,159 +1,251 @@
 <script setup lang="ts">
-import { ref } from "vue";
-import { useRoute, useRouter } from "vue-router";
-import { authClient } from "../lib/auth";
+import BrandLogo from "../components/BrandLogo.vue";
+import AppBadge from "../components/common/AppBadge.vue";
+import AppButton from "../components/common/AppButton.vue";
+import AppInput from "../components/common/AppInput.vue";
+import { useAuthForm } from "../composables/useAuthForm";
 
-const router = useRouter();
-const route = useRoute();
-const mode = ref<"signin" | "signup">("signin");
-const name = ref("");
-const email = ref("");
-const password = ref("");
-const showPassword = ref(false);
-const loading = ref(false);
-const error = ref("");
-
-function sanitizeRedirect(raw: unknown): string {
-  if (typeof raw !== "string") return "/dashboard/products";
-  const trimmed = raw.trim();
-  if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.startsWith("/\\")) {
-    return "/dashboard/products";
-  }
-  return trimmed;
-}
-
-async function submit() {
-  error.value = "";
-  if (mode.value === "signup" && password.value.length < 8) {
-    error.value = "Password minimal 8 karakter.";
-    return;
-  }
-  loading.value = true;
-  try {
-    if (mode.value === "signin") {
-      const { error: err } = await authClient.signIn.email({
-        email: email.value.trim(),
-        password: password.value,
-      });
-      if (err) throw new Error(err.message || "Email atau password salah");
-    } else {
-      const { error: err } = await authClient.signUp.email({
-        name: name.value.trim(),
-        email: email.value.trim(),
-        password: password.value,
-      });
-      if (err) throw new Error(err.message || "Gagal mendaftar akun");
-    }
-    await router.push(sanitizeRedirect(route.query.redirect));
-  } catch (e: any) {
-    error.value = e?.message || "Gagal memproses autentikasi";
-  } finally {
-    loading.value = false;
-  }
-}
+const {
+  mode,
+  name,
+  email,
+  password,
+  showPassword,
+  loading,
+  googleLoading,
+  googleEnabled,
+  checkingSession,
+  error,
+  successMsg,
+  switchMode,
+  signInWithGoogle,
+  submit,
+} = useAuthForm();
 </script>
 
 <template>
-  <div class="flex min-h-screen items-center justify-center bg-[#FAF8F5] px-4 py-10">
-    <div class="brutal-card w-full max-w-sm p-6">
-      <div class="mb-6 flex items-center justify-between border-b border-zinc-900/15 pb-4">
-        <a href="/" class="flex items-center gap-2 font-semibold text-zinc-950">
-          <span
-            class="flex h-7 w-7 items-center justify-center border-2 border-zinc-950 bg-amber-300 text-xs font-bold text-zinc-950 shadow-[2px_2px_0_#09090b]"
-            >T</span
-          >
-          <span>Tertaut</span>
+  <div class="flex min-h-screen flex-col items-center justify-center bg-canvas sm:px-4 sm:py-10">
+    <div
+      class="w-full max-w-md border-y border-slate-200 bg-surface p-6 sm:rounded-lg sm:border sm:p-7 sm:shadow-sm"
+    >
+      <div class="mb-5 flex items-center justify-between border-b border-slate-200 pb-4">
+        <a href="/" class="flex items-center transition-opacity hover:opacity-85">
+          <BrandLogo :size="28" />
         </a>
-        <span class="brutal-badge-beta">CONSOLE</span>
+        <AppBadge tone="warning">VENDOR CONSOLE</AppBadge>
       </div>
 
-      <h1 class="text-xl font-bold tracking-tight text-zinc-950">
-        {{ mode === "signin" ? "Masuk ke Console" : "Buat Akun Vendor" }}
-      </h1>
-      <p class="mt-1 text-xs text-zinc-600">
-        {{
-          mode === "signin"
-            ? "Kelola produk, lisensi Ed25519, dan payout MoR Anda."
-            : "Mulai gratis — tidak perlu kartu kredit."
-        }}
-      </p>
+      <!-- Mode Tabs -->
+      <div
+        v-if="mode === 'signin' || mode === 'signup'"
+        class="grid grid-cols-2 rounded-lg border border-slate-200 bg-slate-100 p-1 text-xs font-semibold"
+      >
+        <button
+          type="button"
+          @click="switchMode('signin')"
+          :class="[
+            'min-h-[44px] rounded-md transition-colors sm:min-h-[38px]',
+            mode === 'signin'
+              ? 'bg-slate-950 text-white shadow-xs'
+              : 'text-slate-600 hover:text-slate-950',
+          ]"
+        >
+          Masuk
+        </button>
+        <button
+          type="button"
+          @click="switchMode('signup')"
+          :class="[
+            'min-h-[44px] rounded-md transition-colors sm:min-h-[38px]',
+            mode === 'signup'
+              ? 'bg-slate-950 text-white shadow-xs'
+              : 'text-slate-600 hover:text-slate-950',
+          ]"
+        >
+          Daftar Gratis
+        </button>
+      </div>
+
+      <div class="mt-5">
+        <h1 class="text-xl font-extrabold tracking-tight text-slate-950">
+          {{
+            mode === "signin"
+              ? "Masuk ke Console"
+              : mode === "signup"
+                ? "Buat Akun Vendor"
+                : mode === "forgot"
+                  ? "Reset Password"
+                  : "Atur Password Baru"
+          }}
+        </h1>
+        <p class="mt-1 text-xs text-slate-600">
+          {{
+            mode === "signin"
+              ? "Kelola produk, lisensi Ed25519, dan payout MoR Anda."
+              : mode === "signup"
+                ? "Mulai gratis hingga 250 aktivasi aktif — tanpa kartu kredit."
+                : mode === "forgot"
+                  ? "Masukkan email akun Anda untuk menerima tautan reset password."
+                  : "Masukkan password baru minimal 8 karakter."
+          }}
+        </p>
+      </div>
 
       <div role="alert" aria-live="polite">
         <div
           v-if="error"
-          class="mt-4 border-2 border-rose-600 bg-rose-50 p-3 text-xs font-medium text-rose-800"
+          class="mt-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-700"
         >
           {{ error }}
         </div>
+        <div
+          v-if="successMsg"
+          class="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium text-emerald-700"
+        >
+          {{ successMsg }}
+        </div>
       </div>
 
-      <form @submit.prevent="submit" class="mt-5 space-y-4">
-        <div v-if="mode === 'signup'">
-          <label for="login-name" class="mb-1 block text-xs font-semibold text-zinc-800">
-            Nama Lengkap / Studio
-          </label>
-          <input
-            id="login-name"
-            v-model="name"
-            type="text"
-            required
-            autocomplete="name"
-            class="brutal-input min-h-[44px] text-sm"
-          />
+      <div v-if="googleEnabled && (mode === 'signin' || mode === 'signup')" class="mt-5">
+        <AppButton
+          variant="secondary"
+          block
+          :loading="googleLoading"
+          :disabled="loading || checkingSession"
+          @click="signInWithGoogle"
+        >
+          <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              fill="#4285F4"
+              d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+            />
+            <path
+              fill="#34A853"
+              d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+            />
+            <path
+              fill="#FBBC05"
+              d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+            />
+            <path
+              fill="#EA4335"
+              d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+            />
+          </svg>
+          <span>{{ googleLoading ? "Mengarahkan..." : "Lanjutkan dengan Google" }}</span>
+        </AppButton>
+
+        <div class="my-5 flex items-center gap-3">
+          <div class="h-px flex-1 bg-slate-200"></div>
+          <span class="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-600">
+            atau dengan email
+          </span>
+          <div class="h-px flex-1 bg-slate-200"></div>
         </div>
-        <div>
-          <label for="login-email" class="mb-1 block text-xs font-semibold text-zinc-800">
-            Email
-          </label>
-          <input
-            id="login-email"
-            v-model="email"
-            type="email"
-            required
-            autocomplete="email"
-            class="brutal-input min-h-[44px] text-sm"
-          />
-        </div>
-        <div>
-          <label for="login-password" class="mb-1 block text-xs font-semibold text-zinc-800">
-            Password
-          </label>
+      </div>
+
+      <form @submit.prevent="submit" class="mt-4 space-y-4">
+        <AppInput
+          v-if="mode === 'signup'"
+          id="login-name"
+          v-model="name"
+          label="Nama Lengkap / Studio"
+          placeholder="Contoh: Studio Karya Digital"
+          autocomplete="name"
+          required
+        />
+        <AppInput
+          v-if="mode !== 'reset'"
+          id="login-email"
+          v-model="email"
+          type="email"
+          label="Email"
+          placeholder="nama@studio.com"
+          autocomplete="email"
+          required
+        />
+        <div v-if="mode !== 'forgot'" class="space-y-1.5">
+          <div class="flex items-center justify-between">
+            <label for="login-password" class="block text-xs font-semibold text-slate-700">
+              {{ mode === "reset" ? "Password Baru" : "Password" }}
+            </label>
+            <button
+              v-if="mode === 'signin'"
+              type="button"
+              @click="switchMode('forgot')"
+              class="text-xs font-semibold text-amber-700 hover:underline"
+            >
+              Lupa password?
+            </button>
+          </div>
           <div class="relative">
             <input
               id="login-password"
               v-model="password"
               :type="showPassword ? 'text' : 'password'"
               required
-              :minlength="mode === 'signup' ? 8 : undefined"
+              placeholder="••••••••"
+              :minlength="mode === 'signup' || mode === 'reset' ? 8 : undefined"
               :autocomplete="mode === 'signin' ? 'current-password' : 'new-password'"
-              class="brutal-input min-h-[44px] pr-16 text-sm"
+              class="min-h-[44px] w-full rounded-lg border border-slate-300 bg-surface px-3.5 py-2 pr-16 text-sm text-slate-950 placeholder:text-slate-400 focus:border-amber-600 focus:outline-none focus-visible:outline-2 focus-visible:outline-amber-600"
             />
             <button
               type="button"
+              :aria-label="showPassword ? 'Sembunyikan password' : 'Tampilkan password'"
               @click="showPassword = !showPassword"
-              class="absolute inset-y-0 right-0 flex items-center px-3 font-mono text-[11px] font-semibold text-zinc-600 hover:text-zinc-950"
+              class="absolute inset-y-0 right-0 flex min-w-[44px] items-center justify-center px-3 font-mono text-xs font-semibold text-slate-600 hover:text-slate-950"
             >
               {{ showPassword ? "Tutup" : "Lihat" }}
             </button>
           </div>
-          <p v-if="mode === 'signup'" class="mt-1 text-[11px] text-zinc-500">Minimal 8 karakter.</p>
+          <p v-if="mode === 'signup' || mode === 'reset'" class="text-xs text-slate-600">
+            Minimal 8 karakter.
+          </p>
         </div>
-        <button type="submit" :disabled="loading" class="brutal-btn min-h-[44px] w-full text-sm">
-          {{ loading ? "Memproses..." : mode === "signin" ? "Masuk ke Console" : "Daftar Akun" }}
-        </button>
+
+        <AppButton
+          type="submit"
+          block
+          :loading="loading"
+          :disabled="googleLoading || checkingSession"
+        >
+          {{
+            mode === "signin"
+              ? "Masuk"
+              : mode === "signup"
+                ? "Daftar"
+                : mode === "forgot"
+                  ? "Kirim"
+                  : "Simpan"
+          }}
+        </AppButton>
+
+        <AppButton
+          v-if="mode === 'forgot' || mode === 'reset'"
+          variant="ghost"
+          size="sm"
+          block
+          @click="switchMode('signin')"
+        >
+          Kembali ke halaman Masuk
+        </AppButton>
       </form>
 
-      <div class="mt-5 border-t border-zinc-900/15 pt-4 text-center">
-        <button
-          type="button"
-          @click="
-            mode = mode === 'signin' ? 'signup' : 'signin';
-            error = '';
-          "
-          class="min-h-[44px] w-full text-xs font-medium text-zinc-700 underline hover:text-zinc-950"
+      <div
+        class="mt-6 flex items-center justify-between border-t border-slate-200 pt-4 text-xs font-medium text-slate-600"
+      >
+        <a
+          href="/"
+          class="min-h-[44px] inline-flex items-center hover:text-slate-950 hover:underline"
         >
-          {{ mode === "signin" ? "Belum punya akun? Daftar gratis" : "Sudah punya akun? Masuk" }}
-        </button>
+          &larr; Beranda
+        </a>
+        <a
+          href="/portal/"
+          class="min-h-[44px] inline-flex items-center hover:text-slate-950 hover:underline"
+        >
+          Customer Portal &rarr;
+        </a>
       </div>
     </div>
   </div>

@@ -8,6 +8,7 @@ const tiers = [
     price: "$0",
     period: "/bulan",
     quota: "Hingga 250 aktivasi aktif",
+    featured: false,
     features: [
       "Diizinkan untuk produksi komersial",
       "Verifikasi offline Ed25519 lengkap",
@@ -21,6 +22,7 @@ const tiers = [
     price: "$29",
     period: "/bulan",
     quota: "Hingga 2.500 aktivasi aktif",
+    featured: true,
     features: [
       "Unlimited API calls (fair use)",
       "Floating License (concurrency leasing)",
@@ -34,6 +36,7 @@ const tiers = [
     price: "$99",
     period: "/bulan",
     quota: "Hingga 15.000 aktivasi aktif",
+    featured: false,
     features: [
       "Custom Domain gratis tanpa biaya add-on",
       "Portal Reseller multi-tier",
@@ -47,6 +50,7 @@ const tiers = [
     price: "$399+",
     period: "/bulan",
     quota: "Aktivasi custom / unlimited",
+    featured: false,
     features: [
       "SAML SSO / SCIM (Lab)",
       "Self-Hosted On-Premise (Docker / Helm)",
@@ -58,86 +62,110 @@ const tiers = [
 ---
 
 <PublicLayout title="Harga — Tertaut" description="Paket harga Tertaut berbasis aktivasi aktif tanpa jebakan kuota API.">
-  <section class="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-    <div class="max-w-2xl">
-      <p class="font-mono text-xs font-semibold uppercase tracking-widest text-amber-700">
-        Pricing Wedge
-      </p>
-      <h1 class="mt-2 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-        Bayar Berdasarkan Perangkat Aktif, Bukan Jumlah API Call.
-      </h1>
-      <p class="mt-3 text-sm text-slate-600">
-        Mulai gratis di produksi hingga 250 aktivasi aktif (atau skema Free Until You Earn hingga $2.500 MTR).
-      </p>
+  <section class="w-full border-b border-slate-200 px-0 sm:px-6 lg:px-8">
+    <div class="wa-rail px-4 py-12 sm:px-6 sm:py-16">
+      <div class="max-w-2xl">
+        <p class="font-mono text-xs font-semibold uppercase tracking-widest text-amber-700">
+          Pricing Wedge
+        </p>
+        <h1 class="mt-2 text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">
+          Bayar Berdasarkan Perangkat Aktif, Bukan Jumlah API Call.
+        </h1>
+        <p class="mt-3 text-sm text-slate-600">
+          Mulai gratis di produksi hingga 250 aktivasi aktif (atau skema Free Until You Earn hingga $2.500 MTR).
+        </p>
+      </div>
     </div>
+  </section>
 
-    <div class="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+  <!-- Hairline-divided pricing rail -->
+  <section class="w-full border-b border-slate-200 bg-surface px-0 sm:px-6 lg:px-8">
+    <div class="wa-rail grid divide-y divide-slate-200 md:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0">
       {tiers.map((tier) => (
-        <div class="brutal-card flex flex-col justify-between p-6">
+        <div
+          class:list={[
+            "flex flex-col justify-between px-5 py-7",
+            tier.featured ? "border-t-2 border-t-amber-500 bg-amber-50/30" : "",
+          ]}
+        >
           <div>
-            <h2 class="text-base font-bold text-zinc-950">{tier.name}</h2>
-            <div class="mt-3 flex items-baseline gap-1">
-              <span class="text-3xl font-bold text-zinc-950">{tier.price}</span>
-              <span class="text-xs text-zinc-500">{tier.period}</span>
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-base font-bold text-slate-950">{tier.name}</h2>
+              {tier.featured && (
+                <span class="rounded border border-amber-200 bg-amber-50 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-amber-800">
+                  Populer
+                </span>
+              )}
             </div>
-            <p class="mt-2 font-mono text-xs font-bold text-amber-700">{tier.quota}</p>
-            <ul class="mt-5 space-y-2.5 border-t border-zinc-900/15 pt-4 text-xs text-zinc-600">
+            <div class="mt-3 flex items-baseline gap-1">
+              <span class="font-mono text-3xl font-extrabold tracking-tight text-slate-950">{tier.price}</span>
+              <span class="text-xs text-slate-600">{tier.period}</span>
+            </div>
+            <p class="mt-2 font-mono text-xs font-semibold text-amber-700">{tier.quota}</p>
+            <ul class="mt-5 space-y-2.5 border-t border-slate-200 pt-4 text-xs text-slate-600">
               {tier.features.map((f) => (
-                <li>• {f}</li>
+                <li>· {f}</li>
               ))}
             </ul>
           </div>
           <a
             href={`/dashboard/billing?plan=${tier.id}`}
-            class="brutal-btn mt-6 min-h-[44px] w-full text-center"
+            class:list={[
+              "mt-6 inline-flex min-h-[44px] w-full items-center justify-center rounded-lg px-4 text-sm font-semibold transition-all duration-150 active:scale-[0.98]",
+              tier.featured
+                ? "bg-amber-500 text-slate-950 hover:bg-amber-400"
+                : "bg-slate-950 text-white hover:bg-slate-800",
+            ]}
           >
             Pilih Paket
           </a>
         </div>
       ))}
     </div>
+  </section>
 
-    <!-- Peta Keunggulan Kompetitif -->
-    <div class="mt-16 border-t border-slate-200 pt-12">
+  <!-- Peta Keunggulan Kompetitif -->
+  <section class="w-full px-0 sm:px-6 lg:px-8">
+    <div class="wa-rail px-4 py-12 sm:px-6 sm:py-16">
       <p class="font-mono text-xs font-semibold uppercase tracking-widest text-amber-700">
         Perbandingan Kompetitif
       </p>
-      <h2 class="mt-2 text-2xl font-bold text-slate-900">Mengapa Tim Modern Memilih Tertaut</h2>
-      <div class="mt-6 overflow-x-auto border-y border-slate-200 bg-white sm:rounded-xl sm:border">
+      <h2 class="mt-2 text-2xl font-extrabold tracking-tight text-slate-950">Mengapa Tim Modern Memilih Tertaut</h2>
+      <div class="mt-6 overflow-x-auto border-y border-slate-200 bg-surface sm:rounded-lg sm:border">
         <table class="w-full text-left text-xs">
-          <thead class="border-b border-slate-200 bg-slate-50 text-slate-600">
+          <thead class="border-b border-slate-200 bg-slate-50 text-slate-700">
             <tr>
-              <th class="px-4 py-3">Dimensi</th>
-              <th class="px-4 py-3 font-bold text-slate-900">Tertaut</th>
-              <th class="px-4 py-3">Cryptlex</th>
-              <th class="px-4 py-3">LicenseSpring</th>
-              <th class="px-4 py-3">Keygen</th>
+              <th class="px-4 py-3 font-semibold">Dimensi</th>
+              <th class="px-4 py-3 font-bold text-slate-950">Tertaut</th>
+              <th class="px-4 py-3 font-semibold">Cryptlex</th>
+              <th class="px-4 py-3 font-semibold">LicenseSpring</th>
+              <th class="px-4 py-3 font-semibold">Keygen</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100 text-slate-600">
+          <tbody class="divide-y divide-slate-200 text-slate-600">
             <tr>
-              <td class="px-4 py-3 font-medium text-slate-800">Harga Masuk &amp; Free Tier</td>
-              <td class="px-4 py-3 font-semibold text-emerald-700">$0 (250 aktivasi) / $29 Pro</td>
+              <td class="px-4 py-3 font-medium text-slate-900">Harga Masuk &amp; Free Tier</td>
+              <td class="px-4 py-3 font-mono font-semibold text-emerald-700">$0 (250 aktivasi) / $29 Pro</td>
               <td class="px-4 py-3">$100/bln (tanpa free tier)</td>
               <td class="px-4 py-3">$199/bln (tanpa free tier)</td>
               <td class="px-4 py-3">$100/bln (tanpa free tier)</td>
             </tr>
             <tr>
-              <td class="px-4 py-3 font-medium text-slate-800">Metrik Pembatasan</td>
-              <td class="px-4 py-3 font-semibold text-slate-900">Aktivasi Perangkat Aktif</td>
+              <td class="px-4 py-3 font-medium text-slate-900">Metrik Pembatasan</td>
+              <td class="px-4 py-3 font-semibold text-slate-950">Aktivasi Perangkat Aktif</td>
               <td class="px-4 py-3">Aktivasi &amp; Seats</td>
               <td class="px-4 py-3">API Request (Maks 10.000)</td>
               <td class="px-4 py-3">Request / Aktivasi</td>
             </tr>
             <tr>
-              <td class="px-4 py-3 font-medium text-slate-800">SDK Native Rust + Ed25519</td>
+              <td class="px-4 py-3 font-medium text-slate-900">SDK Native Rust + Ed25519</td>
               <td class="px-4 py-3 font-semibold text-emerald-700">Ya (&lt;1 ms offline)</td>
               <td class="px-4 py-3">Wrapper C/C++</td>
               <td class="px-4 py-3">Tidak ada</td>
               <td class="px-4 py-3">HTTP API mentah</td>
             </tr>
             <tr>
-              <td class="px-4 py-3 font-medium text-slate-800">Customer Portal &amp; Custom Domain</td>
+              <td class="px-4 py-3 font-medium text-slate-900">Customer Portal &amp; Custom Domain</td>
               <td class="px-4 py-3 font-semibold text-emerald-700">Bawaan + Gratis di $99/bln</td>
               <td class="px-4 py-3">Paket $300+/bln</td>
               <td class="px-4 py-3">Add-on Enterprise</td>

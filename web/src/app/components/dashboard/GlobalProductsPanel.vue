@@ -1,6 +1,10 @@
 <script setup lang="ts">
-import AppIcon from "../AppIcon.vue";
+import { computed } from "vue";
 import { formatCurrency } from "../../lib/api";
+import AppIcon from "../AppIcon.vue";
+import AppBadge from "../common/AppBadge.vue";
+import AppButton from "../common/AppButton.vue";
+import GlobalKpiRail from "./orders/GlobalKpiRail.vue";
 
 const props = defineProps<{
   products: any[];
@@ -8,164 +12,215 @@ const props = defineProps<{
   connectors: any[];
   loading: boolean;
   engineHealth?: { ok: boolean; version?: string; sandboxMode?: boolean } | null;
+  payoutSummary?: { availableCents?: number; pendingSettlementCents?: number } | null;
+  userEmail?: string;
 }>();
 
 const emit = defineEmits<{
   openProduct: [id: string];
   newProduct: [];
+  goOrders: [];
+  goPayout: [];
 }>();
 
 function activeCount(pid: string) {
   return props.licenses.filter((l) => l.appId === pid && l.status === "ACTIVE").length;
 }
 
-const totalActive = () => props.licenses.filter((l) => l.status === "ACTIVE").length;
-const activeConnectors = () => props.connectors.filter((c) => c.enabled);
-const activeConnectorsText = () =>
-  activeConnectors()
-    .map((c) => c.provider)
-    .join(", ") || "—";
+const totalActive = computed(() => props.licenses.filter((l) => l.status === "ACTIVE").length);
+const activeConnectors = computed(() => props.connectors.filter((c) => c.enabled));
+const activeConnectorsText = computed(
+  () => activeConnectors.value.map((c) => c.provider).join(", ") || "Belum ada"
+);
+const recentLicenses = computed(() => props.licenses.slice(0, 6));
+const productNameById = computed<Record<string, string>>(() => {
+  const map: Record<string, string> = {};
+  for (const p of props.products) map[p.id] = p.name;
+  return map;
+});
+const handleLabel = computed(() => {
+  const email = (props.userEmail || "").trim();
+  return email.includes("@") ? `/@${email.split("@")[0]}` : "/@vendor";
+});
 </script>
 
 <template>
-  <section class="space-y-7">
-    <div
-      class="flex flex-col justify-between gap-2 border-b border-zinc-900/15 pb-4 sm:flex-row sm:items-end"
-    >
-      <div>
-        <h1 class="text-lg font-bold tracking-tight text-zinc-950">Produk Anda</h1>
-        <p class="mt-0.5 text-xs text-zinc-600">
-          Klik baris atau tekan angka
-          <kbd
-            class="border border-zinc-950 bg-amber-100 px-1 py-0.5 font-mono text-[10px] font-bold"
-            >1</kbd
-          >–<kbd
-            class="border border-zinc-950 bg-amber-100 px-1 py-0.5 font-mono text-[10px] font-bold"
-            >9</kbd
-          >
-          untuk membuka workspace produk.
-        </p>
-      </div>
-      <div class="flex flex-wrap items-center gap-2 text-xs text-zinc-600">
-        <span v-if="engineHealth?.sandboxMode" class="brutal-badge-sandbox">SANDBOX</span>
+  <section class="divide-y divide-slate-950 bg-surface">
+    <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-50 px-4 py-2.5 lg:px-6">
+      <div class="flex flex-wrap items-center gap-2.5">
         <span
-          class="inline-flex items-center gap-1.5 border border-zinc-950 bg-white px-2.5 py-1 font-mono text-[11px] font-semibold text-zinc-950 shadow-[2px_2px_0_#09090b]"
+          class="inline-flex items-center gap-2 font-mono text-xs font-extrabold text-slate-950"
         >
           <span
             class="h-2 w-2 rounded-full"
-            :class="engineHealth?.ok ? 'bg-emerald-500' : 'bg-amber-500'"
+            :class="engineHealth?.ok ? 'bg-emerald-600' : 'bg-slate-400'"
           ></span>
-          {{
-            engineHealth?.ok ? `Rust Engine v${engineHealth.version || "3"}` : "Memeriksa Engine..."
-          }}
+          <span>{{ handleLabel }}</span>
         </span>
+        <span
+          class="border-[1.5px] border-slate-950 bg-surface px-2 py-0.5 font-mono text-[10px] font-bold text-slate-900"
+        >
+          {{ engineHealth?.ok ? `Rust Engine v${engineHealth.version || "3"}` : "Memeriksa..." }}
+        </span>
+        <AppBadge v-if="engineHealth?.sandboxMode" tone="warning">MODE TEST</AppBadge>
+      </div>
+
+      <div class="hidden items-center gap-3 text-xs font-bold text-slate-700 sm:flex">
+        <a
+          href="/portal/"
+          target="_blank"
+          class="inline-flex items-center gap-1 hover:text-slate-950"
+        >
+          <AppIcon name="globe" :size="13" />
+          <span>Customer Portal</span>
+        </a>
+        <a
+          href="/docs/"
+          target="_blank"
+          class="inline-flex items-center gap-1 hover:text-slate-950"
+        >
+          <AppIcon name="terminal" :size="13" />
+          <span>Docs</span>
+        </a>
       </div>
     </div>
 
-    <!-- Hairline Summary Strip with Neobrutalism accents -->
-    <div
-      class="grid grid-cols-1 divide-y divide-zinc-900/15 border-2 border-zinc-950 bg-white shadow-[3px_3px_0_#09090b] sm:grid-cols-3 sm:divide-x sm:divide-y-0"
-    >
-      <div class="p-4 sm:p-5">
-        <div class="font-mono text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-          Total Produk
-        </div>
-        <div class="mt-1 text-2xl font-bold tabular-nums text-zinc-950">
-          {{ products.length }}
-        </div>
-        <div class="mt-0.5 text-[11px] text-zinc-500">Ed25519 keypair per produk</div>
-      </div>
-      <div class="p-4 sm:p-5">
-        <div class="font-mono text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-          Total Lisensi Aktif
-        </div>
-        <div class="mt-1 text-2xl font-bold tabular-nums text-zinc-950">{{ totalActive() }}</div>
-        <div class="mt-0.5 text-[11px] font-medium text-emerald-700">Ed25519 offline-ready</div>
-      </div>
-      <div class="p-4 sm:p-5">
-        <div class="font-mono text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-          Konektor Aktif
-        </div>
-        <div class="mt-1 text-2xl font-bold tabular-nums text-zinc-950">
-          {{ activeConnectors().length }}
-        </div>
-        <div class="mt-0.5 text-[11px] capitalize text-zinc-500">{{ activeConnectorsText() }}</div>
-      </div>
-    </div>
-
-    <div v-if="loading && products.length === 0" class="py-10 text-center text-xs text-zinc-500">
-      Memuat produk...
-    </div>
-
-    <div v-else-if="products.length === 0" class="brutal-card border-dashed py-12 text-center">
-      <p class="text-sm font-bold text-zinc-950">Belum ada produk terdaftar.</p>
-      <p class="mt-1 text-xs text-zinc-600">
-        Buat produk pertama Anda untuk mendapatkan Ed25519 key dan menerbitkan lisensi.
-      </p>
-      <button @click="emit('newProduct')" class="brutal-btn mt-4">
-        <AppIcon name="plus" :size="14" />
-        <span>Produk Baru</span>
-      </button>
-    </div>
+    <GlobalKpiRail
+      :productsCount="products.length"
+      :totalActive="totalActive"
+      :activeConnectorsCount="activeConnectors.length"
+      :activeConnectorsText="activeConnectorsText"
+      :availableCents="payoutSummary?.availableCents ?? 0"
+      @goPayout="emit('goPayout')"
+    />
 
     <div
-      v-else
-      class="overflow-x-auto border-2 border-zinc-950 bg-white shadow-[3px_3px_0_#09090b]"
+      class="grid grid-cols-1 divide-y divide-slate-950 lg:grid-cols-2 lg:divide-x-2 lg:divide-y-0"
     >
-      <table class="w-full min-w-[640px] border-collapse text-left">
-        <thead>
-          <tr
-            class="border-b border-zinc-900/15 bg-zinc-50 font-mono text-[11px] font-bold uppercase tracking-wider text-zinc-500"
+      <div class="flex flex-col">
+        <div
+          class="flex h-10 items-center justify-between gap-2 border-b border-slate-950 bg-slate-50 px-4 lg:px-6"
+        >
+          <div class="flex items-center gap-2">
+            <h2 class="text-sm font-bold text-slate-950">Pesanan &amp; Lisensi Terbaru</h2>
+            <AppBadge>{{ licenses.length }}</AppBadge>
+          </div>
+          <button
+            type="button"
+            @click="emit('goOrders')"
+            class="inline-flex min-h-[44px] items-center gap-1 text-xs font-semibold text-slate-700 hover:text-slate-950"
           >
-            <th class="w-10 px-3 py-3">#</th>
-            <th class="px-3 py-3">Produk</th>
-            <th class="px-3 py-3">App ID</th>
-            <th class="px-3 py-3">Harga</th>
-            <th class="px-3 py-3 text-right">Lisensi</th>
-            <th class="px-3 py-3">Tipe</th>
-            <th class="px-3 py-3 text-right">Aksi</th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-zinc-900/15 text-sm">
-          <tr
+            <span>Lihat</span>
+            <AppIcon name="arrow-right" :size="13" />
+          </button>
+        </div>
+
+        <div v-if="loading && licenses.length === 0" class="p-8 text-center text-xs text-slate-600">
+          Memuat data lisensi...
+        </div>
+        <div v-else-if="recentLicenses.length === 0" class="p-8 text-center text-xs text-slate-600">
+          <p class="font-semibold text-slate-900">Belum ada pesanan atau lisensi terbit</p>
+          <p class="mt-1">Terbitkan lisensi manual atau uji checkout dari workspace produk.</p>
+        </div>
+        <div v-else class="divide-y divide-slate-200">
+          <button
+            v-for="l in recentLicenses"
+            :key="l.id"
+            type="button"
+            @click="emit('openProduct', l.appId)"
+            class="flex min-h-[68px] w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-amber-50/40 lg:px-6"
+          >
+            <div class="min-w-0">
+              <div class="truncate text-xs font-bold text-slate-950">{{ l.customerEmail }}</div>
+              <div
+                class="mt-0.5 flex items-center gap-1.5 overflow-hidden font-mono text-[11px] text-slate-600"
+              >
+                <span class="shrink-0 font-semibold text-slate-700">{{ l.licenseKey }}</span>
+                <span>·</span>
+                <span class="truncate">{{ productNameById[l.appId] || l.appId }}</span>
+              </div>
+            </div>
+            <div class="flex shrink-0 flex-col items-end gap-1">
+              <span class="font-mono text-[11px] font-semibold text-slate-600">{{
+                l.licenseType
+              }}</span>
+              <AppBadge :tone="l.status === 'ACTIVE' ? 'success' : 'danger'">{{
+                l.status
+              }}</AppBadge>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <div class="flex flex-col">
+        <div
+          class="flex h-12 items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 lg:px-6"
+        >
+          <div class="flex items-center gap-2">
+            <h2 class="text-sm font-bold text-slate-950">Produk &amp; Workspace Aktif</h2>
+            <AppBadge>{{ products.length }}</AppBadge>
+          </div>
+          <button
+            type="button"
+            @click="emit('newProduct')"
+            class="inline-flex min-h-[44px] items-center gap-1 text-xs font-semibold text-amber-700 hover:text-amber-800"
+          >
+            <span>Tambah</span>
+            <AppIcon name="plus" :size="13" />
+          </button>
+        </div>
+
+        <div v-if="loading && products.length === 0" class="p-8 text-center text-xs text-slate-600">
+          Memuat workspace produk...
+        </div>
+        <div v-else-if="products.length === 0" class="space-y-3 p-8 text-center">
+          <p class="text-xs font-semibold text-slate-900">Belum ada produk terdaftar</p>
+          <p class="text-xs text-slate-600">
+            Buat produk pertama untuk memperoleh App ID &amp; Keypair.
+          </p>
+          <AppButton size="sm" @click="emit('newProduct')">
+            <AppIcon name="plus" :size="14" />
+            <span>Buat Produk</span>
+          </AppButton>
+        </div>
+        <div v-else class="divide-y divide-slate-200">
+          <button
             v-for="(p, idx) in products"
             :key="p.id"
-            tabindex="0"
-            role="button"
+            type="button"
             @click="emit('openProduct', p.id)"
-            @keydown.enter.prevent="emit('openProduct', p.id)"
-            @keydown.space.prevent="emit('openProduct', p.id)"
-            class="group cursor-pointer transition-colors hover:bg-amber-50/70 focus:bg-amber-50 focus:outline-none"
+            class="group flex min-h-[68px] w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-amber-50/40 lg:px-6"
           >
-            <td class="px-3 py-3.5">
+            <div class="flex min-w-0 items-center gap-3">
               <span
-                class="border border-zinc-950 bg-amber-200 px-1.5 py-0.5 font-mono text-[10px] font-bold text-zinc-950"
+                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-none border-[1.5px] border-slate-950 bg-amber-400 font-mono text-xs font-extrabold text-slate-950"
               >
-                {{ idx + 1 }}
+                {{ idx < 9 ? idx + 1 : "·" }}
               </span>
-            </td>
-            <td class="px-3 py-3.5 font-semibold text-zinc-950">{{ p.name }}</td>
-            <td class="px-3 py-3.5 font-mono text-xs text-zinc-600">{{ p.id }}</td>
-            <td class="px-3 py-3.5 font-mono text-xs text-zinc-700">
-              {{ formatCurrency(p.priceCents ?? 299000, p.currency || "IDR") }}
-            </td>
-            <td
-              class="px-3 py-3.5 text-right font-mono text-xs font-semibold tabular-nums text-zinc-900"
-            >
-              {{ activeCount(p.id) }}
-            </td>
-            <td class="px-3 py-3.5 font-mono text-xs text-zinc-500">{{ p.appType }}</td>
-            <td class="px-3 py-3.5 text-right">
-              <span
-                class="inline-flex items-center gap-1 text-xs font-semibold text-zinc-700 transition-colors group-hover:text-zinc-950"
-              >
-                <span>Buka</span>
-                <AppIcon name="arrow-right" :size="14" />
+              <div class="min-w-0">
+                <div class="truncate text-xs font-bold text-slate-950">{{ p.name }}</div>
+                <div
+                  class="mt-0.5 flex items-center gap-1.5 font-mono text-[11px] uppercase text-slate-600"
+                >
+                  <span>{{ p.appType }}</span>
+                  <span>·</span>
+                  <span>{{ activeCount(p.id) }} aktif</span>
+                </div>
+              </div>
+            </div>
+            <div class="flex shrink-0 items-center gap-2">
+              <span class="font-mono text-xs font-bold tabular-nums text-slate-950">
+                {{ formatCurrency(p.priceCents ?? 299000, p.currency || "IDR") }}
               </span>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+              <AppIcon
+                name="arrow-right"
+                :size="14"
+                class="text-slate-500 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-950"
+              />
+            </div>
+          </button>
+        </div>
+      </div>
     </div>
   </section>
 </template>

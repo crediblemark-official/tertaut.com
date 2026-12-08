@@ -1,12 +1,12 @@
 {
-  "style": "SIG-01",
-  "styleName": "Warm Amber Editorial",
-  "tokens": {
-    "background": "#FAF8F5",
-    "surface": "#FFFFFF",
-    "ink": "#0F172A",
-    "accent": "#D97706",
-    "border": "#E2E8F0"
+  "version": 1,
+  "updatedAt": "2026-12-07",
+  "design": {
+    "style": "SIG-01",
+    "styleName": "Warm Amber Editorial",
+    "tokensFile": "web/src/styles/global.css",
+    "radiusCeiling": 8,
+    "container": "1152px"
   },
   "pages": [
     { "path": "/", "file": "web/src/pages/index.astro", "mode": "ssg" },
@@ -15,37 +15,384 @@
     { "path": "/pay", "file": "web/src/pages/pay.astro", "mode": "island" },
     { "path": "/tools", "file": "web/src/pages/tools.astro", "mode": "island" },
     { "path": "/login", "file": "web/src/pages/login.astro", "mode": "spa" },
-    { "path": "/dashboard", "file": "web/src/pages/dashboard/index.astro", "mode": "spa" }
+    { "path": "/dashboard", "file": "web/src/pages/dashboard/index.astro", "mode": "spa" },
+    { "path": "/reseller", "file": "web/src/pages/reseller.astro", "mode": "island" },
+    { "path": "/docs", "file": "web/src/pages/docs.astro", "mode": "ssg" },
+    { "path": "/404", "file": "web/src/pages/404.astro", "mode": "ssg" }
+  ],
+  "patterns": [
+    "hairline-rail",
+    "kpi-snap-rail",
+    "header-first-chrome",
+    "bottom-sheet-mobile",
+    "docked-hairline-grid"
   ],
   "components": [
-    { "name": "AppIcon", "file": "web/src/app/components/AppIcon.vue" },
-    { "name": "SiteHeader", "file": "web/src/app/components/SiteHeader.vue" },
-    { "name": "SiteFooter", "file": "web/src/app/components/SiteFooter.vue" },
-    { "name": "PortalIsland", "file": "web/src/app/components/PortalIsland.vue" },
-    { "name": "PayCheckoutIsland", "file": "web/src/app/components/PayCheckoutIsland.vue" },
-    { "name": "DevToolsIsland", "file": "web/src/app/components/DevToolsIsland.vue" },
+    {
+      "name": "AppButton",
+      "file": "web/src/app/components/common/AppButton.vue",
+      "kind": "action",
+      "status": "stable",
+      "variants": ["primary", "accent", "secondary", "ghost", "danger"],
+      "states": ["default", "hover", "focus-visible", "active", "disabled", "loading"]
+    },
+    {
+      "name": "AppInput",
+      "file": "web/src/app/components/common/AppInput.vue",
+      "kind": "input",
+      "status": "stable",
+      "variants": ["default", "mono"],
+      "states": ["default", "focus-visible", "disabled", "error"]
+    },
+    {
+      "name": "AppBadge",
+      "file": "web/src/app/components/common/AppBadge.vue",
+      "kind": "status",
+      "status": "stable",
+      "variants": ["neutral", "success", "warning", "danger", "info", "studio"],
+      "states": ["default"]
+    },
+    {
+      "name": "BottomSheet",
+      "file": "web/src/app/components/common/BottomSheet.vue",
+      "kind": "overlay",
+      "status": "stable",
+      "variants": ["md", "lg", "3xl"],
+      "states": ["open", "closed", "dragging"]
+    },
+    {
+      "name": "AppToast",
+      "file": "web/src/app/components/common/AppToast.vue",
+      "kind": "feedback",
+      "status": "stable",
+      "variants": ["info", "success", "error"],
+      "states": ["visible", "undoable"]
+    },
+    { "name": "App", "file": "web/src/app/App.vue", "kind": "root", "status": "stable" },
+    {
+      "name": "LoginView",
+      "file": "web/src/app/views/LoginView.vue",
+      "kind": "view",
+      "status": "stable"
+    },
+    {
+      "name": "DashboardView",
+      "file": "web/src/app/views/DashboardView.vue",
+      "kind": "view",
+      "status": "stable"
+    },
+    {
+      "name": "DashboardSidebar",
+      "file": "web/src/app/components/dashboard/shell/DashboardSidebar.vue",
+      "kind": "layout",
+      "status": "stable"
+    },
+    {
+      "name": "DashboardHeader",
+      "file": "web/src/app/components/dashboard/shell/DashboardHeader.vue",
+      "kind": "layout",
+      "status": "stable"
+    },
+    {
+      "name": "DashboardMobileNav",
+      "file": "web/src/app/components/dashboard/shell/DashboardMobileNav.vue",
+      "kind": "layout",
+      "status": "stable"
+    },
+    {
+      "name": "CommandPaletteSheet",
+      "file": "web/src/app/components/dashboard/shell/CommandPaletteSheet.vue",
+      "kind": "overlay",
+      "status": "stable"
+    },
+    {
+      "name": "NewProductSheet",
+      "file": "web/src/app/components/dashboard/shell/NewProductSheet.vue",
+      "kind": "overlay",
+      "status": "stable"
+    },
+    {
+      "name": "ProductWorkspaceBody",
+      "file": "web/src/app/components/dashboard/shell/ProductWorkspaceBody.vue",
+      "kind": "layout",
+      "status": "stable"
+    },
+    {
+      "name": "ProductSubTabBar",
+      "file": "web/src/app/components/dashboard/shell/ProductSubTabBar.vue",
+      "kind": "layout",
+      "status": "stable"
+    },
+    {
+      "name": "GlobalKpiRail",
+      "file": "web/src/app/components/dashboard/orders/GlobalKpiRail.vue",
+      "kind": "domain",
+      "status": "stable"
+    },
+    {
+      "name": "ProductQuickstartSection",
+      "file": "web/src/app/components/dashboard/overview/ProductQuickstartSection.vue",
+      "kind": "domain",
+      "status": "stable"
+    },
+    {
+      "name": "AddResellerForm",
+      "file": "web/src/app/components/dashboard/resellers/AddResellerForm.vue",
+      "kind": "domain",
+      "status": "stable"
+    },
+    {
+      "name": "PayCouponField",
+      "file": "web/src/app/components/PayCouponField.vue",
+      "kind": "domain",
+      "status": "stable"
+    },
+    {
+      "name": "PaySuccessCard",
+      "file": "web/src/app/components/PaySuccessCard.vue",
+      "kind": "domain",
+      "status": "stable"
+    },
+    {
+      "name": "AppIcon",
+      "file": "web/src/app/components/AppIcon.vue",
+      "kind": "icon",
+      "status": "stable"
+    },
+    {
+      "name": "BrandLogo",
+      "file": "web/src/app/components/BrandLogo.vue",
+      "kind": "brand",
+      "status": "stable"
+    },
+    {
+      "name": "SiteHeader",
+      "file": "web/src/app/components/SiteHeader.vue",
+      "kind": "layout",
+      "status": "stable"
+    },
+    {
+      "name": "SiteFooter",
+      "file": "web/src/app/components/SiteFooter.vue",
+      "kind": "layout",
+      "status": "stable"
+    },
+    {
+      "name": "DocsIsland",
+      "file": "web/src/app/components/DocsIsland.vue",
+      "kind": "island",
+      "status": "stable"
+    },
+    {
+      "name": "PortalIsland",
+      "file": "web/src/app/components/PortalIsland.vue",
+      "kind": "island",
+      "status": "stable"
+    },
+    {
+      "name": "PayCheckoutIsland",
+      "file": "web/src/app/components/PayCheckoutIsland.vue",
+      "kind": "island",
+      "status": "stable"
+    },
+    {
+      "name": "ResellerPortalIsland",
+      "file": "web/src/app/components/ResellerPortalIsland.vue",
+      "kind": "island",
+      "status": "stable"
+    },
+    {
+      "name": "DevToolsIsland",
+      "file": "web/src/app/components/DevToolsIsland.vue",
+      "kind": "island",
+      "status": "stable"
+    },
+    {
+      "name": "PlanCheckoutModal",
+      "file": "web/src/app/components/dashboard/PlanCheckoutModal.vue",
+      "kind": "overlay",
+      "status": "stable"
+    },
+    {
+      "name": "CheckoutChannelPanel",
+      "file": "web/src/app/components/dashboard/orders/CheckoutChannelPanel.vue",
+      "kind": "domain",
+      "status": "stable"
+    },
+    {
+      "name": "PricingPlansPanel",
+      "file": "web/src/app/components/dashboard/PricingPlansPanel.vue",
+      "kind": "domain",
+      "status": "stable"
+    },
+    {
+      "name": "PlanCatalogSection",
+      "file": "web/src/app/components/dashboard/pricing/PlanCatalogSection.vue",
+      "kind": "domain",
+      "status": "stable"
+    },
+    {
+      "name": "CouponCatalogSection",
+      "file": "web/src/app/components/dashboard/pricing/CouponCatalogSection.vue",
+      "kind": "domain",
+      "status": "stable"
+    },
+    {
+      "name": "AirgapSigningPanel",
+      "file": "web/src/app/components/dashboard/AirgapSigningPanel.vue",
+      "kind": "domain",
+      "status": "stable"
+    },
+    {
+      "name": "EnterpriseLabPanel",
+      "file": "web/src/app/components/dashboard/EnterpriseLabPanel.vue",
+      "kind": "domain",
+      "status": "stable"
+    },
+    {
+      "name": "EnterpriseReleasesTab",
+      "file": "web/src/app/components/dashboard/enterprise/EnterpriseReleasesTab.vue",
+      "kind": "domain",
+      "status": "stable"
+    },
+    {
+      "name": "EnterpriseWebhooksTab",
+      "file": "web/src/app/components/dashboard/enterprise/EnterpriseWebhooksTab.vue",
+      "kind": "domain",
+      "status": "stable"
+    },
+    {
+      "name": "EnterpriseWalletsTab",
+      "file": "web/src/app/components/dashboard/enterprise/EnterpriseWalletsTab.vue",
+      "kind": "domain",
+      "status": "stable"
+    },
+    {
+      "name": "EnterpriseSsoTab",
+      "file": "web/src/app/components/dashboard/enterprise/EnterpriseSsoTab.vue",
+      "kind": "domain",
+      "status": "stable"
+    },
+    {
+      "name": "ProductSettingsGeneralPanel",
+      "file": "web/src/app/components/dashboard/ProductSettingsGeneralPanel.vue",
+      "kind": "domain",
+      "status": "stable"
+    },
     {
       "name": "GlobalProductsPanel",
-      "file": "web/src/app/components/dashboard/GlobalProductsPanel.vue"
+      "file": "web/src/app/components/dashboard/GlobalProductsPanel.vue",
+      "kind": "domain",
+      "status": "stable"
     },
     {
       "name": "GlobalOrdersPayoutPanel",
-      "file": "web/src/app/components/dashboard/GlobalOrdersPayoutPanel.vue"
+      "file": "web/src/app/components/dashboard/GlobalOrdersPayoutPanel.vue",
+      "kind": "domain",
+      "status": "stable"
+    },
+    {
+      "name": "OrdersTab",
+      "file": "web/src/app/components/dashboard/orders/OrdersTab.vue",
+      "kind": "domain",
+      "status": "stable"
+    },
+    {
+      "name": "PayoutTab",
+      "file": "web/src/app/components/dashboard/orders/PayoutTab.vue",
+      "kind": "domain",
+      "status": "stable"
+    },
+    {
+      "name": "AccountBillingTab",
+      "file": "web/src/app/components/dashboard/orders/AccountBillingTab.vue",
+      "kind": "domain",
+      "status": "stable"
     },
     {
       "name": "ProductOverviewPanel",
-      "file": "web/src/app/components/dashboard/ProductOverviewPanel.vue"
+      "file": "web/src/app/components/dashboard/ProductOverviewPanel.vue",
+      "kind": "domain",
+      "status": "stable"
     },
-    { "name": "LicensingPanel", "file": "web/src/app/components/dashboard/LicensingPanel.vue" },
-    { "name": "BillingPanel", "file": "web/src/app/components/dashboard/BillingPanel.vue" },
-    { "name": "MigratorPanel", "file": "web/src/app/components/dashboard/MigratorPanel.vue" },
+    {
+      "name": "ProductCredentialsSection",
+      "file": "web/src/app/components/dashboard/overview/ProductCredentialsSection.vue",
+      "kind": "domain",
+      "status": "stable"
+    },
+    {
+      "name": "LicensingPanel",
+      "file": "web/src/app/components/dashboard/LicensingPanel.vue",
+      "kind": "domain",
+      "status": "stable"
+    },
+    {
+      "name": "LicenseInspector",
+      "file": "web/src/app/components/dashboard/licensing/LicenseInspector.vue",
+      "kind": "domain",
+      "status": "stable"
+    },
+    {
+      "name": "IssueLicenseSheet",
+      "file": "web/src/app/components/dashboard/licensing/IssueLicenseSheet.vue",
+      "kind": "overlay",
+      "status": "stable"
+    },
+    {
+      "name": "PackageProxyTab",
+      "file": "web/src/app/components/dashboard/licensing/PackageProxyTab.vue",
+      "kind": "domain",
+      "status": "stable"
+    },
+    {
+      "name": "BillingPanel",
+      "file": "web/src/app/components/dashboard/BillingPanel.vue",
+      "kind": "domain",
+      "status": "stable"
+    },
+    {
+      "name": "MigratorPanel",
+      "file": "web/src/app/components/dashboard/MigratorPanel.vue",
+      "kind": "domain",
+      "status": "stable"
+    },
     {
       "name": "ResellersDomainsPanel",
-      "file": "web/src/app/components/dashboard/ResellersDomainsPanel.vue"
+      "file": "web/src/app/components/dashboard/ResellersDomainsPanel.vue",
+      "kind": "domain",
+      "status": "stable"
+    },
+    {
+      "name": "ResellersSection",
+      "file": "web/src/app/components/dashboard/resellers/ResellersSection.vue",
+      "kind": "domain",
+      "status": "stable"
+    },
+    {
+      "name": "DomainsSection",
+      "file": "web/src/app/components/dashboard/resellers/DomainsSection.vue",
+      "kind": "domain",
+      "status": "stable"
     },
     {
       "name": "AuditMeteringPanel",
-      "file": "web/src/app/components/dashboard/AuditMeteringPanel.vue"
+      "file": "web/src/app/components/dashboard/AuditMeteringPanel.vue",
+      "kind": "domain",
+      "status": "stable"
+    }
+  ],
+  "decisions": [
+    "SIG-01 Warm Amber Editorial is enforced across all public pages and dashboard panels; legacy .brutal-* hard-shadow classes and violet accents were removed.",
+    "All KPI rows use horizontal snap rails on mobile (<640px) and hairline-divided grids on desktop.",
+    "All modals render as swipeable BottomSheet drawers on mobile (<640px).",
+    "DashboardView uses Header-First Chrome (sticky h-14 header) + bottom thumb-zone nav bar on mobile."
+  ],
+  "deprecated": [
+    {
+      "name": ".brutal-card / .brutal-btn / .brutal-input",
+      "replacedBy": "AppButton, AppInput, AppBadge, and hairline-divided sections",
+      "reason": "Eliminated Neobrutalism style drift from SIG-01 Warm Amber Editorial"
     }
   ]
 }

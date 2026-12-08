@@ -2,6 +2,33 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  /* SIG-01 Warm Amber Editorial Tokens */
+  --wa-brand: #d97706;
+  --wa-brand-hover: #b45309;
+  --wa-brand-accent: #f59e0b;
+  --wa-brand-light: #fef3c7;
+
+  --wa-ink: #0f172a;
+  --wa-ink-deep: #020617;
+  --wa-ink-surface: #1e293b;
+
+  --wa-canvas: #f8f9fb;
+  --wa-canvas-app: #f8fafc;
+  --wa-surface: #ffffff;
+  --wa-surface-raised: #f1f5f9;
+  --wa-border: #e2e8f0;
+  --wa-border-light: #f1f5f9;
+  --wa-border-strong: #cbd5e1;
+
+  --wa-text: #0f172a;
+  --wa-text-secondary: #475569;
+  --wa-text-tertiary: #64748b;
+
+  --scrollbar-thumb: #64748b;
+  --scrollbar-track: #f1f5f9;
+}
+
 @layer base {
   html {
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
@@ -9,52 +36,63 @@
   }
 
   body {
-    @apply bg-[#FAF8F5] text-zinc-950 antialiased selection:bg-amber-300 selection:text-zinc-950;
+    background-color: var(--wa-canvas);
+    color: var(--wa-text);
+    @apply font-sans antialiased selection:bg-amber-200 selection:text-slate-950;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    @apply outline-2 outline-offset-2 outline-amber-600;
+  }
+}
+
+pre {
+  --scrollbar-thumb: #94a3b8;
+  --scrollbar-track: #0f172a;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 
 @layer components {
-  .hairline-border {
-    @apply border border-zinc-900/15;
+  .wa-rail {
+    @apply mx-auto max-w-6xl md:border-x-2 md:border-slate-950;
   }
 
-  .hairline-divide {
-    @apply divide-y divide-zinc-900/15;
+  .wa-hairline-b {
+    @apply border-b-2 border-slate-950;
   }
 
-  .brutal-card {
-    @apply border-2 border-zinc-950 bg-white shadow-[3px_3px_0_#09090b];
+  .wa-well {
+    @apply rounded-none border-[1.5px] border-slate-950 bg-slate-50;
   }
 
-  .brutal-panel {
-    @apply border border-zinc-900/20 bg-white shadow-[2px_2px_0_#09090b];
+  .wa-cta-offset {
+    box-shadow: 3px 3px 0 var(--wa-ink);
   }
 
-  .brutal-btn {
-    @apply inline-flex min-h-[40px] items-center justify-center gap-1.5 border-2 border-zinc-950 bg-zinc-950 px-3.5 py-2 text-xs font-semibold text-white shadow-[2px_2px_0_#f59e0b] transition hover:bg-zinc-800 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none disabled:cursor-not-allowed disabled:opacity-50;
+  .wa-cta-dark-offset {
+    box-shadow: 3px 3px 0 var(--wa-brand-accent);
   }
 
-  .brutal-btn-secondary {
-    @apply inline-flex min-h-[40px] items-center justify-center gap-1.5 border-2 border-zinc-950 bg-white px-3.5 py-2 text-xs font-semibold text-zinc-950 shadow-[2px_2px_0_#09090b] transition hover:bg-amber-50 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none disabled:cursor-not-allowed disabled:opacity-50;
-  }
-
-  .brutal-btn-amber {
-    @apply inline-flex min-h-[40px] items-center justify-center gap-1.5 border-2 border-zinc-950 bg-amber-300 px-3.5 py-2 text-xs font-bold text-zinc-950 shadow-[2px_2px_0_#09090b] transition hover:bg-amber-400 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none disabled:cursor-not-allowed disabled:opacity-50;
-  }
-
-  .brutal-input {
-    @apply min-h-[40px] w-full border border-zinc-900/30 bg-white px-3 py-2 text-xs text-zinc-950 placeholder:text-zinc-400 focus:border-zinc-950 focus:outline-none focus:ring-1 focus:ring-zinc-950;
-  }
-
-  .brutal-badge-beta {
-    @apply inline-flex items-center border border-zinc-950 bg-amber-300 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-950;
-  }
-
-  .brutal-badge-lab {
-    @apply inline-flex items-center border border-zinc-950 bg-violet-200 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-950;
-  }
-
-  .brutal-badge-sandbox {
-    @apply inline-flex items-center border border-zinc-950 bg-sky-200 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-950;
+  .wa-dialog-offset {
+    box-shadow: 6px 6px 0 var(--wa-ink);
   }
 }

@@ -1,0 +1,31 @@
+<script setup lang="ts">
+import AppButton from "./common/AppButton.vue";
+
+defineProps<{
+  issuedKey: string;
+  email: string;
+  copied: boolean;
+}>();
+
+const emit = defineEmits<{
+  copy: [];
+}>();
+</script>
+
+<template>
+  <div class="mt-6 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-950">
+    <div class="font-bold">Pembayaran Sukses &amp; Lisensi Terbit</div>
+    <div
+      class="mt-2.5 flex items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-surface px-3 py-2 font-mono text-sm font-bold text-slate-950"
+    >
+      <span class="truncate">{{ issuedKey }}</span>
+      <AppButton variant="secondary" size="sm" @click="emit('copy')">
+        {{ copied ? "Disalin" : "Salin" }}
+      </AppButton>
+    </div>
+    <p class="mt-2.5 text-xs text-emerald-900">
+      Kunci lisensi dikirim ke <strong>{{ email }}</strong
+      >. Kelola perangkat di <a href="/portal/" class="font-semibold underline">Customer Portal</a>.
+    </p>
+  </div>
+</template>

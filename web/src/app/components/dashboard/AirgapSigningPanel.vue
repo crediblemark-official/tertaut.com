@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import { apiJson, copyText, extractApiError } from "../../lib/api";
+import AppIcon from "../AppIcon.vue";
+import AppBadge from "../common/AppBadge.vue";
+import AppButton from "../common/AppButton.vue";
 
 const props = defineProps<{
   appId: string;
@@ -14,15 +17,13 @@ const emit = defineEmits<{
 
 const confirmRotate = ref(false);
 const rotating = ref(false);
-
 const challengeToken = ref("");
 const exchanging = ref(false);
 const responseToken = ref("");
 const exchangeError = ref("");
 
 async function copyPubKey() {
-  if (!props.publicKey) return;
-  if (await copyText(props.publicKey)) {
+  if (props.publicKey && (await copyText(props.publicKey))) {
     emit("toast", "Ed25519 Public Key disalin");
   }
 }
@@ -75,110 +76,143 @@ async function copyResponseToken() {
 </script>
 
 <template>
-  <div class="grid gap-8 lg:grid-cols-2">
-    <!-- Ed25519 Public Key & Rotation -->
-    <section class="brutal-card space-y-4 p-5">
-      <div class="border-b border-zinc-900/15 pb-3">
-        <h2 class="text-sm font-bold text-zinc-950">Ed25519 Product Signing Key</h2>
-        <p class="mt-0.5 text-xs text-zinc-600">
-          Kunci publik ini ditanamkan ke aplikasi/SDK Anda untuk memverifikasi lisensi secara
-          offline tanpa internet.
-        </p>
+  <div class="grid divide-y divide-slate-200 bg-surface lg:grid-cols-12 lg:divide-x lg:divide-y-0">
+    <!-- Left: Ed25519 Key & Rotation -->
+    <section class="space-y-5 p-4 lg:col-span-5 lg:p-6">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="flex items-center gap-2 text-sm font-bold text-slate-950">
+            <AppIcon name="key" :size="15" />
+            <span>Ed25519 Signing Key</span>
+          </h2>
+          <p class="mt-0.5 text-xs text-slate-600">
+            Kunci verifikasi offline &lt;1 ms di sisi client.
+          </p>
+        </div>
+        <AppBadge tone="success">ED25519 · OFFLINE</AppBadge>
       </div>
 
-      <div class="space-y-1.5">
-        <span class="font-mono text-[11px] font-bold uppercase tracking-wider text-zinc-500">
-          Public Key (Base64)
-        </span>
-        <div
-          class="flex items-center justify-between gap-2 border-2 border-zinc-950 bg-zinc-50 p-3"
-        >
-          <code class="truncate font-mono text-xs font-semibold text-zinc-950">
-            {{ publicKey || "Memuat kunci..." }}
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="font-mono text-[11px] font-bold uppercase tracking-wider text-slate-600">
+            Public Key (Base64)
+          </span>
+          <AppButton variant="secondary" size="sm" @click="copyPubKey">Salin</AppButton>
+        </div>
+        <div class="rounded-none border border-slate-200 bg-slate-50 p-3">
+          <code
+            class="block break-all font-mono text-xs font-semibold leading-relaxed text-slate-900"
+          >
+            {{ publicKey || "Memuat public key..." }}
           </code>
-          <button
-            type="button"
-            @click="copyPubKey"
-            class="brutal-btn-secondary min-h-[34px] shrink-0 px-2.5 py-1"
-          >
-            Salin
-          </button>
         </div>
       </div>
 
-      <div class="border-t border-zinc-900/15 pt-4 text-xs">
-        <p class="font-semibold text-zinc-900">Rotasi Kunci Ed25519</p>
-        <p class="mt-0.5 text-zinc-600">
-          Membuat versi kunci baru. Lisensi lama perlu aktivasi ulang agar mendapat lease dengan
-          kunci baru.
-        </p>
-        <div v-if="confirmRotate" class="mt-3 flex items-center gap-2">
-          <button
-            type="button"
-            :disabled="rotating"
-            @click="rotateKey"
-            class="min-h-[38px] border-2 border-zinc-950 bg-amber-300 px-3 font-bold text-zinc-950 shadow-[2px_2px_0_#09090b]"
-          >
-            {{ rotating ? "Merotasi..." : "Konfirmasi Rotasi Key" }}
-          </button>
-          <button
-            type="button"
-            @click="confirmRotate = false"
-            class="brutal-btn-secondary min-h-[38px]"
-          >
-            Batal
-          </button>
+      <div class="space-y-3 border-t border-slate-200 pt-4 text-xs">
+        <div>
+          <p class="font-bold text-slate-950">Rotasi Pasangan Kunci Ed25519</p>
+          <p class="mt-0.5 text-slate-600">
+            Membuat versi kunci baru. Perangkat aktif perlu sinkronisasi ulang.
+          </p>
         </div>
-        <button
-          v-else
-          type="button"
-          @click="confirmRotate = true"
-          class="brutal-btn-secondary mt-3"
+
+        <div
+          v-if="confirmRotate"
+          class="space-y-2.5 rounded-none border border-amber-200 bg-amber-50 p-3"
         >
-          Rotasi Signing Key
-        </button>
+          <p class="font-semibold text-slate-950">
+            Konfirmasi rotasi kunci Ed25519 untuk <code class="font-mono">{{ appId }}</code
+            >?
+          </p>
+          <div class="flex flex-wrap items-center gap-2">
+            <AppButton variant="accent" size="sm" :loading="rotating" @click="rotateKey">
+              Konfirmasi
+            </AppButton>
+            <AppButton variant="secondary" size="sm" @click="confirmRotate = false"
+              >Batal</AppButton
+            >
+          </div>
+        </div>
+        <AppButton v-else variant="secondary" block @click="confirmRotate = true">
+          Rotasi Key
+        </AppButton>
       </div>
     </section>
 
-    <!-- Air-Gapped Challenge-Response Exchange -->
-    <section class="brutal-card space-y-4 p-5">
-      <div class="border-b border-zinc-900/15 pb-3">
-        <h2 class="text-sm font-bold text-zinc-950">Air-Gapped Activation Exchange</h2>
-        <p class="mt-0.5 text-xs text-zinc-600">
-          Tukarkan token challenge <code class="font-mono">TAUT-REQ-...</code> dari perangkat
-          offline pelanggan menjadi <code class="font-mono">TAUT-RES-...</code>.
-        </p>
+    <!-- Right: Air-Gapped Challenge-Response -->
+    <section class="space-y-4 p-4 lg:col-span-7 lg:p-6">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="flex items-center gap-2 text-sm font-bold text-slate-950">
+            <AppIcon name="shield" :size="15" />
+            <span>Air-Gapped Activation Exchange</span>
+          </h2>
+          <p class="mt-0.5 text-xs text-slate-600">Aktivasi lingkungan tanpa internet.</p>
+        </div>
+        <AppBadge tone="warning">TAUT-REQ &rarr; TAUT-RES</AppBadge>
       </div>
 
       <form @submit.prevent="runAirgapExchange" class="space-y-3">
-        <textarea
-          v-model="challengeToken"
-          rows="3"
-          placeholder="Tempel token TAUT-REQ-... dari mesin air-gapped"
-          class="brutal-input font-mono text-xs"
-        ></textarea>
-        <button type="submit" :disabled="exchanging" class="brutal-btn">
-          {{ exchanging ? "Memproses..." : "Terbitkan Response Token" }}
-        </button>
+        <div class="space-y-1.5">
+          <label for="airgap-challenge" class="block text-xs font-semibold text-slate-700">
+            Challenge Token dari Perangkat Offline
+          </label>
+          <textarea
+            id="airgap-challenge"
+            v-model="challengeToken"
+            rows="4"
+            placeholder="TAUT-REQ-eyJhcHBJZCI6..."
+            class="w-full rounded-none border border-[1.5px] border-slate-950 bg-surface p-3 font-mono text-xs leading-relaxed text-slate-950 focus:border-amber-600 focus:outline-none"
+          ></textarea>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs text-slate-600">
+            Endpoint: <code class="font-mono">/v1/licenses/airgap/exchange</code>
+          </span>
+          <AppButton type="submit" :loading="exchanging">Terbitkan Token</AppButton>
+        </div>
       </form>
 
       <div
         v-if="exchangeError"
-        class="border-2 border-rose-600 bg-rose-50 p-3 text-xs font-medium text-rose-800"
+        role="alert"
+        class="rounded-none border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-700"
       >
         {{ exchangeError }}
       </div>
 
-      <div v-if="responseToken" class="space-y-2">
+      <div
+        v-if="responseToken"
+        class="overflow-hidden rounded-none border border-2 border-slate-950 bg-slate-950"
+      >
+        <div class="flex items-center justify-between border-b border-slate-800 px-3.5 py-2">
+          <span class="font-mono text-[11px] font-bold text-emerald-300">
+            Signed Response Token (TAUT-RES)
+          </span>
+          <AppButton variant="accent" size="sm" @click="copyResponseToken">Salin</AppButton>
+        </div>
         <textarea
           :value="responseToken"
           readonly
           rows="4"
-          class="w-full border-2 border-zinc-950 bg-zinc-950 p-3 font-mono text-xs text-amber-300"
+          class="w-full resize-none bg-slate-950 p-3.5 font-mono text-xs leading-relaxed text-amber-300 focus:outline-none focus-visible:outline-2 focus-visible:outline-amber-400"
         ></textarea>
-        <button type="button" @click="copyResponseToken" class="brutal-btn-secondary">
-          Salin Response Token
-        </button>
+      </div>
+
+      <div
+        v-else
+        class="rounded-none border border-[1.5px] border-dashed border-slate-950 bg-slate-50 p-4 text-xs text-slate-600"
+      >
+        <p class="font-semibold text-slate-900">Cara Kerja Air-Gapped:</p>
+        <ol class="mt-1.5 list-inside list-decimal space-y-1">
+          <li>
+            Aplikasi offline menghasilkan challenge <code class="font-mono">TAUT-REQ-...</code>.
+          </li>
+          <li>Pelanggan mengirim token challenge ke vendor lewat QR atau file.</li>
+          <li>
+            Tempel token di atas untuk menghasilkan <code class="font-mono">TAUT-RES-...</code>.
+          </li>
+        </ol>
       </div>
     </section>
   </div>
