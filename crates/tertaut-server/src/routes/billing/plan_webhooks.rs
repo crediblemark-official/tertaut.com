@@ -70,11 +70,13 @@ pub async fn handle_simulate_account_plan_checkout(
     let method = req
         .method
         .as_deref()
-        .unwrap_or(if req.qr_id.as_deref().is_some_and(|s| !s.trim().is_empty()) {
-            "qris"
-        } else {
-            "va"
-        })
+        .unwrap_or(
+            if req.qr_id.as_deref().is_some_and(|s| !s.trim().is_empty()) {
+                "qris"
+            } else {
+                "va"
+            },
+        )
         .trim()
         .to_ascii_lowercase();
 
@@ -85,7 +87,9 @@ pub async fn handle_simulate_account_plan_checkout(
                 .as_deref()
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
-                .ok_or_else(|| AppError::BadRequest("qrId wajib diisi untuk simulasi QRIS".into()))?;
+                .ok_or_else(|| {
+                    AppError::BadRequest("qrId wajib diisi untuk simulasi QRIS".into())
+                })?;
             let resp = state
                 .http
                 .post(format!(
@@ -96,7 +100,9 @@ pub async fn handle_simulate_account_plan_checkout(
                 .json(&json!({}))
                 .send()
                 .await
-                .map_err(|e| AppError::Internal(anyhow::anyhow!("Xendit QRIS simulate failed: {e}")))?;
+                .map_err(|e| {
+                    AppError::Internal(anyhow::anyhow!("Xendit QRIS simulate failed: {e}"))
+                })?;
             if !resp.status().is_success() {
                 let st = resp.status();
                 let txt = resp.text().await.unwrap_or_default();
@@ -111,10 +117,14 @@ pub async fn handle_simulate_account_plan_checkout(
                 .as_deref()
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
-                .ok_or_else(|| AppError::BadRequest("referenceId wajib diisi untuk simulasi VA".into()))?;
+                .ok_or_else(|| {
+                    AppError::BadRequest("referenceId wajib diisi untuk simulasi VA".into())
+                })?;
             let amount = req.amount_idr.unwrap_or(0);
             if amount <= 0 {
-                return Err(AppError::BadRequest("amountIdr wajib > 0 untuk simulasi VA".into()));
+                return Err(AppError::BadRequest(
+                    "amountIdr wajib > 0 untuk simulasi VA".into(),
+                ));
             }
             let resp = state
                 .http
@@ -140,16 +150,22 @@ pub async fn handle_simulate_account_plan_checkout(
                 .as_deref()
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
-                .ok_or_else(|| AppError::BadRequest("retailOutlet wajib diisi untuk simulasi OTC".into()))?;
+                .ok_or_else(|| {
+                    AppError::BadRequest("retailOutlet wajib diisi untuk simulasi OTC".into())
+                })?;
             let code = req
                 .payment_code
                 .as_deref()
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
-                .ok_or_else(|| AppError::BadRequest("paymentCode wajib diisi untuk simulasi OTC".into()))?;
+                .ok_or_else(|| {
+                    AppError::BadRequest("paymentCode wajib diisi untuk simulasi OTC".into())
+                })?;
             let amount = req.amount_idr.unwrap_or(0);
             if amount <= 0 {
-                return Err(AppError::BadRequest("amountIdr wajib > 0 untuk simulasi OTC".into()));
+                return Err(AppError::BadRequest(
+                    "amountIdr wajib > 0 untuk simulasi OTC".into(),
+                ));
             }
             let resp = state
                 .http
@@ -162,7 +178,9 @@ pub async fn handle_simulate_account_plan_checkout(
                 }))
                 .send()
                 .await
-                .map_err(|e| AppError::Internal(anyhow::anyhow!("Xendit OTC simulate failed: {e}")))?;
+                .map_err(|e| {
+                    AppError::Internal(anyhow::anyhow!("Xendit OTC simulate failed: {e}"))
+                })?;
             if !resp.status().is_success() {
                 let st = resp.status();
                 let txt = resp.text().await.unwrap_or_default();

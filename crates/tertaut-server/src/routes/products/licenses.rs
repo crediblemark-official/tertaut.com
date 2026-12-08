@@ -110,12 +110,10 @@ pub async fn handle_issue_license_s2s(
         let bid = resolve_builder_id_from_user(&state.db, uid, email.as_deref()).await?;
         assert_product_owner(&state.db, bid, &req.app_id).await?;
     } else if let Some(tok) = bearer_token {
-        let row = sqlx::query(
-            "SELECT api_key, test_api_key FROM projects WHERE id = $1 LIMIT 1",
-        )
-        .bind(req.app_id.trim())
-        .fetch_optional(&state.db)
-        .await?;
+        let row = sqlx::query("SELECT api_key, test_api_key FROM projects WHERE id = $1 LIMIT 1")
+            .bind(req.app_id.trim())
+            .fetch_optional(&state.db)
+            .await?;
 
         let matches_live = row
             .as_ref()
@@ -163,7 +161,11 @@ pub async fn handle_issue_license_s2s(
             expires_in_days: None,
             maintenance_days: None,
             grace_period_days: None,
-            mode: Some(if is_test_key { "test".into() } else { "live".into() }),
+            mode: Some(if is_test_key {
+                "test".into()
+            } else {
+                "live".into()
+            }),
         },
     )
     .await?;

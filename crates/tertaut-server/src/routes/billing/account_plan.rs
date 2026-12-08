@@ -8,11 +8,8 @@ use serde_json::{Value, json};
 use sqlx::Row;
 
 use crate::{
-    auth::AppAuthSchema,
-    error::AppError,
-    routes::products::resolve_builder_id,
-    services::tier_guard::PlanTier,
-    state::AppState,
+    auth::AppAuthSchema, error::AppError, routes::products::resolve_builder_id,
+    services::tier_guard::PlanTier, state::AppState,
 };
 
 pub async fn handle_get_account_plan(

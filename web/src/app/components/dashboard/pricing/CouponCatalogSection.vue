@@ -153,7 +153,7 @@ async function deleteCoupon(couponId: string) {
           <tbody class="divide-y divide-slate-200">
             <tr v-for="c in coupons" :key="c.id" class="hover:bg-amber-50/40">
               <td class="px-3.5 py-2.5">
-                <AppBadge tone="warning">{{ c.code }}</AppBadge>
+                <AppBadge variant="signal" tone="warning">{{ c.code }}</AppBadge>
               </td>
               <td class="px-3.5 py-2.5 font-mono font-semibold text-slate-900">
                 {{

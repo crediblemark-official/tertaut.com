@@ -10,7 +10,7 @@ pub use crypto::{Ed25519KeyPair, sign_bytes, verify_bytes, verifying_key_from_b6
 pub use error::TertautCoreError;
 pub use hwid::{
     HardwareSignals, HwidFingerprint, VmDetectionResult, collect_hardware_signals,
-    compute_hwid_fingerprint, detect_virtual_machine, verify_hwid_match,
+    compute_hwid_fingerprint, compute_portable_hwid, detect_virtual_machine, verify_hwid_match,
 };
 pub use lease::{
     LeaseFormat, LicenseLeasePayload, LicenseType, OfflineVerifyContext, SignedLicenseLease,

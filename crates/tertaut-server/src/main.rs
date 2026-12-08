@@ -142,11 +142,16 @@ async fn main() -> anyhow::Result<()> {
     let state = AppState::new(db.clone(), cfg.clone(), auth);
 
     tokio::spawn(
-        tertaut_server::services::outbound_webhooks::retry_pending_deliveries(
-            db,
+        tertaut_server::services::outbound_webhooks::run_retry_worker(
+            db.clone(),
             state.http.clone(),
         ),
     );
+    tokio::spawn(tertaut_server::routes::run_payout_reconciler(
+        db,
+        state.http.clone(),
+        cfg.platform_xendit_secret_key.clone(),
+    ));
 
     let app = build_router(state)
         .layer(CompressionLayer::new())

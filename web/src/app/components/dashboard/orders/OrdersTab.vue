@@ -82,24 +82,25 @@ async function copyOrderKey(key: string) {
         <AppBadge tone="success">
           {{ licenses.filter((l) => l.status === "ACTIVE").length }} ACTIVE
         </AppBadge>
-        <div class="inline-flex border-[1.5px] border-slate-950 bg-surface">
+        <div class="inline-flex items-center gap-3">
           <button
             v-for="m in [
-              { id: 'all', label: 'Semua' },
-              { id: 'live', label: 'Live' },
-              { id: 'test', label: 'Test' },
+              { id: 'all', label: 'Semua', icon: 'layers' },
+              { id: 'live', label: 'Live', icon: 'zap' },
+              { id: 'test', label: 'Test', icon: 'terminal' },
             ] as const"
             :key="m.id"
             type="button"
             @click="modeFilter = m.id"
             :class="
               modeFilter === m.id
-                ? 'bg-amber-400 font-bold text-slate-950'
-                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-950'
+                ? 'font-extrabold text-slate-950 underline decoration-amber-500 decoration-2 underline-offset-4'
+                : 'font-medium text-slate-600 hover:text-slate-950'
             "
-            class="min-h-[28px] border-r border-slate-950 px-2.5 font-mono text-[11px] uppercase last:border-r-0"
+            class="inline-flex min-h-[32px] items-center gap-1.5 font-mono text-[11px] uppercase transition-colors"
           >
-            {{ m.label }}
+            <AppIcon :name="m.icon" :size="13" />
+            <span>{{ m.label }}</span>
           </button>
         </div>
       </div>
@@ -167,6 +168,7 @@ async function copyOrderKey(key: string) {
               <div class="inline-flex items-center gap-1.5">
                 <AppBadge
                   v-if="(l as any).mode === 'test' || l.licenseKey?.startsWith('TT-TEST-')"
+                  variant="signal"
                   tone="info"
                 >
                   TEST
@@ -190,7 +192,7 @@ async function copyOrderKey(key: string) {
               {{ l.importedFrom || l.licenseType }}
             </td>
             <td class="px-4 text-right">
-              <AppBadge :tone="l.status === 'ACTIVE' ? 'success' : 'danger'">{{
+              <AppBadge variant="signal" :tone="l.status === 'ACTIVE' ? 'success' : 'danger'">{{
                 l.status
               }}</AppBadge>
             </td>

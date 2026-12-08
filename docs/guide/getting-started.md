@@ -6,11 +6,11 @@ Panduan integrasi end-to-end untuk **Tertaut v3.0** (`crates/tertaut-server`), m
 
 ## 0. Base URL & Mode Sandbox
 
-| Lingkungan | Base URL (default)      | Keterangan                                                           |
-| ---------- | ----------------------- | -------------------------------------------------------------------- |
-| Lokal      | `http://localhost:3000` | Server `tertaut-server` lokal + VitePress/Astro static bundle        |
-| Produksi   | `https://tertaut.com`   | Endpoint utama produksi atau custom domain yang Anda verifikasi      |
-| Sandbox    | `SANDBOX_MODE=true`     | Mengaktifkan tombol **Simulasi Pembelian** & `/v1/checkout/complete` |
+| Lingkungan | Base URL (default)          | Keterangan                                                           |
+| ---------- | --------------------------- | -------------------------------------------------------------------- |
+| Lokal      | `http://localhost:3000`     | Server `tertaut-server` lokal + VitePress/Astro static bundle        |
+| Produksi   | `https://tertaut.com`       | Endpoint utama produksi atau custom domain yang Anda verifikasi      |
+| Sandbox    | `TERTAUT_SANDBOX_MODE=true` | Mengaktifkan tombol **Simulasi Pembelian** & `/v1/checkout/complete` |
 
 > Pada UI Dashboard (**Ringkasan → Quickstart & Integrasi SDK**), seluruh cuplikan kode dan template `.env` otomatis terisi oleh `window.location.origin` yang sedang Anda buka.
 
@@ -46,7 +46,7 @@ Di dalam Workspace Produk → tab **Ringkasan**, kartu **Kredensial Developer** 
 1. Buka tab **Harga & Kupon** untuk menambahkan paket berjenjang (**Multi-Plan Pricing**, mis. `Personal 1 Device`, `Studio 5 Seats`) beserta kode kupon diskon (`PERCENT` atau `FIXED`).
 2. Arahkan pembeli ke halaman kasir resmi Tertaut:
    `https://<domain-anda>/pay/?app=<APP_ID>`
-3. Untuk konektor pembayaran langsung (Mayar.id, Xendit, Midtrans, Duitku, Stripe, Polar, Paddle, Creem), konfigurasi secret pada tab **Distribusi & Webhook → Payment Webhook** dan arahkan webhook provider ke `/v1/webhooks/{provider}/{app_id}`.
+3. Untuk konektor pembayaran langsung (Mayar.id, Xendit, Midtrans, Stripe, Polar, Paddle, Creem), konfigurasi secret pada tab **Distribusi & Webhook → Payment Webhook** dan arahkan webhook provider ke `/v1/webhooks/{provider}/{app_id}`. Pembuatan sesi checkout langsung dari server tersedia untuk `xendit`, `mayar`, dan `stripe`; provider MoR (`polar`, `paddle`, `creem`) menggunakan checkout bawaan masing-masing dan sinkron via webhook.
 4. Di mode sandbox, uji penerbitan lisensi + settlement ledger dalam satu klik lewat tombol **Simulasi Pembelian** di tab **Ringkasan**.
 
 ---

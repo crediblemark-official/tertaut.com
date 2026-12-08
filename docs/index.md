@@ -1,6 +1,6 @@
 # Tertaut v3.0 — Unified Licensing, Entitlement & MoR Connector
 
-**"10 menit pasang, jalan offline tanpa server dengan Ed25519, terhubung otomatis ke Midtrans/Xendit/Duitku/Mayar/Stripe/Polar/Paddle/Creem, tanpa jebakan kuota API."**
+**"10 menit pasang, jalan offline tanpa server dengan Ed25519, terhubung ke webhook Midtrans/Xendit/Mayar/Stripe/Polar/Paddle/Creem (checkout langsung untuk Xendit/Mayar/Stripe), tanpa jebakan kuota API."**
 
 ---
 

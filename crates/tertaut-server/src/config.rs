@@ -15,6 +15,7 @@ pub struct Config {
     pub email_reply_to: Option<String>,
     pub server_api_key: Option<String>,
     pub platform_xendit_secret_key: Option<String>,
+    pub platform_xendit_webhook_token: Option<String>,
     pub google_client_id: Option<String>,
     pub google_client_secret: Option<String>,
     pub sandbox_mode: bool,
@@ -109,6 +110,10 @@ impl Config {
                 .filter(|s| !s.trim().is_empty()),
             platform_xendit_secret_key: env::var("PLATFORM_XENDIT_SECRET_KEY")
                 .or_else(|_| env::var("XENDIT_SECRET_KEY"))
+                .ok()
+                .filter(|s| !s.trim().is_empty()),
+            platform_xendit_webhook_token: env::var("PLATFORM_XENDIT_WEBHOOK_TOKEN")
+                .or_else(|_| env::var("XENDIT_WEBHOOK_VERIFICATION_TOKEN"))
                 .ok()
                 .filter(|s| !s.trim().is_empty()),
             google_client_id: env::var("GOOGLE_CLIENT_ID")

@@ -48,13 +48,10 @@ async function createReseller() {
 
 <template>
   <section class="space-y-4 p-4 lg:col-span-5 lg:p-6">
-    <div>
-      <h2 class="flex items-center gap-2 text-sm font-bold text-slate-950">
-        <AppIcon name="users" :size="15" />
-        <span>Tambah Mitra Reseller</span>
-      </h2>
-      <p class="mt-0.5 text-xs text-slate-600">Delegasikan kuota seat ke distributor eksternal.</p>
-    </div>
+    <h2 class="flex items-center gap-2 text-sm font-bold text-slate-950">
+      <AppIcon name="users" :size="15" />
+      <span>Tambah Mitra Reseller</span>
+    </h2>
     <form @submit.prevent="createReseller" class="space-y-3.5">
       <AppInput
         id="reseller-name"

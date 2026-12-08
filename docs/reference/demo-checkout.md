@@ -19,9 +19,9 @@ Endpoint publik pendukung halaman kasir:
 
 ---
 
-## 2. Pengujian Mode Sandbox (`SANDBOX_MODE=true`)
+## 2. Pengujian Mode Sandbox (`TERTAUT_SANDBOX_MODE=true`)
 
-Ketika server dijalankan dengan `SANDBOX_MODE=true`:
+Ketika server dijalankan dengan `TERTAUT_SANDBOX_MODE=true`:
 
 ### A. Simulasi Satu Klik dari Dashboard
 

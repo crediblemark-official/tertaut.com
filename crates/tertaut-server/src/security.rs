@@ -18,14 +18,22 @@ fn is_trusted_proxy_ip(ip: IpAddr) -> bool {
 pub fn resolve_client_ip(peer: Option<SocketAddr>, headers: &HeaderMap) -> Option<String> {
     let trusted_proxy = peer.map(|p| is_trusted_proxy_ip(p.ip())).unwrap_or(false);
     if trusted_proxy {
-        if let Some(cf) = headers.get("cf-connecting-ip").and_then(|v| v.to_str().ok()) {
+        if let Some(cf) = headers
+            .get("cf-connecting-ip")
+            .and_then(|v| v.to_str().ok())
+        {
             let trimmed = cf.trim();
             if !trimmed.is_empty() {
                 return Some(trimmed.to_string());
             }
         }
         if let Some(xff) = headers.get("x-forwarded-for").and_then(|v| v.to_str().ok()) {
-            if let Some(first) = xff.split(',').next().map(str::trim).filter(|s| !s.is_empty()) {
+            if let Some(first) = xff
+                .split(',')
+                .next()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            {
                 return Some(first.to_string());
             }
         }

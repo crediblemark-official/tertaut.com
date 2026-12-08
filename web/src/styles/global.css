@@ -95,4 +95,32 @@ pre {
   .wa-dialog-offset {
     box-shadow: 6px 6px 0 var(--wa-ink);
   }
+
+  .wa-badge-cut {
+    clip-path: polygon(0 0, calc(100% - 4px) 0, 100% 4px, 100% 100%, 0 100%);
+  }
+
+  .wa-btn-neo {
+    box-shadow: 2px 2px 0 var(--wa-ink);
+  }
+  .wa-btn-neo:active:not(:disabled) {
+    transform: translate(2px, 2px);
+    box-shadow: 0 0 0 var(--wa-ink);
+  }
+
+  .wa-btn-neo-dark {
+    box-shadow: 2px 2px 0 var(--wa-brand-accent);
+  }
+  .wa-btn-neo-dark:active:not(:disabled) {
+    transform: translate(2px, 2px);
+    box-shadow: 0 0 0 var(--wa-brand-accent);
+  }
+
+  .wa-btn-neo-danger {
+    box-shadow: 2px 2px 0 currentColor;
+  }
+  .wa-btn-neo-danger:active:not(:disabled) {
+    transform: translate(2px, 2px);
+    box-shadow: 0 0 0 currentColor;
+  }
 }

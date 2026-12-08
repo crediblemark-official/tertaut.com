@@ -9,11 +9,8 @@ use sqlx::Row;
 use uuid::Uuid;
 
 use crate::{
-    auth::AppAuthSchema,
-    error::AppError,
-    routes::products::resolve_builder_id,
-    services::billing_connectors::BillingProvider,
-    state::AppState,
+    auth::AppAuthSchema, error::AppError, routes::products::resolve_builder_id,
+    services::billing_connectors::BillingProvider, state::AppState,
 };
 
 #[derive(Deserialize)]

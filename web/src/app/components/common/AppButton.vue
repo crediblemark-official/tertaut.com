@@ -23,16 +23,16 @@ const props = withDefaults(
 const variantClasses = computed(() => {
   switch (props.variant) {
     case "accent":
-      return "bg-amber-500 text-slate-950 border-2 border-slate-950 wa-cta-offset hover:bg-amber-400 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none";
+      return "border-2 border-slate-950 bg-amber-400 text-slate-950 wa-btn-neo hover:bg-amber-300";
     case "secondary":
-      return "bg-surface text-slate-950 border-[1.5px] border-slate-950 hover:bg-slate-100 active:translate-x-[1px] active:translate-y-[1px]";
+      return "border-2 border-slate-950 bg-surface text-slate-950 wa-btn-neo hover:bg-slate-50";
     case "ghost":
-      return "bg-transparent text-slate-700 border-[1.5px] border-transparent hover:bg-slate-100 hover:border-slate-300 hover:text-slate-950";
+      return "bg-transparent text-slate-700 hover:bg-slate-100 hover:text-slate-950 active:scale-[0.98]";
     case "danger":
-      return "bg-surface text-rose-700 border-[1.5px] border-slate-950 hover:bg-rose-50 active:translate-x-[1px] active:translate-y-[1px]";
+      return "border-2 border-rose-700 bg-rose-50 text-rose-700 wa-btn-neo-danger hover:bg-rose-100";
     case "primary":
     default:
-      return "bg-slate-950 text-white border-2 border-slate-950 wa-cta-dark-offset hover:bg-slate-800 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none";
+      return "border-2 border-slate-950 bg-slate-950 text-white wa-btn-neo-dark hover:bg-slate-900";
   }
 });
 

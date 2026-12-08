@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from "vue";
 import { apiJson, extractApiError, formatCurrency } from "../../lib/api";
 import AppBadge from "../common/AppBadge.vue";
+import TelemetryStrip, { type TelemetryCell } from "../common/TelemetryStrip.vue";
 import AppButton from "../common/AppButton.vue";
 import EnterpriseReleasesTab from "./enterprise/EnterpriseReleasesTab.vue";
 import EnterpriseSsoTab from "./enterprise/EnterpriseSsoTab.vue";
@@ -127,34 +128,45 @@ onMounted(loadAll);
         <h3 class="text-sm font-bold text-slate-950">Ringkasan Metrik 30 Hari Terakhir</h3>
         <AppBadge tone="warning">BETA</AppBadge>
       </div>
-      <div
-        class="flex snap-x snap-mandatory overflow-x-auto divide-x divide-slate-200 border-y border-slate-200 sm:grid sm:grid-cols-4 sm:overflow-visible"
-      >
-        <div class="min-w-[55%] shrink-0 snap-start p-4 sm:min-w-0">
-          <div class="font-mono text-[11px] text-slate-600">MTR IDR (30h)</div>
-          <div class="mt-1 font-mono text-lg font-bold text-slate-950">
-            {{ formatCurrency(analytics?.mtrIdr30d ?? 0, "IDR") }}
-          </div>
-        </div>
-        <div class="min-w-[55%] shrink-0 snap-start p-4 sm:min-w-0">
-          <div class="font-mono text-[11px] text-slate-600">MTR USD (30h)</div>
-          <div class="mt-1 font-mono text-lg font-bold text-slate-950">
-            {{ formatCurrency(analytics?.mtrUsdCents30d ?? 0, "USD") }}
-          </div>
-        </div>
-        <div class="min-w-[55%] shrink-0 snap-start p-4 sm:min-w-0">
-          <div class="font-mono text-[11px] text-slate-600">Perangkat Aktif</div>
-          <div class="mt-1 font-mono text-lg font-bold text-slate-950">
-            {{ analytics?.activeActivations ?? 0 }}
-          </div>
-        </div>
-        <div class="min-w-[55%] shrink-0 snap-start p-4 sm:min-w-0">
-          <div class="font-mono text-[11px] text-slate-600">Lisensi Aktif</div>
-          <div class="mt-1 font-mono text-lg font-bold text-slate-950">
-            {{ analytics?.activeLicenses ?? 0 }}
-          </div>
-        </div>
-      </div>
+      <TelemetryStrip
+        bordered
+        :items="
+          [
+            {
+              id: 'mtr_idr',
+              idx: '01',
+              icon: 'activity',
+              label: 'MTR IDR (30h)',
+              value: formatCurrency(analytics?.mtrIdr30d ?? 0, 'IDR'),
+              sub: '// Metered IDR',
+            },
+            {
+              id: 'mtr_usd',
+              idx: '02',
+              icon: 'activity',
+              label: 'MTR USD (30h)',
+              value: formatCurrency(analytics?.mtrUsdCents30d ?? 0, 'USD'),
+              sub: '// Metered USD',
+            },
+            {
+              id: 'nodes',
+              idx: '03',
+              icon: 'terminal',
+              label: 'Perangkat Aktif',
+              value: String(analytics?.activeActivations ?? 0),
+              sub: '// Node terhubung',
+            },
+            {
+              id: 'licenses',
+              idx: '04',
+              icon: 'key',
+              label: 'Lisensi Aktif',
+              value: String(analytics?.activeLicenses ?? 0),
+              sub: '// Lease aktif',
+            },
+          ] satisfies TelemetryCell[]
+        "
+      />
     </div>
 
     <EnterpriseSsoTab

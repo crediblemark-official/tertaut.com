@@ -19,13 +19,24 @@ fn sign_payload(secret: &str, body: &[u8]) -> String {
     hex::encode(mac.finalize().into_bytes())
 }
 
+pub async fn run_retry_worker(db: PgPool, http: reqwest::Client) {
+    let mut ticker = tokio::time::interval(Duration::from_secs(60));
+    loop {
+        ticker.tick().await;
+        retry_pending_deliveries(db.clone(), http.clone()).await;
+    }
+}
+
 pub async fn retry_pending_deliveries(db: PgPool, http: reqwest::Client) {
     let Ok(rows) = sqlx::query(
         r#"
         SELECT d.id, d.webhook_id, d.app_id, d.event_type, d.payload, w.target_url, w.secret
         FROM outbound_webhook_deliveries d
         JOIN outbound_webhooks w ON w.id = d.webhook_id
-        WHERE d.status = 'PENDING' AND w.enabled = TRUE
+        WHERE d.status IN ('PENDING', 'FAILED')
+          AND d.attempts < 12
+          AND d.created_at > NOW() - INTERVAL '7 days'
+          AND w.enabled = TRUE
         ORDER BY d.created_at ASC
         LIMIT 100
         "#,
@@ -271,7 +282,7 @@ async fn update_delivery(
         r#"
         UPDATE outbound_webhook_deliveries
         SET status = $2,
-            attempts = $3,
+            attempts = outbound_webhook_deliveries.attempts + $3,
             response_code = $4,
             last_error = $5,
             delivered_at = $6

@@ -3,6 +3,7 @@ import { computed, ref } from "vue";
 import { apiJson, copyText, extractApiError, formatCurrency } from "../../lib/api";
 import AppIcon from "../AppIcon.vue";
 import AppButton from "../common/AppButton.vue";
+import TelemetryStrip, { type TelemetryCell } from "../common/TelemetryStrip.vue";
 import ProductCredentialsSection from "./overview/ProductCredentialsSection.vue";
 import ProductQuickstartSection from "./overview/ProductQuickstartSection.vue";
 
@@ -121,47 +122,47 @@ async function simulatePurchase() {
     <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-50 px-4 py-2.5 lg:px-6">
       <div class="flex flex-wrap items-center gap-3">
         <span class="font-mono text-xs font-extrabold text-slate-950">{{ appId }}</span>
-        <div
-          class="inline-flex border-[1.5px] border-slate-950 bg-surface font-mono text-[10px] font-bold"
-        >
+        <div class="inline-flex items-center gap-3 font-mono text-[11px] font-bold">
           <button
             type="button"
             @click="viewMode = 'live'"
-            class="min-h-[30px] border-r border-slate-950 px-2.5 transition"
+            class="inline-flex min-h-[30px] items-center gap-1.5 uppercase transition-colors"
             :class="
               viewMode === 'live'
-                ? 'bg-emerald-500 text-slate-950'
-                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-950'
+                ? 'text-slate-950 underline decoration-emerald-500 decoration-2 underline-offset-4'
+                : 'text-slate-500 hover:text-slate-950'
             "
           >
-            LIVE
+            <AppIcon name="zap" :size="13" />
+            <span>LIVE</span>
           </button>
           <button
             type="button"
             @click="viewMode = 'test'"
-            class="min-h-[30px] px-2.5 transition"
+            class="inline-flex min-h-[30px] items-center gap-1.5 uppercase transition-colors"
             :class="
               viewMode === 'test'
-                ? 'bg-amber-400 text-slate-950'
-                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-950'
+                ? 'text-slate-950 underline decoration-amber-500 decoration-2 underline-offset-4'
+                : 'text-slate-500 hover:text-slate-950'
             "
           >
-            MODE TEST
+            <AppIcon name="terminal" :size="13" />
+            <span>MODE TEST</span>
           </button>
         </div>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2">
-        <AppButton
+      <div class="flex flex-wrap items-center gap-4">
+        <button
           v-if="viewMode === 'test'"
-          variant="secondary"
-          size="sm"
-          :loading="simulating"
+          type="button"
+          :disabled="simulating"
           @click="simulatePurchase"
+          class="inline-flex min-h-[32px] items-center gap-1.5 text-xs font-semibold text-slate-700 transition hover:text-slate-950 disabled:opacity-50"
         >
           <AppIcon name="zap" :size="13" />
-          <span>Simulasi</span>
-        </AppButton>
+          <span>{{ simulating ? "Memproses..." : "Simulasi" }}</span>
+        </button>
         <a
           :href="
             viewMode === 'test'
@@ -169,55 +170,54 @@ async function simulatePurchase() {
               : `/pay/?app=${encodeURIComponent(appId)}`
           "
           target="_blank"
+          class="inline-flex min-h-[32px] items-center gap-1.5 text-xs font-bold text-slate-950 underline decoration-amber-500 decoration-2 underline-offset-4 transition hover:text-amber-700"
         >
-          <AppButton variant="accent" size="sm">
-            <span>{{ viewMode === "test" ? "Checkout Test" : "Checkout" }}</span>
-            <AppIcon name="arrow-right" :size="13" />
-          </AppButton>
+          <span>{{ viewMode === "test" ? "Checkout Test" : "Checkout" }}</span>
+          <AppIcon name="arrow-right" :size="13" />
         </a>
       </div>
     </div>
 
-    <div
-      class="flex snap-x snap-mandatory overflow-x-auto divide-x divide-slate-200 lg:grid lg:grid-cols-4 lg:overflow-visible"
-    >
-      <div class="min-w-[56%] shrink-0 snap-start p-4 sm:min-w-[40%] lg:min-w-0 lg:p-5">
-        <div class="font-mono text-[11px] font-bold uppercase tracking-wider text-slate-600">
-          Lisensi Aktif
-        </div>
-        <div class="mt-1.5 font-mono text-2xl font-extrabold tabular-nums text-slate-950">
-          {{ activeLicensesCount }}
-        </div>
-        <div class="mt-1 text-xs text-emerald-700">Siap verifikasi Ed25519</div>
-      </div>
-      <div class="min-w-[56%] shrink-0 snap-start p-4 sm:min-w-[40%] lg:min-w-0 lg:p-5">
-        <div class="font-mono text-[11px] font-bold uppercase tracking-wider text-slate-600">
-          Harga Default
-        </div>
-        <div class="mt-1.5 font-mono text-2xl font-extrabold tabular-nums text-slate-950">
-          {{ formatCurrency(priceCents ?? 299000, currency || "IDR") }}
-        </div>
-        <div class="mt-1 font-mono text-xs text-slate-600">{{ appType }}</div>
-      </div>
-      <div class="min-w-[56%] shrink-0 snap-start p-4 sm:min-w-[40%] lg:min-w-0 lg:p-5">
-        <div class="font-mono text-[11px] font-bold uppercase tracking-wider text-slate-600">
-          Konektor Aktif
-        </div>
-        <div class="mt-1.5 font-mono text-2xl font-extrabold tabular-nums text-slate-950">
-          {{ connectorsCount }}
-        </div>
-        <div class="mt-1 text-xs text-slate-600">Gateway Lokal &amp; Global</div>
-      </div>
-      <div class="min-w-[56%] shrink-0 snap-start p-4 sm:min-w-[40%] lg:min-w-0 lg:p-5">
-        <div class="font-mono text-[11px] font-bold uppercase tracking-wider text-slate-600">
-          Verifikasi Offline
-        </div>
-        <div class="mt-1.5 font-mono text-2xl font-extrabold tabular-nums text-emerald-700">
-          &lt;1 ms
-        </div>
-        <div class="mt-1 text-xs text-slate-600">Ed25519 Signed Lease</div>
-      </div>
-    </div>
+    <TelemetryStrip
+      :items="
+        [
+          {
+            id: 'licenses',
+            idx: '01',
+            icon: 'key',
+            label: 'Lisensi Aktif',
+            value: String(activeLicensesCount),
+            sub: '// Siap verifikasi Ed25519',
+            subClass: 'text-emerald-700',
+          },
+          {
+            id: 'price',
+            idx: '02',
+            icon: 'receipt',
+            label: 'Harga Default',
+            value: formatCurrency(priceCents ?? 299000, currency || 'IDR'),
+            sub: `// ${appType}`,
+          },
+          {
+            id: 'connectors',
+            idx: '03',
+            icon: 'plug',
+            label: 'Konektor Aktif',
+            value: String(connectorsCount),
+            sub: '// Gateway Lokal & Global',
+          },
+          {
+            id: 'offline',
+            idx: '04',
+            icon: 'shield',
+            label: 'Verifikasi Offline',
+            value: '<1 ms',
+            valueClass: 'text-emerald-700',
+            sub: '// Ed25519 Signed Lease',
+          },
+        ] satisfies TelemetryCell[]
+      "
+    />
 
     <ProductCredentialsSection
       :appId="appId"

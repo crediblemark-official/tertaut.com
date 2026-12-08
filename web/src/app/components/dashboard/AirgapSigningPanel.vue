@@ -80,15 +80,10 @@ async function copyResponseToken() {
     <!-- Left: Ed25519 Key & Rotation -->
     <section class="space-y-5 p-4 lg:col-span-5 lg:p-6">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 class="flex items-center gap-2 text-sm font-bold text-slate-950">
-            <AppIcon name="key" :size="15" />
-            <span>Ed25519 Signing Key</span>
-          </h2>
-          <p class="mt-0.5 text-xs text-slate-600">
-            Kunci verifikasi offline &lt;1 ms di sisi client.
-          </p>
-        </div>
+        <h2 class="flex items-center gap-2 text-sm font-bold text-slate-950">
+          <AppIcon name="key" :size="15" />
+          <span>Ed25519 Signing Key</span>
+        </h2>
         <AppBadge tone="success">ED25519 · OFFLINE</AppBadge>
       </div>
 
@@ -97,7 +92,10 @@ async function copyResponseToken() {
           <span class="font-mono text-[11px] font-bold uppercase tracking-wider text-slate-600">
             Public Key (Base64)
           </span>
-          <AppButton variant="secondary" size="sm" @click="copyPubKey">Salin</AppButton>
+          <AppButton variant="ghost" size="sm" @click="copyPubKey">
+            <AppIcon name="copy" :size="13" />
+            <span>Salin</span>
+          </AppButton>
         </div>
         <div class="rounded-none border border-slate-200 bg-slate-50 p-3">
           <code
@@ -142,13 +140,10 @@ async function copyResponseToken() {
     <!-- Right: Air-Gapped Challenge-Response -->
     <section class="space-y-4 p-4 lg:col-span-7 lg:p-6">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 class="flex items-center gap-2 text-sm font-bold text-slate-950">
-            <AppIcon name="shield" :size="15" />
-            <span>Air-Gapped Activation Exchange</span>
-          </h2>
-          <p class="mt-0.5 text-xs text-slate-600">Aktivasi lingkungan tanpa internet.</p>
-        </div>
+        <h2 class="flex items-center gap-2 text-sm font-bold text-slate-950">
+          <AppIcon name="shield" :size="15" />
+          <span>Air-Gapped Activation Exchange</span>
+        </h2>
         <AppBadge tone="warning">TAUT-REQ &rarr; TAUT-RES</AppBadge>
       </div>
 

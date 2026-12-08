@@ -15,8 +15,7 @@ use crate::{
     error::AppError,
     routes::products::{assert_product_owner, resolve_builder_id},
     services::{
-        outbound_webhooks::deliver_single_webhook_test,
-        package_proxy::validate_safe_external_url,
+        outbound_webhooks::deliver_single_webhook_test, package_proxy::validate_safe_external_url,
     },
     state::AppState,
 };

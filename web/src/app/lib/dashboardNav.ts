@@ -20,25 +20,25 @@ export const WS_NAV_ITEMS: NavItem<WsTab>[] = [
 ];
 
 export const LICENSE_SUB_TABS: NavItem<LicenseSubTab>[] = [
-  { id: "keys", label: "Kunci & Perangkat" },
-  { id: "airgap", label: "Air-Gap & Signing Key" },
-  { id: "metering", label: "Metering & Kredit", badge: "BETA" },
-  { id: "resellers", label: "Reseller & Seat" },
+  { id: "keys", label: "Kunci & Perangkat", icon: "key" },
+  { id: "airgap", label: "Air-Gap & Signing Key", icon: "shield" },
+  { id: "metering", label: "Metering & Kredit", icon: "activity", badge: "BETA" },
+  { id: "resellers", label: "Reseller & Seat", icon: "users" },
 ];
 
 export const DIST_SUB_TABS: NavItem<DistSubTab>[] = [
-  { id: "billing", label: "Payment Webhook" },
-  { id: "outbound", label: "Outbound Webhook", badge: "BETA" },
-  { id: "proxy", label: "Package Proxy" },
-  { id: "releases", label: "Releases & Updater", badge: "BETA" },
+  { id: "billing", label: "Payment Webhook", icon: "receipt" },
+  { id: "outbound", label: "Outbound Webhook", icon: "zap", badge: "BETA" },
+  { id: "proxy", label: "Package Proxy", icon: "layers" },
+  { id: "releases", label: "Releases & Updater", icon: "terminal", badge: "BETA" },
 ];
 
 export const SETTINGS_SUB_TABS: NavItem<SettingsSubTab>[] = [
-  { id: "general", label: "Umum & Harga Default" },
-  { id: "import", label: "Impor / Migrator" },
-  { id: "domains", label: "Custom Domain" },
-  { id: "audit", label: "Audit Log" },
-  { id: "sso", label: "SAML & SCIM", badge: "LAB" },
+  { id: "general", label: "Umum & Harga Default", icon: "sliders" },
+  { id: "import", label: "Impor / Migrator", icon: "refresh" },
+  { id: "domains", label: "Custom Domain", icon: "globe" },
+  { id: "audit", label: "Audit Log", icon: "terminal" },
+  { id: "sso", label: "SAML & SCIM", icon: "shield", badge: "LAB" },
 ];
 
 export const PLAN_LABEL_MAP: Record<string, string> = {

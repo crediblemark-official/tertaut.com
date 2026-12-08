@@ -6,6 +6,7 @@ import {
   type QuickstartLang,
 } from "../../../lib/quickstartSnippets";
 import AppButton from "../../common/AppButton.vue";
+import AppIcon from "../../AppIcon.vue";
 
 const props = defineProps<{
   origin: string;
@@ -33,34 +34,40 @@ const code = computed(() =>
 </script>
 
 <template>
-  <div class="space-y-3 px-4 py-6 lg:px-6">
-    <div class="flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <h2 class="text-sm font-bold text-slate-950">Quickstart &amp; Integrasi SDK</h2>
-        <p class="text-xs text-slate-600">
-          Aktivasi online di <code class="font-mono">/v1/licenses/activate</code> lalu verifikasi
-          Ed25519 offline.
-        </p>
-      </div>
+  <div class="space-y-3 px-4 py-5 lg:px-6">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h2
+        class="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-slate-950"
+      >
+        <AppIcon name="terminal" :size="14" />
+        <span>Quickstart &amp; Integrasi SDK</span>
+      </h2>
       <AppButton
-        variant="secondary"
+        variant="ghost"
         size="sm"
         @click="emit('copy', code, `Snippet ${activeTabMeta.label}`)"
       >
-        Salin
+        <AppIcon name="copy" :size="13" />
+        <span>Salin</span>
       </AppButton>
     </div>
-    <div class="flex snap-x snap-mandatory gap-1.5 overflow-x-auto pb-1">
-      <AppButton
+    <div
+      class="flex snap-x snap-mandatory items-center gap-4 overflow-x-auto border-b border-slate-200"
+    >
+      <button
         v-for="tab in QUICKSTART_TABS"
         :key="tab.id"
-        :variant="activeLang === tab.id ? 'accent' : 'secondary'"
-        size="sm"
-        class="shrink-0 snap-start"
+        type="button"
         @click="activeLang = tab.id"
+        :class="
+          activeLang === tab.id
+            ? 'font-extrabold text-slate-950 underline decoration-amber-500 decoration-2 underline-offset-4'
+            : 'font-medium text-slate-600 hover:text-slate-950'
+        "
+        class="inline-flex min-h-[36px] shrink-0 snap-start items-center text-xs transition-colors"
       >
         {{ tab.label }}
-      </AppButton>
+      </button>
     </div>
     <div class="overflow-hidden rounded-none border border-2 border-slate-950 bg-slate-950">
       <div

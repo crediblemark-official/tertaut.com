@@ -176,12 +176,107 @@ pub async fn handle_verify_domain(
         ));
     }
 
+    async fn provision_custom_domain_tls(
+        http: &reqwest::Client,
+        domain: &str,
+        upstream_url: &str,
+    ) -> (bool, &'static str, Option<String>) {
+        if let Ok(caddy_admin) = std::env::var("CADDY_ADMIN_URL")
+            && !caddy_admin.trim().is_empty()
+        {
+            let endpoint = format!(
+                "{}/config/apps/http/servers/srv0/routes",
+                caddy_admin.trim().trim_end_matches('/')
+            );
+            let dial = upstream_url
+                .trim_start_matches("https://")
+                .trim_start_matches("http://")
+                .trim_end_matches('/');
+            let route_cfg = json!({
+                "@id": format!("tertaut_domain_{domain}"),
+                "match": [{ "host": [domain] }],
+                "handle": [{
+                    "handler": "reverse_proxy",
+                    "upstreams": [{ "dial": dial }]
+                }],
+                "terminal": true
+            });
+            match http.post(&endpoint).json(&route_cfg).send().await {
+                Ok(resp) if resp.status().is_success() => {
+                    return (true, "caddy_admin", None);
+                }
+                Ok(resp) => {
+                    return (
+                        false,
+                        "caddy_admin",
+                        Some(format!("Caddy Admin API HTTP {}", resp.status())),
+                    );
+                }
+                Err(e) => {
+                    return (false, "caddy_admin", Some(e.to_string()));
+                }
+            }
+        }
+
+        if let (Ok(zone_id), Ok(cf_token)) = (
+            std::env::var("CLOUDFLARE_ZONE_ID"),
+            std::env::var("CLOUDFLARE_API_TOKEN"),
+        ) && !zone_id.trim().is_empty()
+            && !cf_token.trim().is_empty()
+        {
+            let endpoint = format!(
+                "https://api.cloudflare.com/client/v4/zones/{}/custom_hostnames",
+                zone_id.trim()
+            );
+            let body = json!({
+                "hostname": domain,
+                "ssl": { "method": "txt", "type": "dv" }
+            });
+            match http
+                .post(&endpoint)
+                .bearer_auth(cf_token.trim())
+                .json(&body)
+                .send()
+                .await
+            {
+                Ok(resp) if resp.status().is_success() => {
+                    return (true, "cloudflare_saas", None);
+                }
+                Ok(resp) => {
+                    return (
+                        false,
+                        "cloudflare_saas",
+                        Some(format!(
+                            "Cloudflare Custom Hostnames HTTP {}",
+                            resp.status()
+                        )),
+                    );
+                }
+                Err(e) => {
+                    return (false, "cloudflare_saas", Some(e.to_string()));
+                }
+            }
+        }
+
+        (false, "manual_reverse_proxy", None)
+    }
+
     sqlx::query("UPDATE custom_domains SET verified = TRUE WHERE id = $1")
         .bind(&domain_id)
         .execute(&state.db)
         .await?;
 
-    Ok(Json(json!({ "verified": true, "domain": domain })))
+    let upstream = state.config.better_auth_url.trim_end_matches('/');
+    let (tls_provisioned, provisioning_provider, provisioning_error) =
+        provision_custom_domain_tls(&state.http, &domain, upstream).await;
+
+    Ok(Json(json!({
+        "verified": true,
+        "domain": domain,
+        "tlsProvisioned": tls_provisioned,
+        "provisioningMode": provisioning_provider,
+        "provisioningError": provisioning_error,
+    })))
 }
 
 pub async fn handle_domain_proxy_config(
@@ -218,6 +313,8 @@ pub async fn handle_domain_proxy_config(
 
     Ok(Json(json!({
         "status": "BETA",
+        "provisioningMode": "manual_reverse_proxy",
+        "tlsNote": "Konfigurasi reverse proxy (Caddy/Nginx) dan terminasi TLS dikelola oleh operator pada edge atau load-balancer Anda.",
         "domain": domain,
         "verified": verified,
         "caddyfile": caddyfile,

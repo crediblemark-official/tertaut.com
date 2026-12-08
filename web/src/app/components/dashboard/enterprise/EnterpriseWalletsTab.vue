@@ -46,10 +46,7 @@ async function adjustWallet(op: "topup" | "debit") {
   <div class="grid divide-y divide-slate-200 bg-surface lg:grid-cols-12 lg:divide-x lg:divide-y-0">
     <div class="space-y-4 p-4 lg:col-span-5 lg:p-6">
       <div class="flex items-center justify-between gap-2">
-        <div>
-          <h3 class="text-sm font-bold text-slate-950">Top-up / Debit Kredit</h3>
-          <p class="text-xs text-slate-600">Kelola saldo kredit prabayar pelanggan.</p>
-        </div>
+        <h3 class="text-sm font-bold text-slate-950">Top-up / Debit Kredit</h3>
         <AppBadge tone="warning">BETA</AppBadge>
       </div>
       <AppInput
@@ -76,12 +73,9 @@ async function adjustWallet(op: "topup" | "debit") {
 
     <div class="space-y-4 p-4 lg:col-span-7 lg:p-6">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h3 class="text-sm font-bold text-slate-950">
-            Saldo Kredit Pelanggan ({{ wallets.length }})
-          </h3>
-          <p class="text-xs text-slate-600">Saldo prabayar aktif untuk fitur AI atau kuota API.</p>
-        </div>
+        <h3 class="text-sm font-bold text-slate-950">
+          Saldo Kredit Pelanggan ({{ wallets.length }})
+        </h3>
         <AppBadge tone="warning">
           {{ wallets.reduce((sum, w) => sum + Number(w.balanceCredits || 0), 0) }} total credits
         </AppBadge>

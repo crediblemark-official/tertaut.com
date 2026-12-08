@@ -133,7 +133,12 @@ pub async fn process_provider_webhook(
         let license_key = if is_test {
             format!("TT-TEST-{}-{}", &raw_uuid[0..4], &raw_uuid[4..8])
         } else {
-            format!("TT-{}-{}-{}", &raw_uuid[0..4], &raw_uuid[4..8], &raw_uuid[8..12])
+            format!(
+                "TT-{}-{}-{}",
+                &raw_uuid[0..4],
+                &raw_uuid[4..8],
+                &raw_uuid[8..12]
+            )
         };
 
         sqlx::query(
@@ -174,7 +179,16 @@ pub async fn process_provider_webhook(
         }
 
         record_ledger_entry(
-            db, app_id, provider, event_type, &email, &payload, &license_key, 1, external_event_id, is_test,
+            db,
+            app_id,
+            provider,
+            event_type,
+            &email,
+            &payload,
+            &license_key,
+            1,
+            external_event_id,
+            is_test,
         )
         .await?;
 
@@ -231,7 +245,16 @@ pub async fn process_provider_webhook(
                 let lic_id: String = r.get("id");
                 let key: String = r.get("license_key");
                 record_ledger_entry(
-                    db, app_id, provider, event_type, email, &payload, &key, -1, external_event_id, is_test,
+                    db,
+                    app_id,
+                    provider,
+                    event_type,
+                    email,
+                    &payload,
+                    &key,
+                    -1,
+                    external_event_id,
+                    is_test,
                 )
                 .await?;
                 let _ = record_audit_log(

@@ -125,6 +125,8 @@ pub struct ResellerIssueReq {
     app_id: String,
     customer_email: String,
     max_seats: Option<i32>,
+    gross_amount_cents: Option<i64>,
+    currency: Option<String>,
 }
 
 pub async fn handle_reseller_issue(
@@ -211,6 +213,63 @@ pub async fn handle_reseller_issue(
     )
     .await?;
 
+    let (gross_amount_cents, currency) = if let Some(gross) = req.gross_amount_cents {
+        (
+            gross.max(0),
+            req.currency
+                .as_deref()
+                .map(|c| c.trim().to_ascii_uppercase())
+                .filter(|c| !c.is_empty())
+                .unwrap_or_else(|| "IDR".to_string()),
+        )
+    } else {
+        let price_row = sqlx::query(
+            "SELECT amount_idr, amount_usd_cents FROM product_prices WHERE app_id = $1 AND active = TRUE ORDER BY sort_order ASC LIMIT 1",
+        )
+        .bind(&req.app_id)
+        .fetch_optional(&state.db)
+        .await?;
+        if let Some(pr) = price_row {
+            let idr: i64 = pr.get("amount_idr");
+            let usd: i64 = pr.get("amount_usd_cents");
+            if idr > 0 {
+                (idr.saturating_mul(i64::from(seats)), "IDR".to_string())
+            } else {
+                (usd.saturating_mul(i64::from(seats)), "USD".to_string())
+            }
+        } else {
+            (0, "IDR".to_string())
+        }
+    };
+
+    let commission_amount_cents =
+        gross_amount_cents.saturating_mul(i64::from(commission_bps)) / 10_000;
+    let license_key = issued
+        .get("licenseKey")
+        .and_then(|v| v.as_str())
+        .map(str::to_string);
+
+    sqlx::query(
+        r#"
+        INSERT INTO reseller_commission_entries
+            (id, reseller_id, parent_builder_id, app_id, customer_email, seats, gross_amount_cents, commission_bps, commission_amount_cents, currency, entry_type, status, reference_id)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'EARNED', 'ACCRUED', $11)
+        "#,
+    )
+    .bind(Uuid::now_v7())
+    .bind(&reseller_id)
+    .bind(builder_id)
+    .bind(&req.app_id)
+    .bind(req.customer_email.trim())
+    .bind(seats)
+    .bind(gross_amount_cents)
+    .bind(commission_bps)
+    .bind(commission_amount_cents)
+    .bind(&currency)
+    .bind(license_key.as_deref())
+    .execute(&state.db)
+    .await?;
+
     let _ = crate::services::audit::record_audit_log(
         &state.db,
         "reseller",
@@ -219,7 +278,14 @@ pub async fn handle_reseller_issue(
         "reseller.issue",
         "license",
         &req.customer_email,
-        json!({ "seats": seats, "usedSeats": updated.get::<i32, _>("used_seats"), "commissionBps": commission_bps }),
+        json!({
+            "seats": seats,
+            "usedSeats": updated.get::<i32, _>("used_seats"),
+            "commissionBps": commission_bps,
+            "grossAmountCents": gross_amount_cents,
+            "commissionAmountCents": commission_amount_cents,
+            "currency": currency,
+        }),
     )
     .await;
 
@@ -228,6 +294,9 @@ pub async fn handle_reseller_issue(
         "usedSeats": updated.get::<i32, _>("used_seats"),
         "allocatedSeats": updated.get::<i32, _>("allocated_seats"),
         "commissionBps": commission_bps,
+        "grossAmountCents": gross_amount_cents,
+        "commissionAmountCents": commission_amount_cents,
+        "currency": currency,
         "license": issued,
     })))
 }
@@ -298,5 +367,216 @@ pub async fn handle_reseller_me(
             "commissionBps": r.get::<i32, _>("commission_bps"),
         },
         "products": product_list,
+    })))
+}
+
+async fn fetch_commission_ledger(db: &sqlx::PgPool, reseller_id: &str) -> Result<Value, AppError> {
+    let totals = sqlx::query(
+        r#"
+        SELECT
+            COALESCE(SUM(CASE WHEN entry_type = 'EARNED' AND status != 'CANCELLED' THEN commission_amount_cents ELSE 0 END), 0)::BIGINT AS earned,
+            COALESCE(SUM(CASE WHEN entry_type = 'PAYOUT' AND status = 'PAID' THEN ABS(commission_amount_cents) ELSE 0 END), 0)::BIGINT AS paid
+        FROM reseller_commission_entries
+        WHERE reseller_id = $1
+        "#,
+    )
+    .bind(reseller_id)
+    .fetch_one(db)
+    .await?;
+
+    let earned: i64 = totals.get("earned");
+    let paid: i64 = totals.get("paid");
+    let available = earned.saturating_sub(paid);
+
+    let rows = sqlx::query(
+        r#"
+        SELECT id, app_id, customer_email, seats, gross_amount_cents, commission_bps, commission_amount_cents, currency, entry_type, status, reference_id, created_at
+        FROM reseller_commission_entries
+        WHERE reseller_id = $1
+        ORDER BY created_at DESC
+        LIMIT 100
+        "#,
+    )
+    .bind(reseller_id)
+    .fetch_all(db)
+    .await?;
+
+    let entries: Vec<Value> = rows
+        .into_iter()
+        .map(|r| {
+            json!({
+                "id": r.get::<Uuid, _>("id"),
+                "appId": r.get::<String, _>("app_id"),
+                "customerEmail": r.get::<String, _>("customer_email"),
+                "seats": r.get::<i32, _>("seats"),
+                "grossAmountCents": r.get::<i64, _>("gross_amount_cents"),
+                "commissionBps": r.get::<i32, _>("commission_bps"),
+                "commissionAmountCents": r.get::<i64, _>("commission_amount_cents"),
+                "currency": r.get::<String, _>("currency"),
+                "entryType": r.get::<String, _>("entry_type"),
+                "status": r.get::<String, _>("status"),
+                "referenceId": r.get::<Option<String>, _>("reference_id"),
+                "createdAt": r.get::<chrono::DateTime<chrono::Utc>, _>("created_at"),
+            })
+        })
+        .collect();
+
+    Ok(json!({
+        "resellerId": reseller_id,
+        "summary": {
+            "totalEarnedCents": earned,
+            "totalPaidCents": paid,
+            "availableBalanceCents": available,
+        },
+        "entries": entries,
+    }))
+}
+
+pub async fn handle_list_reseller_commissions(
+    session: CurrentSession<AppAuthSchema>,
+    State(state): State<AppState>,
+    Path(reseller_id): Path<String>,
+) -> Result<Json<Value>, AppError> {
+    let builder_id = resolve_builder_id(&state.db, &session).await?;
+    let exists: Option<String> = sqlx::query_scalar(
+        "SELECT id FROM reseller_orgs WHERE id = $1 AND parent_builder_id = $2 LIMIT 1",
+    )
+    .bind(&reseller_id)
+    .bind(builder_id)
+    .fetch_optional(&state.db)
+    .await?;
+    if exists.is_none() {
+        return Err(AppError::NotFound("reseller tidak ditemukan".into()));
+    }
+    Ok(Json(
+        fetch_commission_ledger(&state.db, &reseller_id).await?,
+    ))
+}
+
+pub async fn handle_reseller_me_commissions(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<Value>, AppError> {
+    let raw_key = extract_reseller_key(&headers)
+        .ok_or_else(|| AppError::Unauthorized("x-tertaut-reseller-key diperlukan".into()))?;
+    let key_hash = hex::encode(Sha256::digest(raw_key.as_bytes()));
+    let reseller_id: String = sqlx::query_scalar(
+        "SELECT id FROM reseller_orgs WHERE api_key_hash = $1 AND active = TRUE LIMIT 1",
+    )
+    .bind(&key_hash)
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or_else(|| AppError::Unauthorized("reseller API key tidak valid atau nonaktif".into()))?;
+    Ok(Json(
+        fetch_commission_ledger(&state.db, &reseller_id).await?,
+    ))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ResellerCommissionPayoutReq {
+    amount_cents: i64,
+    currency: Option<String>,
+    reference: Option<String>,
+}
+
+pub async fn handle_pay_reseller_commission(
+    session: CurrentSession<AppAuthSchema>,
+    State(state): State<AppState>,
+    Path(reseller_id): Path<String>,
+    Json(req): Json<ResellerCommissionPayoutReq>,
+) -> Result<Json<Value>, AppError> {
+    if req.amount_cents <= 0 {
+        return Err(AppError::BadRequest("amountCents harus > 0".into()));
+    }
+    let builder_id = resolve_builder_id(&state.db, &session).await?;
+    let mut tx = state.db.begin().await?;
+
+    let row = sqlx::query(
+        "SELECT id, contact_email, commission_bps FROM reseller_orgs WHERE id = $1 AND parent_builder_id = $2 FOR UPDATE",
+    )
+    .bind(&reseller_id)
+    .bind(builder_id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or_else(|| AppError::NotFound("reseller tidak ditemukan".into()))?;
+
+    let contact_email: String = row.get("contact_email");
+    let commission_bps: i32 = row.get("commission_bps");
+
+    let totals = sqlx::query(
+        r#"
+        SELECT
+            COALESCE(SUM(CASE WHEN entry_type = 'EARNED' AND status != 'CANCELLED' THEN commission_amount_cents ELSE 0 END), 0)::BIGINT AS earned,
+            COALESCE(SUM(CASE WHEN entry_type = 'PAYOUT' AND status = 'PAID' THEN ABS(commission_amount_cents) ELSE 0 END), 0)::BIGINT AS paid
+        FROM reseller_commission_entries
+        WHERE reseller_id = $1
+        "#,
+    )
+    .bind(&reseller_id)
+    .fetch_one(&mut *tx)
+    .await?;
+
+    let available = totals
+        .get::<i64, _>("earned")
+        .saturating_sub(totals.get::<i64, _>("paid"));
+    if req.amount_cents > available {
+        return Err(AppError::Conflict(format!(
+            "saldo komisi tidak mencukupi: tersedia {available}, diminta {}",
+            req.amount_cents
+        )));
+    }
+
+    let entry_id = Uuid::now_v7();
+    let currency = req
+        .currency
+        .as_deref()
+        .map(|c| c.trim().to_ascii_uppercase())
+        .filter(|c| !c.is_empty())
+        .unwrap_or_else(|| "IDR".to_string());
+
+    sqlx::query(
+        r#"
+        INSERT INTO reseller_commission_entries
+            (id, reseller_id, parent_builder_id, app_id, customer_email, seats, gross_amount_cents, commission_bps, commission_amount_cents, currency, entry_type, status, reference_id)
+        VALUES ($1, $2, $3, 'reseller_payout', $4, 0, 0, $5, $6, $7, 'PAYOUT', 'PAID', $8)
+        "#,
+    )
+    .bind(entry_id)
+    .bind(&reseller_id)
+    .bind(builder_id)
+    .bind(&contact_email)
+    .bind(commission_bps)
+    .bind(-req.amount_cents)
+    .bind(&currency)
+    .bind(req.reference.as_deref())
+    .execute(&mut *tx)
+    .await?;
+
+    tx.commit().await?;
+
+    let _ = crate::services::audit::record_audit_log(
+        &state.db,
+        "builder",
+        &builder_id.to_string(),
+        None,
+        "reseller.commission_payout",
+        "reseller_org",
+        &reseller_id,
+        json!({
+            "entryId": entry_id,
+            "amountCents": req.amount_cents,
+            "currency": currency,
+            "reference": req.reference,
+        }),
+    )
+    .await;
+
+    Ok(Json(json!({
+        "ok": true,
+        "entryId": entry_id,
+        "resellerId": reseller_id,
+        "paidAmountCents": req.amount_cents,
+        "remainingBalanceCents": available - req.amount_cents,
     })))
 }

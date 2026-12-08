@@ -5,11 +5,7 @@ use sqlx::Row;
 use uuid::Uuid;
 
 use super::checkout_quote::resolve_checkout_quote;
-use crate::{
-    error::AppError,
-    services::billing_connectors::constant_time_eq,
-    state::AppState,
-};
+use crate::{error::AppError, services::billing_connectors::constant_time_eq, state::AppState};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -60,8 +56,8 @@ pub async fn handle_create_checkout_session(
         .and_then(|v| v.strip_prefix("Bearer "))
         .map(str::trim)
         .unwrap_or("");
-    let bearer_is_live = !bearer.is_empty()
-        && constant_time_eq(quote.project_api_key.as_bytes(), bearer.as_bytes());
+    let bearer_is_live =
+        !bearer.is_empty() && constant_time_eq(quote.project_api_key.as_bytes(), bearer.as_bytes());
     let bearer_is_test = !bearer.is_empty()
         && !quote.project_test_api_key.is_empty()
         && constant_time_eq(quote.project_test_api_key.as_bytes(), bearer.as_bytes());

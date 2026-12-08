@@ -232,10 +232,19 @@ pub async fn pull_and_import_legacy_licenses(
                 .get("user_email")
                 .or_else(|| attrs.get("customer_email"))
                 .or_else(|| attrs.get("email"))
+                .or_else(|| attrs.pointer("/owner/email"))
+                .or_else(|| attrs.pointer("/customer/email"))
                 .and_then(|v| v.as_str())
-                .map(|s| s.trim().to_string())
-                .filter(|s| !s.is_empty())
-                .unwrap_or_else(|| format!("migrated+{}@tertaut.local", req.source.as_str()));
+                .map(|s| s.trim().to_ascii_lowercase())
+                .filter(|s| !s.is_empty() && s.contains('@'));
+            let Some(email) = email else {
+                tracing::warn!(
+                    source = req.source.as_str(),
+                    license_key = %key,
+                    "skipping migrated license without valid customer email"
+                );
+                continue;
+            };
             let status = attrs
                 .get("status")
                 .and_then(|v| v.as_str())

@@ -101,7 +101,6 @@ async function deleteConnector(provider: string) {
           <option value="mayar">Mayar.id (Lokal ID — Indie tanpa PT/CV)</option>
           <option value="xendit">Xendit (Lokal ID — PT/CV)</option>
           <option value="midtrans">Midtrans (Lokal ID — PT/CV)</option>
-          <option value="duitku">Duitku (Lokal ID)</option>
           <option value="polar">Polar.sh (Global MoR — USD/EUR)</option>
           <option value="creem">Creem.io (Global MoR — USD/EUR)</option>
           <option value="paddle">Paddle (Global MoR — USD/EUR)</option>

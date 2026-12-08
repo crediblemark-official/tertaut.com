@@ -5,10 +5,7 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::{
-    auth::AppAuthSchema,
-    error::AppError,
-    routes::products::resolve_builder_id,
-    state::AppState,
+    auth::AppAuthSchema, error::AppError, routes::products::resolve_builder_id, state::AppState,
 };
 
 #[derive(Deserialize)]
@@ -193,7 +190,12 @@ pub async fn handle_create_account_plan_checkout(
             "failure_redirect_url": format!("{base_url}/dashboard?plan_failed=1"),
         });
         if xendit_channel == "ID_OVO" {
-            let mut phone = req.phone_number.as_deref().unwrap_or("+6281234567890").trim().to_string();
+            let mut phone = req
+                .phone_number
+                .as_deref()
+                .unwrap_or("+6281234567890")
+                .trim()
+                .to_string();
             if phone.starts_with('0') {
                 phone = format!("+62{}", &phone[1..]);
             }
@@ -221,12 +223,16 @@ pub async fn handle_create_account_plan_checkout(
             }))
             .send()
             .await
-            .map_err(|e| AppError::Internal(anyhow::anyhow!("Xendit ewallet request failed: {e}")))?;
+            .map_err(|e| {
+                AppError::Internal(anyhow::anyhow!("Xendit ewallet request failed: {e}"))
+            })?;
 
         if !resp.status().is_success() {
             let status = resp.status();
             let text = resp.text().await.unwrap_or_default();
-            return Err(AppError::BadRequest(format!("Xendit ewallet error {status}: {text}")));
+            return Err(AppError::BadRequest(format!(
+                "Xendit ewallet error {status}: {text}"
+            )));
         }
         let body: Value = resp
             .json()
@@ -262,7 +268,11 @@ pub async fn handle_create_account_plan_checkout(
             .unwrap_or("ALFAMART")
             .trim()
             .to_ascii_uppercase();
-        let retail_name = if outlet == "INDOMARET" { "INDOMARET" } else { "ALFAMART" };
+        let retail_name = if outlet == "INDOMARET" {
+            "INDOMARET"
+        } else {
+            "ALFAMART"
+        };
         let resp = state
             .http
             .post("https://api.xendit.co/fixed_payment_code")
@@ -281,7 +291,9 @@ pub async fn handle_create_account_plan_checkout(
         if !resp.status().is_success() {
             let status = resp.status();
             let text = resp.text().await.unwrap_or_default();
-            return Err(AppError::BadRequest(format!("Xendit OTC error {status}: {text}")));
+            return Err(AppError::BadRequest(format!(
+                "Xendit OTC error {status}: {text}"
+            )));
         }
         let body: Value = resp
             .json()

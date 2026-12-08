@@ -6,7 +6,7 @@ Dokumentasi Arsitektur, Kriptografi Lisensi, Struktur Dashboard, Alur Komersial,
 
 Tertaut adalah platform **Unified Licensing, Entitlement & MoR (Merchant of Record) Connector** yang dibangun di atas tiga lapisan modular:
 
-- **Lapisan Komersial (Hosted Checkout, Multi-Plan & Payment Connector):** Halaman kasir `/pay/?app={app_id}`, paket harga & kupon diskon, settlement ledger, payout, serta webhook pembayaran lokal (`mayar`, `xendit`, `midtrans`, `duitku`) dan MoR global (`stripe`, `polar`, `paddle`, `creem`).
+- **Lapisan Komersial (Hosted Checkout, Multi-Plan & Payment Connector):** Halaman kasir `/pay/?app={app_id}`, paket harga & kupon diskon, settlement ledger, payout, serta webhook pembayaran lokal (`mayar`, `xendit`, `midtrans`) dan MoR global (`stripe`, `polar`, `paddle`, `creem`). Pembuatan sesi checkout langsung dari server mendukung `xendit`, `mayar`, dan `stripe`.
 - **Lapisan Inti (Tertaut Core & Ed25519 Signer):** Pengelolaan lisensi, batas perangkat HWID/domain, floating seat, air-gap, prepaid credit wallet, pembaruan versi (Releases & Updater), outbound webhook HMAC, dan engine kriptografi Ed25519.
 - **Lapisan Klien (SDK Multi-Bahasa & Package Proxy):** Pustaka ringan untuk TypeScript/JS, Rust/Tauri, Python, JVM/Android, Go, C#/.NET, Swift, C++17, serta proxy paket privat (`npm`, `Composer`, `Cargo`, `Docker`, `GitHub`).
 
@@ -37,13 +37,13 @@ Tertaut adalah platform **Unified Licensing, Entitlement & MoR (Merchant of Reco
    - _Reseller & Seat_ (alokasi kuota seat reseller B2B)
 3. **Harga & Kupon:** Manajemen paket harga bertingkat (`product_prices`) dan kupon diskon (`product_coupons`) untuk Hosted Checkout.
 4. **Distribusi & Webhook:**
-   - _Payment Webhook_ (konektor Mayar, Xendit, Midtrans, Duitku, Stripe, Polar, Paddle, Creem)
+   - _Payment Webhook_ (konektor Mayar, Xendit, Midtrans, Stripe, Polar, Paddle, Creem)
    - _Outbound Webhook_ (`BETA` — kirim event HMAC ke server Anda, lengkap dengan delivery log & tombol uji coba)
    - _Package Proxy_ (`npm`, `Composer`, `Cargo`, `Docker`, `GitHub`)
    - _Releases & Updater_ (`BETA` — kelola versi rilis dan proteksi update berdasarkan masa maintenance lisensi)
 5. **Pengaturan:**
    - _Umum & Harga Default_ (ubah nama, harga default, tipe aplikasi, atau hapus produk)
-   - _Impor / Migrator_ (impor lisensi legacy via JSON/CSV atau tarik dari Keygen/Gumroad/LemonSqueezy)
+   - _Impor / Migrator_ (impor lisensi legacy via JSON/CSV atau tarik dari Keygen/Polar/LemonSqueezy)
    - _Custom Domain_ (daftarkan domain portal/checkout kustom & verifikasi DNS TXT)
    - _Audit Log_ (riwayat aktivitas & verifikasi hash-chain)
    - _SAML & SCIM_ (`LAB` — metadata SP SAML 2.0 & bearer token SCIM)

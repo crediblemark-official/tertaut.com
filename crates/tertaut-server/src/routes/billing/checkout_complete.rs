@@ -160,7 +160,22 @@ pub async fn handle_hosted_checkout_complete(
             .await;
         }
 
-        let _ = send_license_delivery_email(&state.http, &state.config, &email, app_id, key).await;
+        if let Err(err) =
+            send_license_delivery_email(&state.http, &state.config, &email, app_id, key).await
+        {
+            tracing::error!(app_id, %email, error = %err, "failed to send license delivery email");
+            let _ = crate::services::audit::record_audit_log(
+                &state.db,
+                "checkout_complete",
+                &email,
+                Some(app_id),
+                "email.failed",
+                "license",
+                key,
+                json!({ "email": email, "error": err.to_string() }),
+            )
+            .await;
+        }
         dispatch_outbound_event(
             state.db.clone(),
             state.http.clone(),

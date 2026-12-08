@@ -25,6 +25,10 @@ pub fn enterprise_routes() -> Router<AppState> {
     Router::new()
         .route("/v1/reseller/me", get(handle_reseller_me))
         .route(
+            "/v1/reseller/commissions",
+            get(handle_reseller_me_commissions),
+        )
+        .route(
             "/v1/reseller/orgs",
             get(handle_list_resellers).post(handle_create_reseller),
         )
@@ -35,6 +39,14 @@ pub fn enterprise_routes() -> Router<AppState> {
         .route(
             "/v1/reseller/orgs/{reseller_id}/issue",
             post(handle_reseller_issue),
+        )
+        .route(
+            "/v1/reseller/orgs/{reseller_id}/commissions",
+            get(handle_list_reseller_commissions),
+        )
+        .route(
+            "/v1/reseller/orgs/{reseller_id}/payout",
+            post(handle_pay_reseller_commission),
         )
         .route("/v1/audit-logs", get(handle_audit_logs))
         .route("/v1/audit-logs/verify", get(handle_verify_audit_chain))

@@ -166,7 +166,7 @@ const {
                 </td>
                 <td class="px-4 font-mono text-slate-600 lg:px-5">{{ l.licenseType }}</td>
                 <td class="px-4 text-right lg:px-5">
-                  <AppBadge :tone="l.status === 'ACTIVE' ? 'success' : 'danger'">{{
+                  <AppBadge variant="signal" :tone="l.status === 'ACTIVE' ? 'success' : 'danger'">{{
                     l.status
                   }}</AppBadge>
                 </td>

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import AppIcon from "../../AppIcon.vue";
-import AppButton from "../../common/AppButton.vue";
 
 defineProps<{
   title: string;
@@ -36,7 +35,7 @@ const emit = defineEmits<{
         type="button"
         @click="emit('backProducts')"
         aria-label="Kembali ke semua produk"
-        class="hidden min-h-[36px] min-w-[36px] items-center justify-center rounded-none border-[1.5px] border-slate-950 text-slate-900 hover:bg-slate-100 lg:inline-flex"
+        class="hidden min-h-[36px] min-w-[36px] items-center justify-center rounded-none text-slate-700 hover:bg-slate-100 hover:text-slate-950 lg:inline-flex"
       >
         <AppIcon name="arrow-left" :size="15" />
       </button>
@@ -45,29 +44,34 @@ const emit = defineEmits<{
       </h1>
     </div>
 
-    <div class="flex shrink-0 items-center gap-2">
-      <AppButton
+    <div class="flex shrink-0 items-center gap-3">
+      <button
         v-if="showIssueLicenseAction"
-        variant="accent"
-        size="sm"
+        type="button"
         @click="emit('issueLicense')"
+        class="inline-flex min-h-[36px] items-center gap-1.5 text-xs font-bold text-slate-950 underline decoration-amber-500 decoration-2 underline-offset-4 transition hover:text-amber-700"
       >
-        <AppIcon name="plus" :size="14" />
+        <AppIcon name="key" :size="14" />
         <span>Terbitkan</span>
-      </AppButton>
-      <AppButton v-if="showNewProductAction" variant="accent" size="sm" @click="emit('newProduct')">
+      </button>
+      <button
+        v-if="showNewProductAction"
+        type="button"
+        @click="emit('newProduct')"
+        class="inline-flex min-h-[36px] items-center gap-1.5 text-xs font-bold text-slate-950 underline decoration-amber-500 decoration-2 underline-offset-4 transition hover:text-amber-700"
+      >
         <AppIcon name="plus" :size="14" />
         <span>Baru</span>
-      </AppButton>
-      <AppButton
-        variant="secondary"
-        size="sm"
+      </button>
+      <button
+        type="button"
         aria-label="Loncat cepat (⌘K)"
         @click="emit('openCmd')"
+        class="inline-flex min-h-[36px] items-center gap-1.5 text-xs font-semibold text-slate-700 transition hover:text-slate-950"
       >
-        <AppIcon name="search" :size="14" />
+        <AppIcon name="terminal" :size="14" />
         <span class="hidden font-mono sm:inline">⌘K</span>
-      </AppButton>
+      </button>
     </div>
   </header>
 </template>

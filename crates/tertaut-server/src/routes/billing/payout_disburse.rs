@@ -53,20 +53,33 @@ pub async fn handle_disburse_payout(
         return Err(AppError::Unauthorized("invalid TERTAUT_API_KEY".into()));
     }
 
+    // Atomic claim: transition PENDING -> PROCESSING before calling external disbursement API
+    // so concurrent requests cannot double-disburse the same payout.
     let row = sqlx::query(
-        "SELECT user_id, destination_type, destination_label, amount_cents, currency, status FROM payout_requests WHERE id = $1 LIMIT 1",
+        r#"
+        UPDATE payout_requests
+        SET status = 'PROCESSING', updated_at = NOW()
+        WHERE id = $1 AND status = 'PENDING'
+        RETURNING user_id, destination_type, destination_label, amount_cents, currency
+        "#,
     )
     .bind(payout_id)
     .fetch_optional(&state.db)
-    .await?
-    .ok_or_else(|| AppError::NotFound("payout request tidak ditemukan".into()))?;
+    .await?;
 
-    let cur_status: String = row.get("status");
-    if cur_status != "PENDING" {
-        return Err(AppError::Conflict(format!(
-            "payout sudah berstatus {cur_status}, hanya PENDING yang bisa di-disburse"
-        )));
-    }
+    let Some(row) = row else {
+        let existing_status: Option<String> =
+            sqlx::query_scalar("SELECT status FROM payout_requests WHERE id = $1 LIMIT 1")
+                .bind(payout_id)
+                .fetch_optional(&state.db)
+                .await?;
+        return match existing_status {
+            Some(cur_status) => Err(AppError::Conflict(format!(
+                "payout sudah berstatus {cur_status}, hanya PENDING yang bisa di-disburse"
+            ))),
+            None => Err(AppError::NotFound("payout request tidak ditemukan".into())),
+        };
+    };
 
     let user_id: String = row.get("user_id");
     let dtype: String = row.get("destination_type");
@@ -84,28 +97,61 @@ pub async fn handle_disburse_payout(
         .filter(|s| !s.is_empty())
         && dtype == "bank"
     {
-        let bank_code = req
+        let bank_code = match req
             .bank_code
             .as_deref()
             .map(str::trim)
             .filter(|s| !s.is_empty())
-            .ok_or_else(|| {
-                AppError::BadRequest("bankCode wajib diisi untuk Xendit disbursement".into())
-            })?;
-        let holder = req
+        {
+            Some(v) => v,
+            None => {
+                let _ = sqlx::query(
+                    "UPDATE payout_requests SET status = 'PENDING', updated_at = NOW() WHERE id = $1",
+                )
+                .bind(payout_id)
+                .execute(&state.db)
+                .await;
+                return Err(AppError::BadRequest(
+                    "bankCode wajib diisi untuk Xendit disbursement".into(),
+                ));
+            }
+        };
+        let holder = match req
             .account_holder_name
             .as_deref()
             .map(str::trim)
             .filter(|s| !s.is_empty())
-            .ok_or_else(|| AppError::BadRequest("accountHolderName wajib diisi".into()))?;
-        let acct = req
+        {
+            Some(v) => v,
+            None => {
+                let _ = sqlx::query(
+                    "UPDATE payout_requests SET status = 'PENDING', updated_at = NOW() WHERE id = $1",
+                )
+                .bind(payout_id)
+                .execute(&state.db)
+                .await;
+                return Err(AppError::BadRequest("accountHolderName wajib diisi".into()));
+            }
+        };
+        let acct = match req
             .account_number
             .as_deref()
             .map(str::trim)
             .filter(|s| !s.is_empty())
-            .ok_or_else(|| AppError::BadRequest("accountNumber wajib diisi".into()))?;
+        {
+            Some(v) => v,
+            None => {
+                let _ = sqlx::query(
+                    "UPDATE payout_requests SET status = 'PENDING', updated_at = NOW() WHERE id = $1",
+                )
+                .bind(payout_id)
+                .execute(&state.db)
+                .await;
+                return Err(AppError::BadRequest("accountNumber wajib diisi".into()));
+            }
+        };
 
-        let resp = state
+        let resp = match state
             .http
             .post("https://api.xendit.co/disbursements")
             .basic_auth(xendit_key, Some(""))
@@ -119,11 +165,30 @@ pub async fn handle_disburse_payout(
             }))
             .send()
             .await
-            .map_err(|e| AppError::Internal(anyhow::anyhow!("Xendit disbursement error: {e}")))?;
+        {
+            Ok(r) => r,
+            Err(e) => {
+                let _ = sqlx::query(
+                    "UPDATE payout_requests SET status = 'PENDING', updated_at = NOW() WHERE id = $1",
+                )
+                .bind(payout_id)
+                .execute(&state.db)
+                .await;
+                return Err(AppError::Internal(anyhow::anyhow!(
+                    "Xendit disbursement error: {e}"
+                )));
+            }
+        };
 
         if !resp.status().is_success() {
             let st = resp.status();
             let txt = resp.text().await.unwrap_or_default();
+            let _ = sqlx::query(
+                "UPDATE payout_requests SET status = 'PENDING', updated_at = NOW() WHERE id = $1",
+            )
+            .bind(payout_id)
+            .execute(&state.db)
+            .await;
             return Err(AppError::BadRequest(format!(
                 "Xendit disbursement failed {st}: {txt}"
             )));
@@ -134,15 +199,24 @@ pub async fn handle_disburse_payout(
         sandbox_simulated = true;
         external_disbursement_id = Some(format!("disb_sandbox_{}", Uuid::now_v7()));
     } else {
+        let _ = sqlx::query(
+            "UPDATE payout_requests SET status = 'PENDING', updated_at = NOW() WHERE id = $1",
+        )
+        .bind(payout_id)
+        .execute(&state.db)
+        .await;
         return Err(AppError::Forbidden(
             "PLATFORM_XENDIT_SECRET_KEY diperlukan untuk disbursement bank produksi".into(),
         ));
     }
 
-    sqlx::query("UPDATE payout_requests SET status = 'PROCESSING' WHERE id = $1")
-        .bind(payout_id)
-        .execute(&state.db)
-        .await?;
+    sqlx::query(
+        "UPDATE payout_requests SET external_disbursement_id = $2, updated_at = NOW() WHERE id = $1",
+    )
+    .bind(payout_id)
+    .bind(external_disbursement_id.as_deref())
+    .execute(&state.db)
+    .await?;
 
     let _ = record_audit_log(
         &state.db,
@@ -170,4 +244,150 @@ pub async fn handle_disburse_payout(
         "externalDisbursementId": external_disbursement_id,
         "sandbox": sandbox_simulated,
     })))
+}
+
+fn map_xendit_disbursement_status(raw: &str) -> Option<&'static str> {
+    match raw.trim().to_ascii_uppercase().as_str() {
+        "COMPLETED" => Some("PAID"),
+        "FAILED" => Some("FAILED"),
+        _ => None,
+    }
+}
+
+pub async fn handle_xendit_disbursement_webhook(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(payload): Json<Value>,
+) -> Result<Json<Value>, AppError> {
+    let expected = state
+        .config
+        .platform_xendit_webhook_token
+        .as_deref()
+        .or(state.config.server_api_key.as_deref())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| AppError::Unauthorized("webhook token belum dikonfigurasi".into()))?;
+
+    let provided = headers
+        .get("x-callback-token")
+        .and_then(|v| v.to_str().ok())
+        .map(str::trim)
+        .unwrap_or("");
+    if !constant_time_eq(expected.as_bytes(), provided.as_bytes()) {
+        return Err(AppError::Unauthorized("invalid x-callback-token".into()));
+    }
+
+    let external_id = payload
+        .get("external_id")
+        .and_then(|v| v.as_str())
+        .ok_or_else(|| AppError::BadRequest("external_id wajib ada".into()))?;
+    let payout_id = Uuid::parse_str(external_id)
+        .map_err(|_| AppError::BadRequest("external_id bukan UUID payout yang valid".into()))?;
+    let raw_status = payload.get("status").and_then(|v| v.as_str()).unwrap_or("");
+    let Some(new_status) = map_xendit_disbursement_status(raw_status) else {
+        return Ok(Json(
+            json!({ "ok": true, "ignored": true, "status": raw_status }),
+        ));
+    };
+
+    let updated = sqlx::query(
+        r#"
+        UPDATE payout_requests
+        SET status = $2, updated_at = NOW()
+        WHERE id = $1 AND status = 'PROCESSING'
+        RETURNING user_id, amount_cents, currency
+        "#,
+    )
+    .bind(payout_id)
+    .bind(new_status)
+    .fetch_optional(&state.db)
+    .await?;
+
+    if let Some(row) = updated {
+        let user_id: String = row.get("user_id");
+        let _ = record_audit_log(
+            &state.db,
+            "xendit_webhook",
+            "disbursement",
+            None,
+            "payout.reconciled",
+            "payout_request",
+            &payout_id.to_string(),
+            json!({ "userId": user_id, "status": new_status, "xenditStatus": raw_status }),
+        )
+        .await;
+    }
+
+    Ok(Json(
+        json!({ "ok": true, "id": payout_id.to_string(), "status": new_status }),
+    ))
+}
+
+pub async fn run_payout_reconciler(
+    db: sqlx::PgPool,
+    http: reqwest::Client,
+    xendit_secret: Option<String>,
+) {
+    let Some(secret) = xendit_secret
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+    else {
+        return;
+    };
+    let mut ticker = tokio::time::interval(std::time::Duration::from_secs(120));
+    loop {
+        ticker.tick().await;
+        let Ok(rows) = sqlx::query(
+            "SELECT id, user_id FROM payout_requests WHERE status = 'PROCESSING' ORDER BY created_at ASC LIMIT 50",
+        )
+        .fetch_all(&db)
+        .await
+        else {
+            continue;
+        };
+
+        for row in rows {
+            let payout_id: Uuid = row.get("id");
+            let user_id: String = row.get("user_id");
+            let url = format!(
+                "https://api.xendit.co/disbursements?external_id={}",
+                payout_id
+            );
+            let Ok(resp) = http.get(&url).basic_auth(&secret, Some("")).send().await else {
+                continue;
+            };
+            if !resp.status().is_success() {
+                continue;
+            }
+            let Ok(body) = resp.json::<Value>().await else {
+                continue;
+            };
+            let item = body.as_array().and_then(|arr| arr.first()).unwrap_or(&body);
+            let raw_status = item.get("status").and_then(|v| v.as_str()).unwrap_or("");
+            if let Some(new_status) = map_xendit_disbursement_status(raw_status) {
+                let res = sqlx::query(
+                    "UPDATE payout_requests SET status = $2, updated_at = NOW() WHERE id = $1 AND status = 'PROCESSING'",
+                )
+                .bind(payout_id)
+                .bind(new_status)
+                .execute(&db)
+                .await;
+                if let Ok(r) = res
+                    && r.rows_affected() > 0
+                {
+                    let _ = record_audit_log(
+                        &db,
+                        "payout_reconciler",
+                        "poller",
+                        None,
+                        "payout.reconciled",
+                        "payout_request",
+                        &payout_id.to_string(),
+                        json!({ "userId": user_id, "status": new_status, "xenditStatus": raw_status }),
+                    )
+                    .await;
+                }
+            }
+        }
+    }
 }

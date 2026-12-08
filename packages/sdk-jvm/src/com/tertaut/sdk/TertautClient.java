@@ -27,14 +27,30 @@ public final class TertautClient {
         this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     }
 
+    public String fingerprintDevice() {
+        String machineId = "";
+        for (String path : new String[]{"/etc/machine-id", "/var/lib/dbus/machine-id"}) {
+            try {
+                java.nio.file.Path p = java.nio.file.Path.of(path);
+                if (java.nio.file.Files.exists(p)) {
+                    machineId = java.nio.file.Files.readString(p).trim();
+                    break;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return fingerprintDevice(machineId);
+    }
+
     public String fingerprintDevice(String deviceSeed) {
         try {
+            String osName = System.getProperty("os.name", "unknown").toLowerCase();
+            String osFamily = osName.contains("win") ? "windows" : (osName.contains("mac") ? "macos" : (osName.contains("linux") ? "linux" : osName));
             String raw = String.join(
                 "|",
-                productId,
-                System.getProperty("os.name", "unknown").toLowerCase(),
-                System.getProperty("os.arch", "unknown").toLowerCase(),
-                deviceSeed != null ? deviceSeed : ""
+                productId.trim(),
+                osFamily,
+                deviceSeed != null ? deviceSeed.trim() : ""
             );
             byte[] hash = MessageDigest.getInstance("SHA-256").digest(raw.getBytes(StandardCharsets.UTF_8));
             return "hwid_" + HexFormat.of().formatHex(hash, 0, 16);
@@ -61,7 +77,7 @@ public final class TertautClient {
         String body = String.format(
             "{\"licenseKey\":\"%s\",\"hwidHash\":\"%s\",\"deviceName\":\"%s\",\"format\":\"json\"}",
             escapeJson(licenseKey),
-            escapeJson(hwidHash != null ? hwidHash : fingerprintDevice("default")),
+            escapeJson(hwidHash != null ? hwidHash : fingerprintDevice()),
             escapeJson(deviceName != null ? deviceName : "JVM-POS")
         );
         HttpRequest req = HttpRequest.newBuilder()

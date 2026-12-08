@@ -198,7 +198,7 @@ async function handleCopy(text: string, label: string) {
             <tbody class="divide-y divide-slate-200">
               <tr v-for="ep in DOC_ENDPOINTS" :key="ep.path" class="hover:bg-slate-50">
                 <td class="whitespace-nowrap px-4 py-3 font-mono font-semibold text-slate-950">
-                  <AppBadge tone="warning" class="mr-2">{{ ep.method }}</AppBadge>
+                  <AppBadge variant="signal" tone="warning" class="mr-2">{{ ep.method }}</AppBadge>
                   <span>{{ ep.path }}</span>
                 </td>
                 <td class="whitespace-nowrap px-4 py-3 font-mono text-[11px] text-slate-700">

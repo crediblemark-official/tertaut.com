@@ -444,18 +444,90 @@ async fn end_to_end_licensing_webhook_floating_airgap_and_portal() {
         "sso_{}@example.com",
         &Uuid::new_v4().simple().to_string()[..8]
     );
+    use base64::{Engine as _, engine::general_purpose::STANDARD as B64};
+    use openssl::{
+        asn1::Asn1Time,
+        bn::BigNum,
+        hash::MessageDigest,
+        pkey::PKey,
+        rsa::Rsa,
+        sign::Signer,
+        x509::{X509Builder, X509NameBuilder},
+    };
+
+    let rsa = Rsa::generate(2048).unwrap();
+    let pkey = PKey::from_rsa(rsa).unwrap();
+    let mut x509_name = X509NameBuilder::new().unwrap();
+    x509_name
+        .append_entry_by_text("CN", "int-idp.example.com")
+        .unwrap();
+    let x509_name = x509_name.build();
+    let mut cert_builder = X509Builder::new().unwrap();
+    cert_builder.set_version(2).unwrap();
+    let serial = BigNum::from_u32(1).unwrap().to_asn1_integer().unwrap();
+    cert_builder.set_serial_number(&serial).unwrap();
+    cert_builder.set_subject_name(&x509_name).unwrap();
+    cert_builder.set_issuer_name(&x509_name).unwrap();
+    cert_builder.set_pubkey(&pkey).unwrap();
+    cert_builder
+        .set_not_before(&Asn1Time::days_from_now(0).unwrap())
+        .unwrap();
+    cert_builder
+        .set_not_after(&Asn1Time::days_from_now(30).unwrap())
+        .unwrap();
+    cert_builder.sign(&pkey, MessageDigest::sha256()).unwrap();
+    let idp_cert_pem = String::from_utf8(cert_builder.build().to_pem().unwrap()).unwrap();
+
     sqlx::query(
-        "INSERT INTO saml_configs (builder_id, idp_entity_id, idp_sso_url, idp_certificate_pem, enabled) VALUES ($1, $2, 'https://idp.example.com/sso', '-----BEGIN CERTIFICATE-----\nTEST\n-----END CERTIFICATE-----', TRUE)",
+        "INSERT INTO saml_configs (builder_id, idp_entity_id, idp_sso_url, idp_certificate_pem, enabled) VALUES ($1, $2, 'https://idp.example.com/sso', $3, TRUE)",
     )
     .bind(test_builder_id)
     .bind(&idp_entity)
+    .bind(&idp_cert_pem)
     .execute(&db)
     .await
     .unwrap();
 
-    use base64::{Engine as _, engine::general_purpose::STANDARD as B64};
+    // Unsigned SAMLResponse must be rejected (401)
+    let unsigned_xml = format!(
+        "<samlp:Response xmlns:samlp=\"urn:oasis:names:tc:SAML:2.0:protocol\" xmlns:saml=\"urn:oasis:names:tc:SAML:2.0:assertion\"><saml:Issuer>{idp_entity}</saml:Issuer><saml:Assertion ID=\"_a1\"><saml:Subject><saml:NameID>{saml_email}</saml:NameID></saml:Subject><saml:Conditions/></saml:Assertion></samlp:Response>"
+    );
+    let unsigned_b64 = B64.encode(unsigned_xml.as_bytes());
+    let unsigned_form = format!(
+        "SAMLResponse={}&RelayState=%2Fdashboard",
+        unsigned_b64
+            .replace('+', "%2B")
+            .replace('/', "%2F")
+            .replace('=', "%3D")
+    );
+    let unsigned_req = Request::builder()
+        .method("POST")
+        .uri("/api/auth/sso/saml2/callback")
+        .header("content-type", "application/x-www-form-urlencoded")
+        .body(Body::from(unsigned_form))
+        .unwrap();
+    let unsigned_resp = app.clone().oneshot(unsigned_req).await.unwrap();
+    assert_eq!(unsigned_resp.status(), StatusCode::UNAUTHORIZED);
+
+    // Signed SAMLResponse must succeed with 303 redirect + Set-Cookie
+    let nb = (chrono::Utc::now() - chrono::Duration::minutes(1)).to_rfc3339();
+    let noa = (chrono::Utc::now() + chrono::Duration::minutes(10)).to_rfc3339();
+    let assertion_id = "_assert_int_1";
+    let canonical_assertion = format!(
+        "<saml:Assertion xmlns:saml=\"urn:oasis:names:tc:SAML:2.0:assertion\" ID=\"{assertion_id}\" Version=\"2.0\"><saml:Issuer>{idp_entity}</saml:Issuer><saml:Subject><saml:NameID>{saml_email}</saml:NameID></saml:Subject><saml:Conditions NotBefore=\"{nb}\" NotOnOrAfter=\"{noa}\"></saml:Conditions></saml:Assertion>"
+    );
+    let digest_b64 = B64.encode(
+        openssl::hash::hash(MessageDigest::sha256(), canonical_assertion.as_bytes()).unwrap(),
+    );
+    let signed_info = format!(
+        "<ds:SignedInfo xmlns:ds=\"http://www.w3.org/2000/09/xmldsig#\"><ds:CanonicalizationMethod Algorithm=\"http://www.w3.org/2001/10/xml-exc-c14n#\"></ds:CanonicalizationMethod><ds:SignatureMethod Algorithm=\"http://www.w3.org/2001/04/xmldsig-more#rsa-sha256\"></ds:SignatureMethod><ds:Reference URI=\"#{assertion_id}\"><ds:Transforms><ds:Transform Algorithm=\"http://www.w3.org/2000/09/xmldsig#enveloped-signature\"></ds:Transform><ds:Transform Algorithm=\"http://www.w3.org/2001/10/xml-exc-c14n#\"></ds:Transform></ds:Transforms><ds:DigestMethod Algorithm=\"http://www.w3.org/2001/04/xmlenc#sha256\"></ds:DigestMethod><ds:DigestValue>{digest_b64}</ds:DigestValue></ds:Reference></ds:SignedInfo>"
+    );
+    let mut signer = Signer::new(MessageDigest::sha256(), &pkey).unwrap();
+    signer.update(signed_info.as_bytes()).unwrap();
+    let sig_b64 = B64.encode(signer.sign_to_vec().unwrap());
+
     let saml_xml = format!(
-        "<samlp:Response xmlns:samlp=\"urn:oasis:names:tc:SAML:2.0:protocol\" xmlns:saml=\"urn:oasis:names:tc:SAML:2.0:assertion\"><saml:Issuer>{idp_entity}</saml:Issuer><saml:Assertion><saml:Subject><saml:NameID>{saml_email}</saml:NameID></saml:Subject></saml:Assertion></samlp:Response>"
+        "<samlp:Response xmlns:samlp=\"urn:oasis:names:tc:SAML:2.0:protocol\" ID=\"_resp_int_1\" Version=\"2.0\"><saml:Issuer xmlns:saml=\"urn:oasis:names:tc:SAML:2.0:assertion\">{idp_entity}</saml:Issuer><saml:Assertion xmlns:saml=\"urn:oasis:names:tc:SAML:2.0:assertion\" ID=\"{assertion_id}\" Version=\"2.0\"><saml:Issuer>{idp_entity}</saml:Issuer><ds:Signature xmlns:ds=\"http://www.w3.org/2000/09/xmldsig#\">{signed_info}<ds:SignatureValue>{sig_b64}</ds:SignatureValue></ds:Signature><saml:Subject><saml:NameID>{saml_email}</saml:NameID></saml:Subject><saml:Conditions NotBefore=\"{nb}\" NotOnOrAfter=\"{noa}\"></saml:Conditions></saml:Assertion></samlp:Response>"
     );
     let saml_b64 = B64.encode(saml_xml.as_bytes());
     let form_body = format!(
@@ -472,12 +544,20 @@ async fn end_to_end_licensing_webhook_floating_airgap_and_portal() {
         .body(Body::from(form_body))
         .unwrap();
     let saml_resp = app.clone().oneshot(saml_req).await.unwrap();
-    assert_eq!(saml_resp.status(), StatusCode::OK);
-    let saml_bytes = to_bytes(saml_resp.into_body(), 1024 * 1024).await.unwrap();
-    let saml_json: Value = serde_json::from_slice(&saml_bytes).unwrap();
-    assert_eq!(saml_json["ok"], true);
-    assert_eq!(saml_json["email"], saml_email);
-    assert!(saml_json["sessionToken"].as_str().is_some());
+    assert_eq!(saml_resp.status(), StatusCode::SEE_OTHER);
+    assert_eq!(
+        saml_resp
+            .headers()
+            .get(axum::http::header::LOCATION)
+            .and_then(|v| v.to_str().ok()),
+        Some("/dashboard")
+    );
+    let set_cookie = saml_resp
+        .headers()
+        .get(axum::http::header::SET_COOKIE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    assert!(set_cookie.contains("session_token="));
 
     // 11. Reseller self-serve issue via x-tertaut-reseller-key & commission_bps
     let reseller_id = format!("rsl_int_{}", &Uuid::new_v4().simple().to_string()[..8]);
@@ -560,12 +640,14 @@ async fn end_to_end_licensing_webhook_floating_airgap_and_portal() {
         .bind(&reseller_id)
         .execute(&db)
         .await;
-    let _ = sqlx::query(r#"DELETE FROM "session" WHERE user_id = $1"#)
-        .bind(saml_json["userId"].as_str().unwrap_or(""))
-        .execute(&db)
-        .await;
-    let _ = sqlx::query(r#"DELETE FROM "user" WHERE id = $1"#)
-        .bind(saml_json["userId"].as_str().unwrap_or(""))
+    let _ = sqlx::query(
+        r#"DELETE FROM "session" WHERE user_id IN (SELECT id FROM "user" WHERE email = $1)"#,
+    )
+    .bind(&saml_email)
+    .execute(&db)
+    .await;
+    let _ = sqlx::query(r#"DELETE FROM "user" WHERE email = $1"#)
+        .bind(&saml_email)
         .execute(&db)
         .await;
     let _ = sqlx::query("DELETE FROM saml_configs WHERE builder_id = $1")

@@ -17,14 +17,16 @@ async fn send_resend_email(
                 subject,
                 "RESEND_API_KEY not configured (sandbox mode); skipping outbound email dispatch"
             );
-        } else {
-            tracing::error!(
-                to = to_email,
-                subject,
-                "RESEND_API_KEY not configured in production; outbound email could not be delivered"
-            );
+            return Ok(false);
         }
-        return Ok(false);
+        tracing::error!(
+            to = to_email,
+            subject,
+            "RESEND_API_KEY not configured in production; outbound email could not be delivered"
+        );
+        return Err(anyhow::anyhow!(
+            "RESEND_API_KEY not configured in production"
+        ));
     };
 
     let mut body = json!({
@@ -49,8 +51,10 @@ async fn send_resend_email(
     if !resp.status().is_success() {
         let status = resp.status();
         let body_text = resp.text().await.unwrap_or_default();
-        tracing::warn!(%status, %body_text, "Resend email dispatch failed");
-        return Ok(false);
+        tracing::error!(%status, %body_text, to = to_email, subject, "Resend email dispatch failed");
+        return Err(anyhow::anyhow!(
+            "Resend email dispatch failed with status {status}: {body_text}"
+        ));
     }
 
     Ok(true)

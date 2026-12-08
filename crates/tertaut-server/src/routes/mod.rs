@@ -1,4 +1,5 @@
 mod billing;
+pub use billing::run_payout_reconciler;
 mod enterprise;
 mod licensing;
 mod portal;
@@ -68,40 +69,100 @@ fn product_and_licensing_routes() -> Router<AppState> {
             "/v1/products/{app_id}/coupons/{coupon_id}",
             delete(billing::handle_delete_product_coupon),
         )
-        .route("/v1/products/{app_id}/public-key", get(licensing::handle_get_public_key))
-        .route("/v1/products/{app_id}/rotate-key", post(products::handle_rotate_signing_key))
-        .route("/v1/products/{app_id}/rotate-api-key", post(products::handle_rotate_api_key))
-        .route("/v1/licenses", get(products::handle_list_licenses).post(products::handle_issue_license))
-        .route("/v1/licenses/issue", post(products::handle_issue_license_s2s))
-        .route("/v1/licenses/{license_id}", patch(products::handle_update_license))
-        .route("/v1/licenses/{license_id}/revoke", post(products::handle_revoke_license))
-        .route("/v1/licenses/{license_id}/activations", get(products::handle_list_license_activations))
+        .route(
+            "/v1/products/{app_id}/public-key",
+            get(licensing::handle_get_public_key),
+        )
+        .route(
+            "/v1/products/{app_id}/rotate-key",
+            post(products::handle_rotate_signing_key),
+        )
+        .route(
+            "/v1/products/{app_id}/rotate-api-key",
+            post(products::handle_rotate_api_key),
+        )
+        .route(
+            "/v1/licenses",
+            get(products::handle_list_licenses).post(products::handle_issue_license),
+        )
+        .route(
+            "/v1/licenses/issue",
+            post(products::handle_issue_license_s2s),
+        )
+        .route(
+            "/v1/licenses/{license_id}",
+            patch(products::handle_update_license),
+        )
+        .route(
+            "/v1/licenses/{license_id}/revoke",
+            post(products::handle_revoke_license),
+        )
+        .route(
+            "/v1/licenses/{license_id}/activations",
+            get(products::handle_list_license_activations),
+        )
         .route(
             "/v1/licenses/{license_id}/activations/{activation_id}",
             delete(products::handle_delete_license_activation),
         )
-        .route("/v1/migrator/import", post(products::handle_migrator_import))
+        .route(
+            "/v1/migrator/import",
+            post(products::handle_migrator_import),
+        )
         .route("/v1/migrator/pull", post(products::handle_migrator_pull))
         .route("/v1/licenses/activate", post(licensing::handle_activate))
-        .route("/v1/licenses/floating/heartbeat", post(licensing::handle_floating_heartbeat))
-        .route("/v1/licenses/floating/release", post(licensing::handle_floating_release))
-        .route("/v1/licenses/airgap/exchange", post(licensing::handle_airgap_exchange))
+        .route(
+            "/v1/licenses/floating/heartbeat",
+            post(licensing::handle_floating_heartbeat),
+        )
+        .route(
+            "/v1/licenses/floating/release",
+            post(licensing::handle_floating_release),
+        )
+        .route(
+            "/v1/licenses/airgap/exchange",
+            post(licensing::handle_airgap_exchange),
+        )
         .route("/v1/metering/sync", post(licensing::handle_metering_sync))
-        .route("/v1/metering/summary", get(licensing::handle_metering_summary))
+        .route(
+            "/v1/metering/summary",
+            get(licensing::handle_metering_summary),
+        )
 }
 
 fn portal_routes() -> Router<AppState> {
     Router::new()
         .route("/v1/portal/branding", get(portal::handle_portal_branding))
-        .route("/v1/portal/magic-link", post(portal::handle_portal_magic_link))
+        .route(
+            "/v1/portal/magic-link",
+            post(portal::handle_portal_magic_link),
+        )
         .route("/v1/portal/verify", post(portal::handle_portal_verify))
-        .route("/v1/portal/licenses", get(portal::handle_portal_list_licenses))
+        .route(
+            "/v1/portal/licenses",
+            get(portal::handle_portal_list_licenses),
+        )
         .route("/v1/portal/logout", post(portal::handle_portal_logout))
-        .route("/v1/portal/activations/{activation_id}", delete(portal::handle_portal_unlink))
-        .route("/v1/domains", get(portal::handle_list_domains).post(portal::handle_register_domain))
-        .route("/v1/domains/{domain_id}", delete(portal::handle_delete_domain))
-        .route("/v1/domains/{domain_id}/verify", post(portal::handle_verify_domain))
-        .route("/v1/domains/{domain_id}/proxy-config", get(portal::handle_domain_proxy_config))
+        .route(
+            "/v1/portal/activations/{activation_id}",
+            delete(portal::handle_portal_unlink),
+        )
+        .route(
+            "/v1/domains",
+            get(portal::handle_list_domains).post(portal::handle_register_domain),
+        )
+        .route(
+            "/v1/domains/{domain_id}",
+            delete(portal::handle_delete_domain),
+        )
+        .route(
+            "/v1/domains/{domain_id}/verify",
+            post(portal::handle_verify_domain),
+        )
+        .route(
+            "/v1/domains/{domain_id}/proxy-config",
+            get(portal::handle_domain_proxy_config),
+        )
 }
 
 async fn auth_providers(State(state): State<AppState>) -> Json<Value> {
@@ -115,7 +176,9 @@ async fn liveness_check() -> Json<Value> {
 }
 
 async fn ready_check(State(state): State<AppState>) -> Result<Json<Value>, AppError> {
-    sqlx::query_scalar::<_, i32>("SELECT 1").fetch_one(&state.db).await?;
+    sqlx::query_scalar::<_, i32>("SELECT 1")
+        .fetch_one(&state.db)
+        .await?;
     Ok(Json(json!({
         "ok": true,
         "service": "tertaut-server",

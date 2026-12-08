@@ -93,8 +93,22 @@ pub async fn handle_billing_webhook(
         if let (Some(email), Some(key)) =
             (customer_email.as_deref(), outcome.license_key.as_deref())
         {
-            let _ =
-                send_license_delivery_email(&state.http, &state.config, email, &app_id, key).await;
+            if let Err(err) =
+                send_license_delivery_email(&state.http, &state.config, email, &app_id, key).await
+            {
+                tracing::error!(app_id = %app_id, email, error = %err, "failed to send license delivery email");
+                let _ = crate::services::audit::record_audit_log(
+                    &state.db,
+                    "billing_webhook",
+                    provider.as_str(),
+                    Some(&app_id),
+                    "email.failed",
+                    "license",
+                    key,
+                    json!({ "email": email, "provider": provider.as_str(), "error": err.to_string() }),
+                )
+                .await;
+            }
             dispatch_outbound_event(
                 state.db.clone(),
                 state.http.clone(),

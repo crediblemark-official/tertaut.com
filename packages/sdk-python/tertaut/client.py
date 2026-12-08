@@ -114,7 +114,7 @@ class TertautClient:
         self.config = config
 
     def fingerprint_current_device(self) -> str:
-        """Compute a deterministic device HWID hash bound to the product_id."""
+        """Compute a deterministic cross-SDK SHA-256 device HWID bound to product_id."""
         machine_id = ""
         for path in ("/etc/machine-id", "/var/lib/dbus/machine-id"):
             if os.path.exists(path):
@@ -124,16 +124,19 @@ class TertautClient:
                     break
                 except OSError:
                     pass
+        if not machine_id:
+            machine_id = platform.node()
+        os_family = platform.system().lower()
+        if os_family == "darwin":
+            os_family = "macos"
         raw = "|".join(
             [
-                self.config.product_id,
-                platform.system().lower(),
-                platform.machine().lower(),
-                platform.node(),
-                machine_id,
+                self.config.product_id.strip(),
+                os_family,
+                machine_id.strip(),
             ]
         )
-        digest = hashlib.blake2b(raw.encode("utf-8"), digest_size=16).hexdigest()
+        digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()[:32]
         return f"hwid_{digest}"
 
     def verify_offline(

@@ -64,6 +64,10 @@ pub fn billing_routes() -> Router<AppState> {
             "/v1/account/payouts/{payout_id}/disburse",
             post(handle_disburse_payout),
         )
+        .route(
+            "/v1/webhooks/platform/xendit-disbursement",
+            post(handle_xendit_disbursement_webhook),
+        )
         .route("/v1/wallets", get(handle_list_wallets))
         .route("/v1/wallets/topup", post(handle_topup_wallet))
         .route("/v1/wallets/debit", post(handle_debit_wallet))
@@ -71,14 +75,8 @@ pub fn billing_routes() -> Router<AppState> {
             "/v1/checkout/product/{app_id}",
             get(handle_get_checkout_product),
         )
-        .route(
-            "/v1/checkout/validate-coupon",
-            post(handle_validate_coupon),
-        )
-        .route(
-            "/v1/checkout/session",
-            post(handle_create_checkout_session),
-        )
+        .route("/v1/checkout/validate-coupon", post(handle_validate_coupon))
+        .route("/v1/checkout/session", post(handle_create_checkout_session))
         .route(
             "/v1/checkout/complete",
             post(handle_hosted_checkout_complete),
@@ -95,7 +93,10 @@ pub fn billing_routes() -> Router<AppState> {
             "/v1/webhooks/platform/{provider}",
             post(handle_platform_subscription_webhook),
         )
-        .route("/v1/webhooks/{provider}/{app_id}", post(handle_billing_webhook))
+        .route(
+            "/v1/webhooks/{provider}/{app_id}",
+            post(handle_billing_webhook),
+        )
         .route(
             "/v1/proxy-upstreams",
             get(handle_list_proxy_upstreams).post(handle_upsert_proxy_upstream),

@@ -45,14 +45,9 @@ function formatTs(raw?: string) {
 
 <template>
   <div class="divide-y divide-slate-200 bg-surface">
-    <section v-if="section === 'all' || section === 'metering'" class="space-y-4 px-4 py-5 lg:px-6">
+    <section v-if="section === 'all' || section === 'metering'" class="space-y-4 px-4 py-4 lg:px-6">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 class="text-sm font-bold text-slate-950">Local-First Usage Metering</h2>
-          <p class="mt-0.5 text-xs text-slate-600">
-            Agregasi konsumsi fitur atau pemanggilan API yang disinkronkan secara batch dari SDK.
-          </p>
-        </div>
+        <h2 class="text-sm font-bold text-slate-950">Local-First Usage Metering</h2>
         <AppBadge>POST /v1/metering/sync</AppBadge>
       </div>
 

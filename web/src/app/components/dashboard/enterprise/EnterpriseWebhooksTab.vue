@@ -201,9 +201,11 @@ async function deleteWebhook(id: string) {
             <tr v-for="d in deliveries" :key="d.id">
               <td class="px-3.5 py-2.5 font-semibold text-slate-950">{{ d.eventType }}</td>
               <td class="px-3.5 py-2.5">
-                <AppBadge :tone="d.status === 'DELIVERED' ? 'success' : 'danger'">{{
-                  d.status
-                }}</AppBadge>
+                <AppBadge
+                  variant="signal"
+                  :tone="d.status === 'DELIVERED' ? 'success' : 'danger'"
+                  >{{ d.status }}</AppBadge
+                >
               </td>
               <td class="px-3.5 py-2.5 tabular-nums">{{ d.responseCode ?? "—" }}</td>
               <td class="px-3.5 py-2.5 tabular-nums">{{ d.attempts }}x</td>

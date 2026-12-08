@@ -105,10 +105,22 @@ pub fn verify_stripe_signature(secret: &str, body: &[u8], header_val: &str) -> b
 }
 
 pub fn verify_midtrans_signature(secret: &str, payload: &Value) -> bool {
-    let order_id = payload.get("order_id").and_then(|v| v.as_str()).unwrap_or("");
-    let status_code = payload.get("status_code").and_then(|v| v.as_str()).unwrap_or("");
-    let gross_amount = payload.get("gross_amount").and_then(|v| v.as_str()).unwrap_or("");
-    let signature_key = payload.get("signature_key").and_then(|v| v.as_str()).unwrap_or("");
+    let order_id = payload
+        .get("order_id")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    let status_code = payload
+        .get("status_code")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    let gross_amount = payload
+        .get("gross_amount")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    let signature_key = payload
+        .get("signature_key")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
     if order_id.is_empty() || signature_key.is_empty() {
         return false;
     }
@@ -145,8 +157,12 @@ pub fn verify_paddle_signature(secret: &str, body: &[u8], header_val: &str) -> b
 pub fn verify_polar_signature(secret: &str, headers: &axum::http::HeaderMap, body: &[u8]) -> bool {
     if let (Some(wh_id), Some(wh_ts), Some(wh_sig)) = (
         headers.get("webhook-id").and_then(|v| v.to_str().ok()),
-        headers.get("webhook-timestamp").and_then(|v| v.to_str().ok()),
-        headers.get("webhook-signature").and_then(|v| v.to_str().ok()),
+        headers
+            .get("webhook-timestamp")
+            .and_then(|v| v.to_str().ok()),
+        headers
+            .get("webhook-signature")
+            .and_then(|v| v.to_str().ok()),
     ) {
         let key_bytes = secret
             .strip_prefix("whsec_")

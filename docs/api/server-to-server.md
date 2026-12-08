@@ -48,20 +48,20 @@ Dokumentasi endpoint REST **Tertaut v3.0** (`crates/tertaut-server`) untuk otoma
 
 ### Checkout, Billing, Payout & Dompet Kredit
 
-| Method         | Endpoint                                  | Autentikasi | Fungsi                                                                                       |
-| :------------- | :---------------------------------------- | :---------- | :------------------------------------------------------------------------------------------- |
-| `GET`          | `/v1/checkout/product/{app_id}`           | Publik      | Metadata produk & paket harga aktif untuk Hosted Checkout                                    |
-| `POST`         | `/v1/checkout/validate-coupon`            | Publik      | Hitung diskon & harga akhir untuk kode kupon                                                 |
-| `POST`         | `/v1/checkout/session`                    | Publik      | Inisiasi sesi pembayaran Hosted Checkout                                                     |
-| `POST`         | `/v1/checkout/complete`                   | Publik      | Selesaikan pembayaran & simulasi sandbox (aktif saat `SANDBOX_MODE=true`)                    |
-| `POST`         | `/v1/webhooks/{provider}/{app_id}`        | HMAC/Sig    | Terima webhook `mayar`, `xendit`, `midtrans`, `duitku`, `stripe`, `polar`, `paddle`, `creem` |
-| `GET` / `POST` | `/v1/billing-connectors`                  | Sesi Vendor | Kelola secret webhook & track konektor pembayaran                                            |
-| `DELETE`       | `/v1/billing-connectors/{provider}`       | Sesi Vendor | Nonaktifkan / hapus konfigurasi konektor                                                     |
-| `GET` / `POST` | `/v1/account/plan`                        | Sesi Vendor | Cek & ubah paket langganan (`free`, `indie_pro`, `scale`, `enterprise`)                      |
-| `GET`          | `/v1/account/ledger`                      | Sesi Vendor | Histori settlement ledger transaksi                                                          |
-| `GET` / `POST` | `/v1/account/payouts`                     | Sesi Vendor | Ringkasan saldo payout & ajukan penarikan dana                                               |
-| `GET`          | `/v1/wallets`                             | Sesi Vendor | Daftar saldo kredit prabayar pelanggan                                                       |
-| `POST`         | `/v1/wallets/topup` & `/v1/wallets/debit` | Sesi Vendor | Tambah atau kurangi saldo kredit prabayar (`Prepaid Credit Wallets`)                         |
+| Method         | Endpoint                                  | Autentikasi | Fungsi                                                                             |
+| :------------- | :---------------------------------------- | :---------- | :--------------------------------------------------------------------------------- |
+| `GET`          | `/v1/checkout/product/{app_id}`           | Publik      | Metadata produk & paket harga aktif untuk Hosted Checkout                          |
+| `POST`         | `/v1/checkout/validate-coupon`            | Publik      | Hitung diskon & harga akhir untuk kode kupon                                       |
+| `POST`         | `/v1/checkout/session`                    | Publik      | Inisiasi sesi pembayaran Hosted Checkout                                           |
+| `POST`         | `/v1/checkout/complete`                   | Publik      | Selesaikan pembayaran & simulasi sandbox (aktif saat `TERTAUT_SANDBOX_MODE=true`)  |
+| `POST`         | `/v1/webhooks/{provider}/{app_id}`        | HMAC/Sig    | Terima webhook `mayar`, `xendit`, `midtrans`, `stripe`, `polar`, `paddle`, `creem` |
+| `GET` / `POST` | `/v1/billing-connectors`                  | Sesi Vendor | Kelola secret webhook & track konektor pembayaran                                  |
+| `DELETE`       | `/v1/billing-connectors/{provider}`       | Sesi Vendor | Nonaktifkan / hapus konfigurasi konektor                                           |
+| `GET` / `POST` | `/v1/account/plan`                        | Sesi Vendor | Cek & ubah paket langganan (`free`, `indie_pro`, `scale`, `enterprise`)            |
+| `GET`          | `/v1/account/ledger`                      | Sesi Vendor | Histori settlement ledger transaksi                                                |
+| `GET` / `POST` | `/v1/account/payouts`                     | Sesi Vendor | Ringkasan saldo payout & ajukan penarikan dana                                     |
+| `GET`          | `/v1/wallets`                             | Sesi Vendor | Daftar saldo kredit prabayar pelanggan                                             |
+| `POST`         | `/v1/wallets/topup` & `/v1/wallets/debit` | Sesi Vendor | Tambah atau kurangi saldo kredit prabayar (`Prepaid Credit Wallets`)               |
 
 ### Distribusi, Metering, Migrator & Enterprise
 

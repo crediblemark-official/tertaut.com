@@ -79,6 +79,26 @@ pub fn compute_hwid_fingerprint(signals: &HardwareSignals, salt: &str) -> HwidFi
     }
 }
 
+/// Computes a cross-SDK portable HWID using SHA-256 (`hwid_<32 hex chars>`)
+/// matching the canonical format used by the Python and JVM SDKs:
+/// `"{product_id}|{os_family}|{machine_id}"`.
+pub fn compute_portable_hwid(product_id: &str, os_family: &str, machine_id: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let raw = format!(
+        "{}|{}|{}",
+        product_id.trim(),
+        os_family.trim().to_ascii_lowercase(),
+        machine_id.trim()
+    );
+    let digest = Sha256::digest(raw.as_bytes());
+    let mut hex_str = String::with_capacity(32);
+    for byte in &digest[..16] {
+        use std::fmt::Write;
+        let _ = write!(hex_str, "{byte:02x}");
+    }
+    format!("hwid_{hex_str}")
+}
+
 /// Verifies HWID either by exact primary hash or >=2 matching hardware component hashes
 /// (allows tolerating single component / OS upgrade drift).
 pub fn verify_hwid_match(

@@ -52,7 +52,7 @@ const emit = defineEmits<{
         :aria-label="collapsed ? 'Perluas sidebar' : 'Ciutkan sidebar'"
         :title="collapsed ? 'Perluas sidebar' : 'Ciutkan sidebar'"
         :class="collapsed ? 'h-9 w-11' : 'min-h-[36px] min-w-[36px]'"
-        class="hidden items-center justify-center rounded-none border-[1.5px] border-slate-950 bg-surface text-slate-900 transition hover:bg-slate-100 lg:inline-flex"
+        class="hidden items-center justify-center rounded-none bg-transparent text-slate-700 transition hover:bg-slate-100 hover:text-slate-950 lg:inline-flex"
       >
         <AppIcon :name="collapsed ? 'chevron-right' : 'chevron-left'" :size="15" />
       </button>
@@ -81,12 +81,12 @@ const emit = defineEmits<{
         :class="[
           activeGlobalTab === item.id
             ? collapsed
-              ? 'border-slate-950 bg-amber-400 font-bold text-slate-950'
-              : 'border-slate-950 border-l-4 border-l-amber-500 bg-surface font-bold text-slate-950'
-            : 'border-transparent text-slate-700 hover:bg-slate-200/60 hover:text-slate-950',
+              ? 'bg-amber-400 font-bold text-slate-950'
+              : 'border-l-4 border-l-amber-500 bg-surface font-bold text-slate-950'
+            : 'text-slate-700 hover:bg-slate-200/60 hover:text-slate-950',
           collapsed ? 'mx-auto w-11 justify-center px-0' : 'w-full justify-between px-3',
         ]"
-        class="flex min-h-[44px] items-center rounded-none border-[1.5px] text-xs transition-colors"
+        class="flex min-h-[44px] items-center rounded-none text-xs transition-colors"
       >
         <span class="flex items-center gap-2.5">
           <AppIcon :name="item.icon as any" :size="16" />
@@ -124,12 +124,12 @@ const emit = defineEmits<{
         :class="[
           activeWsTab === item.id
             ? collapsed
-              ? 'border-slate-950 bg-amber-400 font-bold text-slate-950'
-              : 'border-slate-950 border-l-4 border-l-amber-500 bg-surface font-bold text-slate-950'
-            : 'border-transparent text-slate-700 hover:bg-slate-200/60 hover:text-slate-950',
+              ? 'bg-amber-400 font-bold text-slate-950'
+              : 'border-l-4 border-l-amber-500 bg-surface font-bold text-slate-950'
+            : 'text-slate-700 hover:bg-slate-200/60 hover:text-slate-950',
           collapsed ? 'mx-auto w-11 justify-center px-0' : 'w-full justify-between px-3',
         ]"
-        class="flex min-h-[44px] items-center rounded-none border-[1.5px] text-xs transition-colors"
+        class="flex min-h-[44px] items-center rounded-none text-xs transition-colors"
       >
         <span class="flex items-center gap-2.5">
           <AppIcon :name="item.icon as any" :size="16" />
@@ -169,7 +169,7 @@ const emit = defineEmits<{
           @click="emit('switchGlobal', 'products')"
           title="Semua Produk"
           aria-label="Semua Produk"
-          class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-none border-[1.5px] border-slate-950 bg-surface text-slate-900 hover:bg-slate-100"
+          class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-none text-slate-700 hover:bg-slate-200/70 hover:text-slate-950"
         >
           <AppIcon name="arrow-left" :size="15" />
         </button>
@@ -178,7 +178,7 @@ const emit = defineEmits<{
           @click="emit('signOut')"
           aria-label="Keluar dari console"
           :class="collapsed ? 'w-11 px-0' : 'flex-1 px-3'"
-          class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-none border-[1.5px] border-slate-950 bg-surface text-xs font-bold text-slate-900 transition hover:bg-slate-100"
+          class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-none text-xs font-bold text-slate-700 transition hover:bg-slate-200/70 hover:text-slate-950"
         >
           <AppIcon name="logout" :size="14" />
           <span v-if="!collapsed">Keluar</span>

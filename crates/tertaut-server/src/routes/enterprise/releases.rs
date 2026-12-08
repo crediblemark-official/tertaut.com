@@ -15,10 +15,7 @@ use crate::{
     auth::AppAuthSchema,
     error::AppError,
     routes::products::{assert_product_owner, resolve_builder_id},
-    services::{
-        licensing::ensure_product_signing_key,
-        package_proxy::validate_safe_external_url,
-    },
+    services::{licensing::ensure_product_signing_key, package_proxy::validate_safe_external_url},
     state::AppState,
 };
 

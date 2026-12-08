@@ -3,6 +3,7 @@ import { computed, ref } from "vue";
 import { apiJson, copyText, extractApiError } from "../../../lib/api";
 import AppBadge from "../../common/AppBadge.vue";
 import AppButton from "../../common/AppButton.vue";
+import TelemetryStrip, { type TelemetryCell } from "../../common/TelemetryStrip.vue";
 import AddResellerForm from "./AddResellerForm.vue";
 
 const props = defineProps<{
@@ -72,37 +73,38 @@ async function issueResellerLicense(resellerId: string) {
 
 <template>
   <div class="divide-y divide-slate-200 bg-surface">
-    <div
-      class="flex snap-x snap-mandatory overflow-x-auto divide-x divide-slate-200 sm:grid sm:grid-cols-3 sm:overflow-visible"
-    >
-      <div class="min-w-[56%] shrink-0 snap-start p-4 sm:min-w-0 lg:p-5">
-        <div class="font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-600">
-          Mitra Reseller
-        </div>
-        <div class="mt-1 font-mono text-2xl font-extrabold tabular-nums text-slate-950">
-          {{ resellers.length }}
-        </div>
-        <div class="mt-0.5 text-xs text-slate-600">Distributor &amp; partner B2B</div>
-      </div>
-      <div class="min-w-[56%] shrink-0 snap-start p-4 sm:min-w-0 lg:p-5">
-        <div class="font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-600">
-          Total Alokasi Seat
-        </div>
-        <div class="mt-1 font-mono text-2xl font-extrabold tabular-nums text-slate-950">
-          {{ totalAllocatedSeats }}
-        </div>
-        <div class="mt-0.5 text-xs text-slate-600">Kuota delegasi tersedia</div>
-      </div>
-      <div class="min-w-[56%] shrink-0 snap-start p-4 sm:min-w-0 lg:p-5">
-        <div class="font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-600">
-          Seat Terpakai
-        </div>
-        <div class="mt-1 font-mono text-2xl font-extrabold tabular-nums text-emerald-700">
-          {{ totalUsedSeats }}
-        </div>
-        <div class="mt-0.5 text-xs text-slate-600">Diterbitkan ke klien akhir</div>
-      </div>
-    </div>
+    <TelemetryStrip
+      :cols="3"
+      :items="
+        [
+          {
+            id: 'resellers',
+            idx: '01',
+            icon: 'users',
+            label: 'Mitra Reseller',
+            value: String(resellers.length),
+            sub: '// Distributor & partner B2B',
+          },
+          {
+            id: 'allocated',
+            idx: '02',
+            icon: 'layers',
+            label: 'Total Alokasi Seat',
+            value: String(totalAllocatedSeats),
+            sub: '// Kuota delegasi tersedia',
+          },
+          {
+            id: 'used',
+            idx: '03',
+            icon: 'key',
+            label: 'Seat Terpakai',
+            value: String(totalUsedSeats),
+            valueClass: 'text-emerald-700',
+            sub: '// Diterbitkan ke klien akhir',
+          },
+        ] satisfies TelemetryCell[]
+      "
+    />
 
     <div class="grid divide-y divide-slate-200 lg:grid-cols-12 lg:divide-x lg:divide-y-0">
       <AddResellerForm
@@ -112,12 +114,7 @@ async function issueResellerLicense(resellerId: string) {
       />
 
       <section class="space-y-4 p-4 lg:col-span-7 lg:p-6">
-        <div>
-          <h2 class="text-sm font-bold text-slate-950">Daftar Mitra ({{ resellers.length }})</h2>
-          <p class="mt-0.5 text-xs text-slate-600">
-            Pantau utilisasi kuota dan terbitkan lisensi atas nama mitra.
-          </p>
-        </div>
+        <h2 class="text-sm font-bold text-slate-950">Daftar Mitra ({{ resellers.length }})</h2>
 
         <div
           v-if="createdResellerKey"

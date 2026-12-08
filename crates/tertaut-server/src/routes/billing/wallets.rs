@@ -92,10 +92,46 @@ pub async fn handle_topup_wallet(
         .as_deref()
         .map(str::trim)
         .filter(|s| !s.is_empty());
-    if !state.config.sandbox_mode && payment_ref.is_none() {
-        return Err(AppError::Forbidden(
-            "top-up wallet di produksi wajib menyertakan paymentReference terverifikasi".into(),
-        ));
+    if !state.config.sandbox_mode {
+        let Some(ref_str) = payment_ref else {
+            return Err(AppError::Forbidden(
+                "top-up wallet di produksi wajib menyertakan paymentReference terverifikasi".into(),
+            ));
+        };
+
+        let ledger_verified: Option<Uuid> = sqlx::query_scalar(
+            r#"
+            SELECT id FROM billing_ledger_entries
+            WHERE app_id = $1
+              AND gross_amount_cents > 0
+              AND (external_event_id = $2 OR id::text = $2 OR license_key = $2)
+            LIMIT 1
+            "#,
+        )
+        .bind(req.app_id.trim())
+        .bind(ref_str)
+        .fetch_optional(&state.db)
+        .await?;
+
+        if ledger_verified.is_none() {
+            return Err(AppError::Forbidden(
+                "paymentReference tidak ditemukan sebagai transaksi sukses di billing_ledger_entries untuk produk ini".into(),
+            ));
+        }
+
+        let already_used: Option<String> = sqlx::query_scalar(
+            "SELECT id::text FROM audit_logs WHERE app_id = $1 AND action = 'wallet.topup' AND metadata->>'paymentReference' = $2 LIMIT 1",
+        )
+        .bind(req.app_id.trim())
+        .bind(ref_str)
+        .fetch_optional(&state.db)
+        .await?;
+
+        if already_used.is_some() {
+            return Err(AppError::Conflict(
+                "paymentReference sudah pernah digunakan untuk top-up wallet".into(),
+            ));
+        }
     }
 
     let email = req.customer_email.trim().to_ascii_lowercase();
