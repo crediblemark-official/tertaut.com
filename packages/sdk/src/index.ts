@@ -205,6 +205,50 @@ export class Tertaut {
   ) {
     return simulateSandboxPayment(this.executor(), transactionId, ticket, options);
   }
+
+  /**
+   * Ambil profil Customer 360 beserta active entitlements, credit balance, dan lisensi terikat.
+   */
+  public async getCustomerInfo(emailOrId: string): Promise<{
+    customer: { id?: string; email: string; externalUserId?: string; name?: string; appId: string };
+    entitlements: Array<{
+      id: string;
+      entitlementId: string;
+      key: string;
+      name: string;
+      status: string;
+      expiresAt?: string | null;
+      graceUntil?: string | null;
+    }>;
+    licenses: Array<{
+      id: string;
+      licenseKey: string;
+      status: string;
+      licenseType: string;
+      maxSeats: number;
+      usedSeats: number;
+    }>;
+    creditBalance: number;
+  }> {
+    return this.requestJson(`/v1/customers/${encodeURIComponent(emailOrId.trim())}/entitlements`, {
+      method: "GET",
+      headers: {
+        "x-tertaut-api-key": this.apiKey,
+      },
+    });
+  }
+
+  /**
+   * Cek apakah customer memiliki entitlement aktif tertentu (ala RevenueCat).
+   */
+  public async hasEntitlement(emailOrId: string, entitlementKey: string): Promise<boolean> {
+    const info = await this.getCustomerInfo(emailOrId);
+    const target = entitlementKey.trim().toLowerCase();
+    return (info.entitlements || []).some(
+      (e) =>
+        e.key.toLowerCase() === target && (e.status === "ACTIVE" || e.status === "GRACE_PERIOD")
+    );
+  }
 }
 
 export default Tertaut;

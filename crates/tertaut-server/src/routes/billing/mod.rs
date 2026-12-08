@@ -40,6 +40,10 @@ pub fn billing_routes() -> Router<AppState> {
             get(handle_get_account_plan).post(handle_update_account_plan),
         )
         .route(
+            "/v1/account/distribution-addon",
+            post(handle_update_distribution_addon),
+        )
+        .route(
             "/v1/account/plan/checkout",
             post(handle_create_account_plan_checkout),
         )

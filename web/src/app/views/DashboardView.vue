@@ -23,8 +23,9 @@ const headerTitle = computed(() => {
   }
   const map = {
     products: "Produk",
-    orders: "Pesanan",
-    payout: "Payout",
+    customers: "Customers & Pesanan",
+    payout: "Payout & Tax",
+    gateways: "Payment Gateways",
     account: "Akun & Billing",
   };
   return map[state.activeGlobalTab.value];
@@ -66,7 +67,7 @@ const headerTitle = computed(() => {
           :showNewProductAction="state.context.value === 'global'"
           :showIssueLicenseAction="
             state.context.value === 'product' &&
-            state.activeWsTab.value === 'licenses' &&
+            state.activeWsTab.value === 'licensing' &&
             state.licenseSubTab.value === 'keys'
           "
           @toggleMobileSidebar="state.mobileSidebarOpen.value = !state.mobileSidebarOpen.value"
@@ -128,7 +129,7 @@ const headerTitle = computed(() => {
               :userEmail="state.session.value.data?.user?.email || ''"
               @openProduct="state.openWorkspace"
               @newProduct="state.showNewProductModal.value = true"
-              @goOrders="state.switchGlobal('orders')"
+              @goOrders="state.switchGlobal('customers')"
               @goPayout="state.switchGlobal('payout')"
             />
             <GlobalOrdersPayoutPanel
@@ -144,7 +145,7 @@ const headerTitle = computed(() => {
               :emailVerified="Boolean(state.session.value.data?.user?.emailVerified)"
               @toast="state.showToast"
               @planUpdated="state.loadOverview"
-              @openProduct="(aid) => state.openWorkspace(aid, 'licenses')"
+              @openProduct="(aid) => state.openWorkspace(aid, 'licensing')"
             />
           </template>
 
@@ -152,6 +153,8 @@ const headerTitle = computed(() => {
             v-else-if="state.selectedProduct.value"
             :product="state.selectedProduct.value"
             :activeWsTab="state.activeWsTab.value"
+            :monetizationSubTab="state.monetizationSubTab.value"
+            :customersSubTab="state.customersSubTab.value"
             :licenseSubTab="state.licenseSubTab.value"
             :distSubTab="state.distSubTab.value"
             :settingsSubTab="state.settingsSubTab.value"
@@ -174,11 +177,13 @@ const headerTitle = computed(() => {
             :meteringMetrics="state.meteringMetrics.value"
             :issueModalOpen="showIssueModal"
             @closeIssueModal="showIssueModal = false"
+            @update:monetizationSubTab="(v) => (state.monetizationSubTab.value = v)"
+            @update:customersSubTab="(v) => (state.customersSubTab.value = v)"
             @update:licenseSubTab="(v) => (state.licenseSubTab.value = v)"
             @update:distSubTab="(v) => (state.distSubTab.value = v)"
             @update:settingsSubTab="(v) => (state.settingsSubTab.value = v)"
             @copyKey="state.copyEd25519Key"
-            @goLicenses="state.switchWs('licenses')"
+            @goLicenses="state.switchWs('licensing')"
             @simulated="
               (m) => {
                 state.showToast(m, 'success');

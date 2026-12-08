@@ -71,4 +71,33 @@ public final class TertautClient {
         }
         return data
     }
+
+    public func getCustomerInfo(baseURL: URL, apiKey: String, emailOrId: String) async throws -> Data {
+        let encoded = emailOrId.trimmingCharacters(in: .whitespacesAndNewlines)
+            .addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? emailOrId
+        var req = URLRequest(url: baseURL.appendingPathComponent("v1/customers/\(encoded)/entitlements"))
+        req.httpMethod = "GET"
+        req.setValue(apiKey.trimmingCharacters(in: .whitespacesAndNewlines), forHTTPHeaderField: "x-tertaut-api-key")
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        if let httpResp = resp as? HTTPURLResponse, httpResp.statusCode >= 400 {
+            throw NSError(domain: "TertautSDK", code: httpResp.statusCode, userInfo: [
+                NSLocalizedDescriptionKey: String(data: data, encoding: .utf8) ?? "Customer info error"
+            ])
+        }
+        return data
+    }
+
+    public func hasEntitlement(baseURL: URL, apiKey: String, emailOrId: String, entitlementKey: String) async throws -> Bool {
+        let data = try await getCustomerInfo(baseURL: baseURL, apiKey: apiKey, emailOrId: emailOrId)
+        guard let obj = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let list = obj["entitlements"] as? [[String: Any]] else {
+            return false
+        }
+        let target = entitlementKey.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return list.contains { item in
+            let key = (item["key"] as? String ?? "").lowercased()
+            let status = item["status"] as? String ?? ""
+            return key == target && (status == "ACTIVE" || status == "GRACE_PERIOD")
+        }
+    }
 }

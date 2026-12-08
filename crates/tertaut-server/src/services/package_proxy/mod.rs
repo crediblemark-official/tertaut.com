@@ -132,17 +132,44 @@ pub async fn proxy_package_request(
         req_builder = req_builder.header(reqwest::header::RANGE, range);
     }
 
+    let owner_id: Option<uuid::Uuid> =
+        sqlx::query_scalar("SELECT builder_id FROM projects WHERE id = $1 LIMIT 1")
+            .bind(app_id)
+            .fetch_optional(db)
+            .await?;
+
+    if let Some(bid) = owner_id {
+        crate::services::tier_guard::check_distribution_bandwidth(db, bid, 0).await?;
+    }
+
     let upstream_resp = req_builder
         .send()
         .await
         .map_err(|e| AppError::Internal(anyhow::anyhow!("upstream proxy error: {e}")))?;
 
-    if let Some(len) = upstream_resp.content_length() {
-        if len > MAX_PROXY_BODY_BYTES as u64 {
-            return Err(AppError::BadRequest(
-                "upstream artifact exceeds 512 MB limit".into(),
-            ));
-        }
+    let content_len = upstream_resp.content_length().unwrap_or(0);
+    if content_len > MAX_PROXY_BODY_BYTES as u64 {
+        return Err(AppError::BadRequest(
+            "upstream artifact exceeds 512 MB limit".into(),
+        ));
+    }
+
+    if let (Some(bid), true) = (owner_id, content_len > 0 && method != Method::HEAD) {
+        let month_key = chrono::Utc::now().format("%Y-%m").to_string();
+        let _ = sqlx::query(
+            r#"
+            INSERT INTO distribution_usage_monthly (builder_id, month_key, bytes_transferred, updated_at)
+            VALUES ($1, $2, $3, NOW())
+            ON CONFLICT (builder_id, month_key) DO UPDATE
+            SET bytes_transferred = distribution_usage_monthly.bytes_transferred + EXCLUDED.bytes_transferred,
+                updated_at = NOW()
+            "#,
+        )
+        .bind(bid)
+        .bind(&month_key)
+        .bind(content_len as i64)
+        .execute(db)
+        .await;
     }
 
     let status_code =

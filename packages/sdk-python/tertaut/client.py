@@ -245,3 +245,35 @@ class TertautClient:
         )
         with urllib.request.urlopen(req, timeout=self.config.timeout_seconds):
             return None
+
+    def get_customer_info(self, api_key: str, email_or_id: str) -> dict[str, Any]:
+        import urllib.parse
+
+        encoded = urllib.parse.quote(email_or_id.strip(), safe="")
+        url = f"{self.config.server_url.rstrip('/')}/v1/customers/{encoded}/entitlements"
+        req = urllib.request.Request(
+            url,
+            headers={"x-tertaut-api-key": api_key.strip()},
+            method="GET",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=self.config.timeout_seconds) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as err:
+            detail = err.read().decode("utf-8", errors="replace")
+            raise RuntimeError(f"Tertaut customer lookup failed ({err.code}): {detail}") from err
+
+    def has_entitlement(self, api_key: str, email_or_id: str, entitlement_key: str) -> bool:
+        info = self.get_customer_info(api_key, email_or_id)
+        return is_entitlement_active(info, entitlement_key)
+
+
+def is_entitlement_active(info: dict[str, Any], entitlement_key: str) -> bool:
+    target = entitlement_key.strip().lower()
+    for ent in info.get("entitlements", []) or []:
+        if (
+            str(ent.get("key", "")).strip().lower() == target
+            and str(ent.get("status", "")).upper() in ("ACTIVE", "GRACE_PERIOD")
+        ):
+            return True
+    return False

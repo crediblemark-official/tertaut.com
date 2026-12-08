@@ -1,6 +1,7 @@
 mod billing;
 pub use billing::run_payout_reconciler;
 mod enterprise;
+pub mod entitlements;
 mod licensing;
 mod portal;
 mod products;
@@ -127,6 +128,43 @@ fn product_and_licensing_routes() -> Router<AppState> {
         .route(
             "/v1/metering/summary",
             get(licensing::handle_metering_summary),
+        )
+        .route(
+            "/v1/products/{app_id}/entitlements",
+            get(entitlements::handle_list_entitlements).post(entitlements::handle_create_entitlement),
+        )
+        .route(
+            "/v1/products/{app_id}/entitlements/{entitlement_id}",
+            delete(entitlements::handle_delete_entitlement),
+        )
+        .route(
+            "/v1/products/{app_id}/offerings/{price_id}/entitlements",
+            get(entitlements::handle_list_offering_entitlements)
+                .post(entitlements::handle_upsert_offering_entitlement),
+        )
+        .route(
+            "/v1/products/{app_id}/offerings/{price_id}/entitlements/{entitlement_id}",
+            delete(entitlements::handle_delete_offering_entitlement),
+        )
+        .route(
+            "/v1/products/{app_id}/customers",
+            get(entitlements::handle_list_customers).post(entitlements::handle_upsert_customer),
+        )
+        .route(
+            "/v1/products/{app_id}/customers/{customer_id}",
+            get(entitlements::handle_get_customer_detail),
+        )
+        .route(
+            "/v1/products/{app_id}/customers/{customer_id}/entitlements",
+            post(entitlements::handle_grant_customer_entitlement),
+        )
+        .route(
+            "/v1/products/{app_id}/customers/{customer_id}/entitlements/{entitlement_id}",
+            delete(entitlements::handle_revoke_customer_entitlement),
+        )
+        .route(
+            "/v1/customers/{email_or_id}/entitlements",
+            get(entitlements::handle_get_customer_entitlements_sdk),
         )
 }
 

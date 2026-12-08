@@ -80,4 +80,36 @@ public static class TertautClient
             throw new HttpRequestException($"Tertaut metering sync failed ({(int)resp.StatusCode}): {body}");
         return body;
     }
+
+    public static async Task<string> GetCustomerInfoAsync(string baseUrl, string apiKey, string emailOrId)
+    {
+        var encoded = Uri.EscapeDataString(emailOrId.Trim());
+        using var req = new HttpRequestMessage(HttpMethod.Get, $"{baseUrl.TrimEnd('/')}/v1/customers/{encoded}/entitlements");
+        req.Headers.Add("x-tertaut-api-key", apiKey.Trim());
+        var resp = await SharedHttp.SendAsync(req);
+        var body = await resp.Content.ReadAsStringAsync();
+        if (!resp.IsSuccessStatusCode)
+            throw new HttpRequestException($"Tertaut customer info failed ({(int)resp.StatusCode}): {body}");
+        return body;
+    }
+
+    public static async Task<bool> HasEntitlementAsync(string baseUrl, string apiKey, string emailOrId, string entitlementKey)
+    {
+        var json = await GetCustomerInfoAsync(baseUrl, apiKey, emailOrId);
+        using var doc = JsonDocument.Parse(json);
+        if (!doc.RootElement.TryGetProperty("entitlements", out var arr) || arr.ValueKind != JsonValueKind.Array)
+            return false;
+        var target = entitlementKey.Trim();
+        foreach (var item in arr.EnumerateArray())
+        {
+            var key = item.TryGetProperty("key", out var k) ? k.GetString() : null;
+            var status = item.TryGetProperty("status", out var s) ? s.GetString() : null;
+            if (string.Equals(key, target, StringComparison.OrdinalIgnoreCase) &&
+                (status == "ACTIVE" || status == "GRACE_PERIOD"))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
 }

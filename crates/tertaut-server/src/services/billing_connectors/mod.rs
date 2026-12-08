@@ -7,7 +7,7 @@ use sqlx::{PgPool, Row};
 use uuid::Uuid;
 
 use crate::{error::AppError, services::audit::record_audit_log};
-pub use ledger::{compute_mor_fee_cents, record_ledger_entry};
+pub use ledger::{compute_mor_fee_breakdown, compute_mor_fee_cents, record_ledger_entry};
 pub use signatures::{
     BillingProvider, constant_time_eq, verify_hmac_sha256_hex, verify_midtrans_signature,
     verify_paddle_signature, verify_polar_signature, verify_provider_webhook_signature,
@@ -306,7 +306,7 @@ mod tests {
         let sig = hex::encode(mac.finalize().into_bytes());
         assert!(verify_hmac_sha256_hex(secret, body, &sig));
         assert!(!verify_hmac_sha256_hex(secret, body, "deadbeef"));
-        assert_eq!(compute_mor_fee_cents(299_000, "IDR"), 14_950);
-        assert_eq!(compute_mor_fee_cents(2_900, "USD"), 145);
+        assert_eq!(compute_mor_fee_cents(299_000, "IDR"), 11_470);
+        assert_eq!(compute_mor_fee_cents(2_900, "USD"), 202);
     }
 }

@@ -86,6 +86,36 @@ inline std::string postJson(const std::string& url, const std::string& body) {
     }
     return response;
 }
+inline std::string getJsonWithApiKey(const std::string& url, const std::string& apiKey) {
+    CURL* curl = curl_easy_init();
+    if (!curl) {
+        throw std::runtime_error("tertaut: failed to initialize libcurl");
+    }
+    std::string response;
+    struct curl_slist* headers = nullptr;
+    std::string apiHdr = "x-tertaut-api-key: " + apiKey;
+    headers = curl_slist_append(headers, apiHdr.c_str());
+    curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
+    curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
+    curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 0L);
+    curl_easy_setopt(curl, CURLOPT_TIMEOUT, 15L);
+    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, writeCallback);
+    curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
+
+    CURLcode res = curl_easy_perform(curl);
+    long httpCode = 0;
+    curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &httpCode);
+    curl_slist_free_all(headers);
+    curl_easy_cleanup(curl);
+
+    if (res != CURLE_OK) {
+        throw std::runtime_error(std::string("tertaut: HTTP request failed: ") + curl_easy_strerror(res));
+    }
+    if (httpCode < 200 || httpCode >= 300) {
+        throw std::runtime_error("tertaut: HTTP " + std::to_string(httpCode) + ": " + response);
+    }
+    return response;
+}
 #endif
 } // namespace detail
 
@@ -140,6 +170,16 @@ public:
         std::string payload = std::string("{\"licenseKey\":\"") + detail::escapeJson(licenseKey)
             + "\",\"events\":" + (eventsJsonArray.empty() ? "[]" : eventsJsonArray) + "}";
         return detail::postJson(base + "/v1/metering/sync", payload);
+    }
+
+    std::string getCustomerInfo(
+        const std::string& serverUrl,
+        const std::string& apiKey,
+        const std::string& emailOrId
+    ) const {
+        std::string base = serverUrl;
+        while (!base.empty() && base.back() == '/') base.pop_back();
+        return detail::getJsonWithApiKey(base + "/v1/customers/" + emailOrId + "/entitlements", apiKey);
     }
 #endif
 

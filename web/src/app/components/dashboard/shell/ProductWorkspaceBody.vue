@@ -1,11 +1,27 @@
 <script setup lang="ts">
-import type { DistSubTab, LicenseSubTab, SettingsSubTab, WsTab } from "../../../lib/dashboardNav";
-import { DIST_SUB_TABS, LICENSE_SUB_TABS, SETTINGS_SUB_TABS } from "../../../lib/dashboardNav";
+import type {
+  CustomersSubTab,
+  DistSubTab,
+  LicenseSubTab,
+  MonetizationSubTab,
+  SettingsSubTab,
+  WsTab,
+} from "../../../lib/dashboardNav";
+import {
+  CUSTOMERS_SUB_TABS,
+  DIST_SUB_TABS,
+  LICENSE_SUB_TABS,
+  MONETIZATION_SUB_TABS,
+  SETTINGS_SUB_TABS,
+} from "../../../lib/dashboardNav";
 import ProductSubTabBar from "./ProductSubTabBar.vue";
 import AirgapSigningPanel from "../AirgapSigningPanel.vue";
 import AuditMeteringPanel from "../AuditMeteringPanel.vue";
 import BillingPanel from "../BillingPanel.vue";
+import CustomersPanel from "../CustomersPanel.vue";
 import EnterpriseLabPanel from "../EnterpriseLabPanel.vue";
+import EntitlementsPanel from "../EntitlementsPanel.vue";
+import LeasePolicyPanel from "../LeasePolicyPanel.vue";
 import LicensingPanel from "../LicensingPanel.vue";
 import MigratorPanel from "../MigratorPanel.vue";
 import PricingPlansPanel from "../PricingPlansPanel.vue";
@@ -16,6 +32,8 @@ import ResellersDomainsPanel from "../ResellersDomainsPanel.vue";
 defineProps<{
   product: any;
   activeWsTab: WsTab;
+  monetizationSubTab: MonetizationSubTab;
+  customersSubTab: CustomersSubTab;
   licenseSubTab: LicenseSubTab;
   distSubTab: DistSubTab;
   settingsSubTab: SettingsSubTab;
@@ -34,6 +52,8 @@ defineProps<{
 }>();
 
 const emit = defineEmits<{
+  "update:monetizationSubTab": [v: MonetizationSubTab];
+  "update:customersSubTab": [v: CustomersSubTab];
   "update:licenseSubTab": [v: LicenseSubTab];
   "update:distSubTab": [v: DistSubTab];
   "update:settingsSubTab": [v: SettingsSubTab];
@@ -71,7 +91,66 @@ const emit = defineEmits<{
     @apiKeyRotated="(p) => emit('apiKeyRotated', p)"
   />
 
-  <div v-else-if="activeWsTab === 'licenses'">
+  <div v-else-if="activeWsTab === 'monetization'">
+    <ProductSubTabBar
+      :tabs="MONETIZATION_SUB_TABS"
+      :activeId="monetizationSubTab"
+      @select="(id) => emit('update:monetizationSubTab', id as MonetizationSubTab)"
+    />
+    <PricingPlansPanel
+      v-if="monetizationSubTab === 'plans'"
+      :appId="product.id"
+      @toast="(m, v) => emit('toast', m, v)"
+    />
+    <BillingPanel
+      v-else
+      :appId="product.id"
+      :connectors="connectors"
+      @refresh="emit('refresh')"
+      @toast="(m, v) => emit('toast', m, v)"
+    />
+  </div>
+
+  <div v-else-if="activeWsTab === 'customers'">
+    <ProductSubTabBar
+      :tabs="CUSTOMERS_SUB_TABS"
+      :activeId="customersSubTab"
+      @select="(id) => emit('update:customersSubTab', id as CustomersSubTab)"
+    />
+    <CustomersPanel
+      v-if="customersSubTab === 'customers'"
+      :appId="product.id"
+      @toast="(m, v) => emit('toast', m, v)"
+    />
+    <EntitlementsPanel
+      v-else-if="customersSubTab === 'entitlements'"
+      :appId="product.id"
+      @toast="(m, v) => emit('toast', m, v)"
+    />
+    <div v-else-if="customersSubTab === 'metering'" class="divide-y divide-slate-200">
+      <AuditMeteringPanel
+        section="metering"
+        :meteringMetrics="meteringMetrics"
+        :auditLogs="auditLogs"
+      />
+      <EnterpriseLabPanel
+        mode="wallets"
+        :appId="product.id"
+        @toast="(m, v) => emit('toast', m, v)"
+      />
+    </div>
+    <ResellersDomainsPanel
+      v-else
+      section="resellers"
+      :appId="product.id"
+      :resellers="resellers"
+      :domains="domains"
+      @refresh="emit('refresh')"
+      @toast="(m, v) => emit('toast', m, v)"
+    />
+  </div>
+
+  <div v-else-if="activeWsTab === 'licensing'">
     <ProductSubTabBar
       v-if="licenseSubTab !== 'keys'"
       :tabs="LICENSE_SUB_TABS"
@@ -104,34 +183,13 @@ const emit = defineEmits<{
       @toast="(m, v) => emit('toast', m, v)"
       @keyRotated="(k) => emit('keyRotated', k)"
     />
-    <div v-else-if="licenseSubTab === 'metering'" class="divide-y divide-slate-200">
-      <AuditMeteringPanel
-        section="metering"
-        :meteringMetrics="meteringMetrics"
-        :auditLogs="auditLogs"
-      />
-      <EnterpriseLabPanel
-        mode="wallets"
-        :appId="product.id"
-        @toast="(m, v) => emit('toast', m, v)"
-      />
-    </div>
-    <ResellersDomainsPanel
+    <LeasePolicyPanel
       v-else
-      section="resellers"
-      :appId="product.id"
-      :resellers="resellers"
-      :domains="domains"
+      :product="product"
       @refresh="emit('refresh')"
       @toast="(m, v) => emit('toast', m, v)"
     />
   </div>
-
-  <PricingPlansPanel
-    v-else-if="activeWsTab === 'pricing'"
-    :appId="product.id"
-    @toast="(m, v) => emit('toast', m, v)"
-  />
 
   <div v-else-if="activeWsTab === 'distribution'">
     <ProductSubTabBar
@@ -139,21 +197,8 @@ const emit = defineEmits<{
       :activeId="distSubTab"
       @select="(id) => emit('update:distSubTab', id as DistSubTab)"
     />
-    <BillingPanel
-      v-if="distSubTab === 'billing'"
-      :appId="product.id"
-      :connectors="connectors"
-      @refresh="emit('refresh')"
-      @toast="(m, v) => emit('toast', m, v)"
-    />
-    <EnterpriseLabPanel
-      v-else-if="distSubTab === 'outbound'"
-      mode="webhooks"
-      :appId="product.id"
-      @toast="(m, v) => emit('toast', m, v)"
-    />
     <LicensingPanel
-      v-else-if="distSubTab === 'proxy'"
+      v-if="distSubTab === 'proxy'"
       proxyOnly
       :appId="product.id"
       :publicKey="publicKey"
@@ -163,8 +208,14 @@ const emit = defineEmits<{
       @toast="(m, v) => emit('toast', m, v)"
     />
     <EnterpriseLabPanel
-      v-else
+      v-else-if="distSubTab === 'releases'"
       mode="releases"
+      :appId="product.id"
+      @toast="(m, v) => emit('toast', m, v)"
+    />
+    <EnterpriseLabPanel
+      v-else
+      mode="webhooks"
       :appId="product.id"
       @toast="(m, v) => emit('toast', m, v)"
     />

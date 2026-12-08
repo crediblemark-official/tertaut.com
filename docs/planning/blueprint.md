@@ -233,7 +233,7 @@ Untuk merebut pasar pembuat boilerplate SaaS, UI kit, dan developer library yang
 - [RevenueCat](https://www.revenuecat.com/pricing) bukan MoR, melainkan "single source of truth" untuk status langganan dan entitlement lintas platform (iOS, Android, dan [Web Billing](https://www.revenuecat.com/billing)), dengan skema [gratis hingga \$2.500 Monthly Tracked Revenue (MTR), lalu 1% MTR](https://www.appsetupkit.com/blog/revenuecat-pricing).
 - **Celah pasar:** RevenueCat dominan di mobile dan web, tetapi tidak dirancang untuk aplikasi desktop (HWID locking, offline Ed25519), floating license, air-gapped, maupun private package registry.
 - **Arsitektur Pilihan untuk Tertaut:** Tertaut berperan sebagai Unified Licensing & Entitlement Engine lintas Desktop, AI Lokal, Web, Mobile, dan GitHub/Package Registry, lalu terhubung plug-and-play via webhook ke MoR pihak ketiga seperti Creem.io, Paddle, Polar, Stripe, atau Xendit/Midtrans untuk urusan pajak dan pembayaran.
-- **Skema Harga "Free Until You Earn":** Mengadopsi daya tarik RevenueCat dan Creem, Tertaut dapat menawarkan akses gratis penuh hingga \$1.000–\$2.500 pendapatan bulanan (atau 250 aktivasi aktif), lalu berlanjut ke tarif flat terjangkau (\$29/\$99 per bulan) atau 1% MTR dengan batas atas (cap).
+- **Skema Harga Aktif (Bagian 2.2) vs Wacana "1% MTR":** Saat ini sistem produksi menggunakan skema paket tetap berbasis kuota aktivasi aktif (`Free $0 / Indie Pro $29 / Scale $99 / Enterprise $399`) sesuai Bagian 2.2. Opsi _1% MTR_ pada paragraf di atas dicatat sebagai referensi evaluasi alternatif, belum diaktifkan di billing engine.
 
 # **10\. Strategi Pembayaran Indonesia & Global (Dual-Track Connector)**
 

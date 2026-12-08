@@ -4,7 +4,7 @@ Tertaut menyediakan SDK untuk verifikasi **Ed25519 offline (`<1 ms`)**, fingerpr
 
 > Untuk panggilan HTTP langsung dari backend Anda, lihat **[Server-to-Server API](/api/server-to-server)**.
 >
-> **Catatan HWID & FFI**: Algoritma HWID bersifat per-SDK (`blake3` di Rust/FFI, `blake2b` di Python, `SHA-256` di JVM) sehingga aktivasi dan verifikasi offline harus menggunakan SDK yang sama pada perangkat tersebut. Wrapper FFI (`C++`, `Go`, `C#/.NET`, `Swift`) saat ini berfokus pada fingerprinting + verifikasi lease offline.
+> **Catatan HWID & FFI**: Seluruh SDK (Rust, Tauri, FFI, Python, JVM) memakai format HWID portabel **SHA-256** (`hwid_<32 hex>`) atas `{product_id}|{os_family}|{machine_id}` dengan fallback otomatis ke BLAKE3 legacy di `tertaut-ffi` dan `tauri-plugin-tertaut`. Keempat wrapper FFI (`C++`, `Go`, `C#/.NET`, `Swift`) juga menyediakan helper HTTP (`activate` / `syncMetering`).
 
 ---
 
@@ -12,10 +12,10 @@ Tertaut menyediakan SDK untuk verifikasi **Ed25519 offline (`<1 ms`)**, fingerpr
 
 | Bahasa / Platform               | Lokasi di Repo                            | Mekanisme Kriptografi                                     |
 | :------------------------------ | :---------------------------------------- | :-------------------------------------------------------- |
-| **Rust (Native)**               | `crates/tertaut-sdk`                      | `tertaut-core` (`ed25519-dalek` + `blake3`)               |
+| **Rust (Native)**               | `crates/tertaut-sdk`                      | `tertaut-core` (`ed25519-dalek` + `SHA-256` / `blake3`)   |
 | **Tauri v2 Plugin**             | `crates/tauri-plugin-tertaut`             | Membungkus `tertaut-sdk` + `app_data_dir` lease cache     |
 | **TypeScript / Node / Browser** | `packages/sdk` (`@tertaut/sdk`)           | WebCrypto `crypto.subtle` (`verifyEd25519LeaseOffline`)   |
-| **Python 3.10+**                | `packages/sdk-python`                     | `cryptography` Ed25519 + `blake2b` HWID                   |
+| **Python 3.10+**                | `packages/sdk-python`                     | `cryptography` Ed25519 + `SHA-256` HWID portabel          |
 | **JVM / Kotlin / Android**      | `packages/sdk-jvm`                        | JDK 17+ `java.security` Ed25519 (zero dependency)         |
 | **C ABI & C++17 / JUCE**        | `crates/tertaut-ffi` + `packages/sdk-cpp` | `libtertaut_ffi` (`cdylib` / `staticlib`) + `tertaut.hpp` |
 | **Go (cgo)**                    | `packages/sdk-go`                         | Link statis ke `libtertaut_ffi.a`                         |

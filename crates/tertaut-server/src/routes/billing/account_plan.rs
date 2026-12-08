@@ -19,7 +19,7 @@ pub async fn handle_get_account_plan(
     let builder_id = resolve_builder_id(&state.db, &session).await?;
     let user_id = builder_id.to_string();
     let sub = sqlx::query(
-        "SELECT plan_tier, status, billing_provider FROM vendor_subscriptions WHERE user_id = $1",
+        "SELECT plan_tier, status, billing_provider, distribution_addon_gb FROM vendor_subscriptions WHERE user_id = $1",
     )
     .bind(&user_id)
     .fetch_optional(&state.db)
@@ -34,6 +34,12 @@ pub async fn handle_get_account_plan(
     let billing_provider = sub
         .as_ref()
         .and_then(|r| r.get::<Option<String>, _>("billing_provider"));
+    let addon_gb: i64 = i64::from(
+        sub.as_ref()
+            .map(|r| r.get::<i32, _>("distribution_addon_gb"))
+            .unwrap_or(0)
+            .max(0),
+    );
 
     let active_activations: i64 = sqlx::query_scalar(
         r#"
@@ -48,22 +54,54 @@ pub async fn handle_get_account_plan(
     .fetch_one(&state.db)
     .await?;
 
+    let active_customers: i64 = sqlx::query_scalar(
+        r#"
+        SELECT COUNT(DISTINCT c.id)
+        FROM customers c
+        JOIN projects p ON p.id = c.app_id
+        WHERE p.builder_id = $1
+        "#,
+    )
+    .bind(builder_id)
+    .fetch_one(&state.db)
+    .await?;
+
     let total_products: i64 =
         sqlx::query_scalar("SELECT COUNT(*) FROM projects WHERE builder_id = $1")
             .bind(builder_id)
             .fetch_one(&state.db)
             .await?;
 
+    let month_key = chrono::Utc::now().format("%Y-%m").to_string();
+    let dist_bytes_used: i64 = sqlx::query_scalar(
+        "SELECT COALESCE(bytes_transferred, 0) FROM distribution_usage_monthly WHERE builder_id = $1 AND month_key = $2 LIMIT 1",
+    )
+    .bind(builder_id)
+    .bind(&month_key)
+    .fetch_optional(&state.db)
+    .await?
+    .unwrap_or(0);
+    let dist_limit_bytes = (tier.included_distribution_gb() + addon_gb) * 1_073_741_824;
+
     Ok(Json(json!({
         "planTier": tier,
         "status": status,
         "billingProvider": billing_provider,
         "sandboxMode": state.config.sandbox_mode,
+        "morPricing": {
+            "platformFeeBps": tier.mor_platform_fee_bps(),
+            "platformFeePct": (tier.mor_platform_fee_bps() as f64) / 100.0,
+        },
         "usage": {
             "activeActivations": active_activations,
             "maxActiveActivations": tier.max_active_activations(),
+            "activeCustomers": active_customers,
+            "maxActiveCustomers": tier.max_active_customers(),
             "productsCount": total_products,
             "maxProducts": tier.max_products(),
+            "distributionBytesUsed": dist_bytes_used,
+            "distributionLimitBytes": dist_limit_bytes,
+            "distributionAddonGb": addon_gb,
         },
         "capabilities": {
             "floating": tier.allows_floating(),
@@ -89,6 +127,7 @@ pub async fn handle_update_account_plan(
     let user_id = resolve_builder_id(&state.db, &session).await?.to_string();
     let normalized = match req.plan_tier.trim().to_ascii_lowercase().as_str() {
         "free" => "free",
+        "starter" => "starter",
         "indie_pro" | "pro" | "indie" => "indie_pro",
         "scale" => "scale",
         "enterprise" => "enterprise",
@@ -147,6 +186,7 @@ pub async fn handle_account_plan_checkout_status(
     let builder_id = resolve_builder_id(&state.db, &session).await?;
     let user_id = builder_id.to_string();
     let normalized = match q.plan_tier.trim().to_ascii_lowercase().as_str() {
+        "starter" => "starter",
         "indie_pro" | "pro" | "indie" => "indie_pro",
         "scale" => "scale",
         "enterprise" => "enterprise",
@@ -254,4 +294,50 @@ pub async fn handle_account_plan_checkout_status(
     }
 
     Ok(Json(json!({ "paid": paid, "planTier": normalized })))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DistributionAddonReq {
+    pub add_gb: i32,
+}
+
+pub async fn handle_update_distribution_addon(
+    session: CurrentSession<AppAuthSchema>,
+    State(state): State<AppState>,
+    Json(req): Json<DistributionAddonReq>,
+) -> Result<Json<Value>, AppError> {
+    let user_id = resolve_builder_id(&state.db, &session).await?.to_string();
+    let add_gb = req.add_gb.clamp(0, 5000);
+    if !state.config.sandbox_mode && add_gb > 0 {
+        return Err(AppError::Forbidden(
+            "pembelian add-on bandwidth pada mode live memerlukan checkout terverifikasi".into(),
+        ));
+    }
+
+    sqlx::query(
+        r#"
+        INSERT INTO vendor_subscriptions (user_id, plan_tier, status, distribution_addon_gb, updated_at)
+        VALUES ($1, 'free', 'active', $2, NOW())
+        ON CONFLICT (user_id) DO UPDATE
+        SET distribution_addon_gb = vendor_subscriptions.distribution_addon_gb + EXCLUDED.distribution_addon_gb,
+            updated_at = NOW()
+        "#,
+    )
+    .bind(&user_id)
+    .bind(add_gb)
+    .execute(&state.db)
+    .await?;
+
+    let total_addon: i32 = sqlx::query_scalar(
+        "SELECT COALESCE(distribution_addon_gb, 0) FROM vendor_subscriptions WHERE user_id = $1 LIMIT 1",
+    )
+    .bind(&user_id)
+    .fetch_one(&state.db)
+    .await?;
+
+    Ok(Json(json!({
+        "ok": true,
+        "distributionAddonGb": total_addon,
+    })))
 }

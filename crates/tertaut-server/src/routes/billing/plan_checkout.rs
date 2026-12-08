@@ -26,6 +26,7 @@ pub async fn handle_create_account_plan_checkout(
     let builder_id = resolve_builder_id(&state.db, &session).await?;
     let user_id = builder_id.to_string();
     let (normalized, amount_idr, label) = match req.plan_tier.trim().to_ascii_lowercase().as_str() {
+        "starter" => ("starter", 149_000_i64, "Tertaut Starter ($9/bln)"),
         "indie_pro" | "pro" | "indie" => {
             ("indie_pro", 479_000_i64, "Tertaut Indie / Pro ($29/bln)")
         }

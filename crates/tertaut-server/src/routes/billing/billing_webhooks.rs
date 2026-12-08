@@ -78,6 +78,13 @@ pub async fn handle_billing_webhook(
         .and_then(|v| v.as_str())
         .map(|s| s.to_string());
 
+    let price_id = payload
+        .pointer("/data/metadata/price_id")
+        .or_else(|| payload.pointer("/data/price_id"))
+        .or_else(|| payload.get("price_id"))
+        .and_then(|v| v.as_str())
+        .map(|s| s.to_string());
+
     let outcome = process_provider_webhook(
         &state.db,
         provider,
@@ -88,6 +95,22 @@ pub async fn handle_billing_webhook(
         payload,
     )
     .await?;
+
+    if let Some(email) = customer_email.as_deref() {
+        if let Err(err) = crate::routes::entitlements::sync_entitlements_from_webhook(
+            &state.db,
+            &app_id,
+            email,
+            outcome.license_key.as_deref(),
+            price_id.as_deref(),
+            &event_id,
+            &outcome.action,
+        )
+        .await
+        {
+            tracing::warn!(app_id = %app_id, error = %err, "failed to sync customer entitlements from webhook");
+        }
+    }
 
     if outcome.action == "issued" {
         if let (Some(email), Some(key)) =

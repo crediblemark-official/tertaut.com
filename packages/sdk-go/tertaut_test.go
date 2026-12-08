@@ -26,3 +26,15 @@ func TestFingerprintAndVerifyInvalidLease(t *testing.T) {
 		t.Fatalf("expected valid:false for invalid signature, got %s", res)
 	}
 }
+
+func TestIsEntitlementActive(t *testing.T) {
+	payload := `{"entitlements":[{"key":"pro_features","status":"ACTIVE"},{"key":"old","status":"REVOKED"}]}`
+	ok, err := IsEntitlementActive(payload, "PRO_FEATURES")
+	if err != nil || !ok {
+		t.Fatalf("expected true, got ok=%v err=%v", ok, err)
+	}
+	ok2, err := IsEntitlementActive(payload, "old")
+	if err != nil || ok2 {
+		t.Fatalf("expected false for REVOKED, got ok=%v err=%v", ok2, err)
+	}
+}

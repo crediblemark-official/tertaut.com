@@ -4,9 +4,11 @@ import { authClient } from "../lib/auth";
 import { apiJson, copyText, extractApiError } from "../lib/api";
 import {
   PLAN_LABEL_MAP,
+  type CustomersSubTab,
   type DistSubTab,
   type GlobalTab,
   type LicenseSubTab,
+  type MonetizationSubTab,
   type NavItem,
   type SettingsSubTab,
   type WsTab,
@@ -22,9 +24,11 @@ export function useDashboardState() {
   const context = ref<"global" | "product">("global");
   const activeGlobalTab = ref<GlobalTab>("products");
   const selectedProductId = ref<string | null>(null);
-  const activeWsTab = ref<WsTab>("licenses");
+  const activeWsTab = ref<WsTab>("licensing");
+  const monetizationSubTab = ref<MonetizationSubTab>("plans");
+  const customersSubTab = ref<CustomersSubTab>("customers");
   const licenseSubTab = ref<LicenseSubTab>("keys");
-  const distSubTab = ref<DistSubTab>("billing");
+  const distSubTab = ref<DistSubTab>("proxy");
   const settingsSubTab = ref<SettingsSubTab>("general");
   const mobileSidebarOpen = ref(false);
   const sidebarCollapsed = ref(false);
@@ -59,8 +63,9 @@ export function useDashboardState() {
 
   const globalNavItems = computed<NavItem<GlobalTab>[]>(() => [
     { id: "products", label: "Produk", icon: "layers" },
-    { id: "orders", label: "Pesanan", icon: "receipt", badge: licenses.value.length },
-    { id: "payout", label: "Payout", icon: "landmark" },
+    { id: "customers", label: "Customers & Pesanan", icon: "users", badge: licenses.value.length },
+    { id: "payout", label: "Payout & Tax", icon: "landmark" },
+    { id: "gateways", label: "Payment Gateways", icon: "plug" },
     { id: "account", label: "Akun & Billing", icon: "sliders" },
   ]);
 
@@ -90,8 +95,21 @@ export function useDashboardState() {
         action: () => openWorkspace(p.id),
       })),
       { label: "Menu: Produk", sub: "Daftar semua produk", action: () => switchGlobal("products") },
-      { label: "Menu: Pesanan", sub: "Transaksi & lisensi", action: () => switchGlobal("orders") },
-      { label: "Menu: Payout", sub: "Konektor MoR", action: () => switchGlobal("payout") },
+      {
+        label: "Menu: Customers & Pesanan",
+        sub: "Transaksi & lisensi",
+        action: () => switchGlobal("customers"),
+      },
+      {
+        label: "Menu: Payout & Tax",
+        sub: "Saldo MoR & settlement",
+        action: () => switchGlobal("payout"),
+      },
+      {
+        label: "Menu: Payment Gateways",
+        sub: "Konektor gateway global",
+        action: () => switchGlobal("gateways"),
+      },
       { label: "Menu: Akun & Billing", sub: "Paket & sesi", action: () => switchGlobal("account") },
     ];
     return base.filter((x) => x.label.toLowerCase().includes(q) || x.sub.toLowerCase().includes(q));
@@ -118,16 +136,30 @@ export function useDashboardState() {
       context.value = "product";
       const changed = selectedProductId.value !== appId;
       selectedProductId.value = appId;
-      const mapped =
-        tabParam === "integrations" || tabParam === "enterprise" ? "distribution" : tabParam;
-      const valid: WsTab[] = ["overview", "licenses", "pricing", "distribution", "settings"];
+      const legacyMap: Record<string, WsTab> = {
+        pricing: "monetization",
+        licenses: "licensing",
+        integrations: "distribution",
+        enterprise: "distribution",
+      };
+      const mapped = legacyMap[tabParam] || tabParam;
+      const valid: WsTab[] = [
+        "overview",
+        "monetization",
+        "customers",
+        "licensing",
+        "distribution",
+        "settings",
+      ];
       activeWsTab.value = valid.includes(mapped as WsTab) ? (mapped as WsTab) : "overview";
       if (changed) void fetchProductContextData(appId);
       return;
     }
     context.value = "global";
-    if (path.endsWith("/orders")) activeGlobalTab.value = "orders";
+    if (path.endsWith("/customers") || path.endsWith("/orders"))
+      activeGlobalTab.value = "customers";
     else if (path.endsWith("/payouts")) activeGlobalTab.value = "payout";
+    else if (path.endsWith("/gateways")) activeGlobalTab.value = "gateways";
     else if (path.endsWith("/billing")) activeGlobalTab.value = "account";
     else activeGlobalTab.value = "products";
   }
@@ -138,14 +170,15 @@ export function useDashboardState() {
     mobileSidebarOpen.value = false;
     const map: Record<GlobalTab, string> = {
       products: "/dashboard/products",
-      orders: "/dashboard/orders",
+      customers: "/dashboard/customers",
       payout: "/dashboard/payouts",
+      gateways: "/dashboard/gateways",
       account: "/dashboard/billing",
     };
     router.push(map[tab]);
   }
 
-  async function openWorkspace(pid: string, tab: WsTab = "licenses") {
+  async function openWorkspace(pid: string, tab: WsTab = "licensing") {
     mobileSidebarOpen.value = false;
     await router.push(`/dashboard/p/${encodeURIComponent(pid)}/${tab}`);
   }
@@ -222,6 +255,9 @@ export function useDashboardState() {
     name: string;
     slug: string;
     appType: string;
+    productMode?: string;
+    billingTrack?: string;
+    startWith?: "empty" | "import";
     priceCents: number;
     currency: string;
   }) {
@@ -240,6 +276,8 @@ export function useDashboardState() {
           name: payload.name.trim(),
           slug,
           appType: payload.appType,
+          productMode: payload.productMode,
+          billingTrack: payload.billingTrack,
           priceCents: payload.priceCents,
           currency: payload.currency,
         }),
@@ -250,7 +288,12 @@ export function useDashboardState() {
       }
       await loadOverview();
       showToast(`Produk ${data.name} dibuat`, "success");
-      await openWorkspace(data.id, "overview");
+      if (payload.startWith === "import") {
+        settingsSubTab.value = "import";
+        await openWorkspace(data.id, "settings");
+      } else {
+        await openWorkspace(data.id, "overview");
+      }
     } catch (e: any) {
       showToast(extractApiError(e?.message, "Gagal membuat produk"), "error");
     } finally {
@@ -324,6 +367,8 @@ export function useDashboardState() {
     activeGlobalTab,
     selectedProductId,
     activeWsTab,
+    monetizationSubTab,
+    customersSubTab,
     licenseSubTab,
     distSubTab,
     settingsSubTab,

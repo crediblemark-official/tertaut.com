@@ -22,6 +22,8 @@ pub struct CreateProductRequest {
     pub name: String,
     pub slug: String,
     pub app_type: Option<String>,
+    pub product_mode: Option<String>,
+    pub billing_track: Option<String>,
     pub price_cents: Option<i64>,
     pub currency: Option<String>,
 }
@@ -31,6 +33,10 @@ pub struct CreateProductRequest {
 pub struct UpdateProductRequest {
     pub name: Option<String>,
     pub app_type: Option<String>,
+    pub product_mode: Option<String>,
+    pub billing_track: Option<String>,
+    pub lease_ttl_policy: Option<String>,
+    pub lease_max_days: Option<i32>,
     pub price_cents: Option<i64>,
     pub currency: Option<String>,
 }
@@ -49,6 +55,11 @@ pub async fn create_product(
     let api_key = format!("tt_live_{}", Uuid::new_v4().simple());
     let test_api_key = format!("tt_test_{}", Uuid::new_v4().simple());
     let app_type = req.app_type.as_deref().unwrap_or("desktop_onprem");
+    let product_mode = req.product_mode.as_deref().unwrap_or(match app_type {
+        "saas_web" | "mobile_app" | "ai_api" => "saas_entitlement",
+        _ => "hybrid",
+    });
+    let billing_track = req.billing_track.as_deref().unwrap_or("managed_mor");
     let price_cents = req.price_cents.unwrap_or(299_000).max(0);
     let currency = req
         .currency
@@ -104,8 +115,8 @@ pub async fn create_product(
 
     sqlx::query(
         r#"
-        INSERT INTO projects (id, api_key, test_api_key, builder_id, name, slug, mode, app_type, price_cents, currency)
-        VALUES ($1, $2, $3, $4, $5, $6, 'live', $7, $8, $9)
+        INSERT INTO projects (id, api_key, test_api_key, builder_id, name, slug, mode, app_type, product_mode, billing_track, price_cents, currency)
+        VALUES ($1, $2, $3, $4, $5, $6, 'live', $7, $8, $9, $10, $11)
         "#,
     )
     .bind(&app_id)
@@ -115,6 +126,8 @@ pub async fn create_product(
     .bind(req.name.trim())
     .bind(req.slug.trim().to_ascii_lowercase())
     .bind(app_type)
+    .bind(product_mode)
+    .bind(billing_track)
     .bind(price_cents)
     .bind(&currency)
     .execute(db)
@@ -138,6 +151,10 @@ pub async fn create_product(
         "name": req.name,
         "slug": req.slug,
         "appType": app_type,
+        "productMode": product_mode,
+        "billingTrack": billing_track,
+        "leaseTtlPolicy": "sync_subscription",
+        "leaseMaxDays": 7,
         "priceCents": price_cents,
         "currency": currency,
         "apiKey": api_key,
@@ -166,7 +183,7 @@ pub async fn list_products_for_builder(
     builder_id: Uuid,
 ) -> Result<Vec<serde_json::Value>, AppError> {
     let rows = sqlx::query(
-        "SELECT id, name, slug, mode, app_type, price_cents, currency, api_key, test_api_key, created_at FROM projects WHERE builder_id = $1 ORDER BY created_at DESC LIMIT 100",
+        "SELECT id, name, slug, mode, app_type, product_mode, billing_track, lease_ttl_policy, lease_max_days, price_cents, currency, api_key, test_api_key, created_at FROM projects WHERE builder_id = $1 ORDER BY created_at DESC LIMIT 100",
     )
     .bind(builder_id)
     .fetch_all(db)
@@ -183,6 +200,10 @@ pub async fn list_products_for_builder(
                 "slug": r.get::<String, _>("slug"),
                 "mode": r.get::<String, _>("mode"),
                 "appType": r.get::<String, _>("app_type"),
+                "productMode": r.get::<String, _>("product_mode"),
+                "billingTrack": r.get::<String, _>("billing_track"),
+                "leaseTtlPolicy": r.get::<String, _>("lease_ttl_policy"),
+                "leaseMaxDays": r.get::<i32, _>("lease_max_days"),
                 "priceCents": r.get::<i64, _>("price_cents"),
                 "currency": r.get::<String, _>("currency"),
                 "apiKeyPreview": mask_api_key(&api_key),
@@ -246,9 +267,13 @@ pub async fn update_product(
             app_type = COALESCE($3, app_type),
             price_cents = COALESCE($4, price_cents),
             currency = COALESCE($5, currency),
+            product_mode = COALESCE($6, product_mode),
+            billing_track = COALESCE($7, billing_track),
+            lease_ttl_policy = COALESCE($8, lease_ttl_policy),
+            lease_max_days = COALESCE($9, lease_max_days),
             updated_at = NOW()
         WHERE id = $1
-        RETURNING id, name, slug, mode, app_type, price_cents, currency
+        RETURNING id, name, slug, mode, app_type, product_mode, billing_track, lease_ttl_policy, lease_max_days, price_cents, currency
         "#,
     )
     .bind(app_id)
@@ -260,6 +285,10 @@ pub async fn update_product(
             .as_deref()
             .map(|c| c.trim().to_ascii_uppercase()),
     )
+    .bind(req.product_mode.as_deref())
+    .bind(req.billing_track.as_deref())
+    .bind(req.lease_ttl_policy.as_deref())
+    .bind(req.lease_max_days.map(|d| d.clamp(1, 365)))
     .fetch_optional(db)
     .await?
     .ok_or_else(|| AppError::NotFound("product not found".into()))?;
@@ -270,6 +299,10 @@ pub async fn update_product(
         "slug": row.get::<String, _>("slug"),
         "mode": row.get::<String, _>("mode"),
         "appType": row.get::<String, _>("app_type"),
+        "productMode": row.get::<String, _>("product_mode"),
+        "billingTrack": row.get::<String, _>("billing_track"),
+        "leaseTtlPolicy": row.get::<String, _>("lease_ttl_policy"),
+        "leaseMaxDays": row.get::<i32, _>("lease_max_days"),
         "priceCents": row.get::<i64, _>("price_cents"),
         "currency": row.get::<String, _>("currency"),
     }))

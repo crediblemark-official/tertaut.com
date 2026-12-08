@@ -12,8 +12,22 @@ const tiers = [
     features: [
       "Diizinkan untuk produksi komersial",
       "Verifikasi offline Ed25519 lengkap",
-      "1 produk & validasi node-locked",
-      "Webhook standar",
+      "1 produk & 1 GB Package Proxy",
+      "MoR fee 3% (+ biaya riil PSP)",
+    ],
+  },
+  {
+    id: "starter",
+    name: "Starter",
+    price: "$9",
+    period: "/bulan",
+    quota: "Hingga 1.000 aktivasi / customers",
+    featured: false,
+    features: [
+      "Hingga 3 produk & 5 GB Proxy",
+      "Usage Metering & Customer Portal",
+      "MoR fee 1,5% (+ biaya riil PSP)",
+      "Cocok untuk solo developer",
     ],
   },
   {
@@ -80,7 +94,7 @@ const tiers = [
 
   <!-- Hairline-divided pricing rail -->
   <section class="w-full border-b border-slate-200 bg-surface px-0 sm:px-6 lg:px-8">
-    <div class="wa-rail grid divide-y divide-slate-200 md:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0">
+    <div class="wa-rail grid divide-y divide-slate-200 md:grid-cols-2 lg:grid-cols-5 lg:divide-x lg:divide-y-0">
       {tiers.map((tier) => (
         <div
           class:list={[

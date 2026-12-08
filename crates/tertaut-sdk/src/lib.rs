@@ -198,6 +198,37 @@ impl TertautClient {
         Ok(())
     }
 
+    pub async fn get_customer_info(
+        &self,
+        api_key: &str,
+        email_or_id: &str,
+    ) -> Result<serde_json::Value, TertautSdkError> {
+        let base = self.config.server_url.trim_end_matches('/');
+        let url = format!("{base}/v1/customers/{}/entitlements", email_or_id.trim());
+        let resp = self
+            .http
+            .get(url)
+            .header("x-tertaut-api-key", api_key.trim())
+            .send()
+            .await?;
+        if !resp.status().is_success() {
+            let status = resp.status();
+            let text = resp.text().await.unwrap_or_default();
+            return Err(TertautSdkError::ServerRejected(format!("{status}: {text}")));
+        }
+        Ok(resp.json().await?)
+    }
+
+    pub async fn has_entitlement(
+        &self,
+        api_key: &str,
+        email_or_id: &str,
+        entitlement_key: &str,
+    ) -> Result<bool, TertautSdkError> {
+        let info = self.get_customer_info(api_key, email_or_id).await?;
+        Ok(is_entitlement_active(&info, entitlement_key))
+    }
+
     pub fn new_meter_event(
         license_id: Uuid,
         hwid: Option<String>,
@@ -214,6 +245,27 @@ impl TertautClient {
             recorded_at,
         }
     }
+}
+
+pub fn is_entitlement_active(info: &serde_json::Value, entitlement_key: &str) -> bool {
+    let target = entitlement_key.trim().to_ascii_lowercase();
+    info.get("entitlements")
+        .and_then(|v| v.as_array())
+        .map(|arr| {
+            arr.iter().any(|e| {
+                let key_match = e
+                    .get("key")
+                    .and_then(|k| k.as_str())
+                    .map(|k| k.eq_ignore_ascii_case(&target))
+                    .unwrap_or(false);
+                let status_ok = matches!(
+                    e.get("status").and_then(|s| s.as_str()),
+                    Some("ACTIVE") | Some("GRACE_PERIOD")
+                );
+                key_match && status_ok
+            })
+        })
+        .unwrap_or(false)
 }
 
 #[cfg(test)]

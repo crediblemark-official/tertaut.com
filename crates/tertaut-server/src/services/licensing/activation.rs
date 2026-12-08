@@ -159,6 +159,30 @@ pub async fn activate_license(
     let grace_days: i32 = row.get("grace_period_days");
     let maintenance_expires_at: Option<DateTime<Utc>> = row.get("maintenance_expires_at");
 
+    let proj_policy = sqlx::query(
+        "SELECT lease_ttl_policy, lease_max_days FROM projects WHERE id = $1 LIMIT 1",
+    )
+    .bind(&app_id)
+    .fetch_optional(db)
+    .await?;
+
+    let (lease_ttl_policy, lease_max_days) = proj_policy
+        .map(|r| {
+            (
+                r.get::<String, _>("lease_ttl_policy"),
+                r.get::<i32, _>("lease_max_days").clamp(1, 365),
+            )
+        })
+        .unwrap_or_else(|| ("sync_subscription".to_string(), 7));
+
+    let lease_expires_at = compute_synced_lease_expiry(
+        now,
+        expires_at,
+        &lease_ttl_policy,
+        lease_max_days,
+        grace_days,
+    );
+
     let payload = LicenseLeasePayload {
         lease_id: Uuid::now_v7(),
         license_id: Uuid::new_v5(&Uuid::NAMESPACE_OID, license_id.as_bytes()),
@@ -170,7 +194,7 @@ pub async fn activate_license(
         features,
         entitlements: features_val,
         issued_at: now,
-        expires_at,
+        expires_at: lease_expires_at,
         maintenance_expires_at,
         grace_period_days: grace_days.max(1) as u32,
         last_verified_at: now,
@@ -201,4 +225,26 @@ pub async fn activate_license(
         public_key_b64,
         signed_lease,
     })
+}
+
+pub fn compute_synced_lease_expiry(
+    now: DateTime<Utc>,
+    expires_at: Option<DateTime<Utc>>,
+    lease_ttl_policy: &str,
+    lease_max_days: i32,
+    grace_days: i32,
+) -> Option<DateTime<Utc>> {
+    if lease_ttl_policy == "sync_subscription" {
+        expires_at.map(|exp| {
+            let max_cap = now + chrono::Duration::days(i64::from(lease_max_days.clamp(1, 365)));
+            let sub_with_grace = exp + chrono::Duration::days(i64::from(grace_days.max(0)));
+            if max_cap < sub_with_grace {
+                max_cap
+            } else {
+                sub_with_grace
+            }
+        })
+    } else {
+        expires_at
+    }
 }

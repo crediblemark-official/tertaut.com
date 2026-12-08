@@ -57,4 +57,57 @@ describe("@tertaut/sdk v3 contract alignment", () => {
       globalThis.fetch = origFetch;
     }
   });
+
+  it("queries customer entitlements via getCustomerInfo and hasEntitlement", async () => {
+    const calls: Array<{ url: string; headers: Record<string, string> }> = [];
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input.toString();
+      const hdrs = (init?.headers || {}) as Record<string, string>;
+      calls.push({ url, headers: hdrs });
+      return new Response(
+        JSON.stringify({
+          customer: { email: "budi@acme.id", appId: "app_demo" },
+          entitlements: [
+            {
+              id: "ce_1",
+              entitlementId: "ent_1",
+              key: "pro_features",
+              name: "Pro",
+              status: "ACTIVE",
+            },
+            {
+              id: "ce_2",
+              entitlementId: "ent_2",
+              key: "old_addon",
+              name: "Old",
+              status: "REVOKED",
+            },
+          ],
+          licenses: [],
+          creditBalance: 5000,
+        }),
+        { status: 200, headers: { "content-type": "application/json" } }
+      );
+    }) as typeof fetch;
+
+    try {
+      const sdk = new Tertaut({
+        apiKey: "tt_test_123",
+        appId: "app_demo",
+        baseUrl: "https://tertaut.com",
+      });
+
+      const info = await sdk.getCustomerInfo("budi@acme.id");
+      expect(info.creditBalance).toBe(5000);
+      expect(calls[0].url).toBe("https://tertaut.com/v1/customers/budi%40acme.id/entitlements");
+      expect(calls[0].headers["x-tertaut-api-key"]).toBe("tt_test_123");
+
+      expect(await sdk.hasEntitlement("budi@acme.id", "pro_features")).toBe(true);
+      expect(await sdk.hasEntitlement("budi@acme.id", "old_addon")).toBe(false);
+      expect(await sdk.hasEntitlement("budi@acme.id", "missing_key")).toBe(false);
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+  });
 });

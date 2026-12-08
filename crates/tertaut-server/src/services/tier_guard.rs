@@ -8,6 +8,7 @@ use crate::error::AppError;
 #[serde(rename_all = "snake_case")]
 pub enum PlanTier {
     Free,
+    Starter,
     IndiePro,
     Scale,
     Enterprise,
@@ -16,6 +17,7 @@ pub enum PlanTier {
 impl PlanTier {
     pub fn from_str_or_default(raw: Option<&str>) -> Self {
         match raw.unwrap_or("free").trim().to_ascii_lowercase().as_str() {
+            "starter" => Self::Starter,
             "indie_pro" | "pro" | "indie" => Self::IndiePro,
             "scale" => Self::Scale,
             "enterprise" => Self::Enterprise,
@@ -26,21 +28,45 @@ impl PlanTier {
     pub fn max_active_activations(self) -> Option<i64> {
         match self {
             PlanTier::Free => Some(250),
+            PlanTier::Starter => Some(1_000),
             PlanTier::IndiePro => Some(2_500),
             PlanTier::Scale => Some(15_000),
             PlanTier::Enterprise => None,
         }
     }
 
+    pub fn max_active_customers(self) -> Option<i64> {
+        self.max_active_activations()
+    }
+
     pub fn max_products(self) -> Option<i64> {
         match self {
             PlanTier::Free => Some(1),
+            PlanTier::Starter => Some(3),
             PlanTier::IndiePro | PlanTier::Scale | PlanTier::Enterprise => None,
         }
     }
 
+    pub fn included_distribution_gb(self) -> i64 {
+        match self {
+            PlanTier::Free => 1,
+            PlanTier::Starter => 5,
+            PlanTier::IndiePro => 10,
+            PlanTier::Scale => 50,
+            PlanTier::Enterprise => 250,
+        }
+    }
+
+    pub fn mor_platform_fee_bps(self) -> i64 {
+        match self {
+            PlanTier::Free => 300,    // 3.0%
+            PlanTier::Starter => 150, // 1.5%
+            PlanTier::IndiePro | PlanTier::Scale | PlanTier::Enterprise => 0,
+        }
+    }
+
     pub fn allows_floating(self) -> bool {
-        !matches!(self, PlanTier::Free)
+        !matches!(self, PlanTier::Free | PlanTier::Starter)
     }
 
     pub fn allows_custom_domain(self) -> bool {
@@ -164,10 +190,57 @@ pub async fn check_product_quota(
         .await?;
     if count >= limit {
         return Err(AppError::Forbidden(format!(
-            "product quota reached ({count}/{limit}) for Free tier"
+            "product quota reached ({count}/{limit}) for current tier"
         )));
     }
     Ok(())
+}
+
+pub async fn check_distribution_bandwidth(
+    db: &PgPool,
+    builder_id: Uuid,
+    extra_bytes: i64,
+) -> Result<(i64, i64, bool), AppError> {
+    let sub = sqlx::query(
+        "SELECT plan_tier, status, distribution_addon_gb FROM vendor_subscriptions WHERE user_id = $1 LIMIT 1",
+    )
+    .bind(builder_id.to_string())
+    .fetch_optional(db)
+    .await?;
+
+    let (tier, addon_gb) = if let Some(r) = sub {
+        let status: String = r.get("status");
+        let raw_tier: String = r.get("plan_tier");
+        let addon: i32 = r.get("distribution_addon_gb");
+        let t = if status.eq_ignore_ascii_case("active") {
+            PlanTier::from_str_or_default(Some(&raw_tier))
+        } else {
+            PlanTier::Free
+        };
+        (t, i64::from(addon.max(0)))
+    } else {
+        (PlanTier::Free, 0)
+    };
+
+    let limit_bytes = (tier.included_distribution_gb() + addon_gb) * 1_073_741_824;
+    let month_key = chrono::Utc::now().format("%Y-%m").to_string();
+    let used_bytes: i64 = sqlx::query_scalar(
+        "SELECT COALESCE(bytes_transferred, 0) FROM distribution_usage_monthly WHERE builder_id = $1 AND month_key = $2 LIMIT 1",
+    )
+    .bind(builder_id)
+    .bind(&month_key)
+    .fetch_optional(db)
+    .await?
+    .unwrap_or(0);
+
+    let over_limit = used_bytes.saturating_add(extra_bytes) > limit_bytes;
+    if over_limit && matches!(tier, PlanTier::Free) {
+        return Err(AppError::Forbidden(format!(
+            "kuota bandwidth Package Proxy Free ({} GB/bln) terlampaui; upgrade ke Starter/Pro atau tambah Add-on",
+            tier.included_distribution_gb()
+        )));
+    }
+    Ok((used_bytes, limit_bytes, over_limit))
 }
 
 #[cfg(test)]

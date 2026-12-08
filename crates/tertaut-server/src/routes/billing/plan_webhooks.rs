@@ -44,6 +44,7 @@ pub async fn handle_simulate_account_plan_checkout(
     }
     let _builder_id = resolve_builder_id(&state.db, &session).await?;
     let normalized = match req.plan_tier.trim().to_ascii_lowercase().as_str() {
+        "starter" => "starter",
         "indie_pro" | "pro" | "indie" => "indie_pro",
         "scale" => "scale",
         "enterprise" => "enterprise",
@@ -322,6 +323,7 @@ pub async fn handle_platform_subscription_webhook(
             .trim()
             .to_ascii_lowercase();
         let tier = match raw_tier.as_str() {
+            "starter" => "starter",
             "indie_pro" | "pro" | "indie" => "indie_pro",
             "scale" => "scale",
             "enterprise" => "enterprise",

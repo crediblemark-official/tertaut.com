@@ -14,26 +14,44 @@ const emit = defineEmits<{
 }>();
 
 const plans = [
-  { id: "free", label: "Free", price: "$0/bln", limit: "250 aktivasi · 1 produk" },
+  {
+    id: "free",
+    label: "Free",
+    price: "$0/bln",
+    limit: "250 aktivasi/cus · 1 produk · 1 GB Proxy · 3% MoR",
+  },
+  {
+    id: "starter",
+    label: "Starter",
+    price: "$9/bln",
+    limit: "1.000 aktivasi/cus · 3 produk · 5 GB Proxy · 1,5% MoR",
+  },
   {
     id: "indie_pro",
     label: "Indie Pro",
     price: "$29/bln",
-    limit: "2.500 aktivasi · Floating + Metering",
+    limit: "2.500 aktivasi/cus · Floating + Metering · 10 GB · 0% MoR",
   },
   {
     id: "scale",
     label: "Scale",
     price: "$99/bln",
-    limit: "15.000 aktivasi · Custom Domain + Reseller",
+    limit: "15.000 aktivasi/cus · Air-Gap + Reseller · 50 GB · 0% MoR",
   },
   {
     id: "enterprise",
     label: "Enterprise",
     price: "$399/bln",
-    limit: "Unlimited · SAML SSO + Self-Hosted",
+    limit: "Unlimited · SAML/SCIM + Self-Hosted · 250 GB · 0% MoR",
   },
 ];
+
+function formatGb(bytes?: number): string {
+  const b = Number(bytes || 0);
+  if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;
+  if (b < 1024 * 1024 * 1024) return `${(b / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(b / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
 </script>
 
 <template>
@@ -55,9 +73,47 @@ const plans = [
       >
     </div>
 
-    <!-- 4-Column Hairline Plan Grid -->
+    <!-- 3-Axis Monetization Summary Strip -->
     <div
-      class="grid grid-cols-1 divide-y divide-slate-200 sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-4"
+      class="grid grid-cols-1 divide-y divide-slate-200 bg-slate-50/70 text-xs md:grid-cols-3 md:divide-x md:divide-y-0"
+    >
+      <div class="p-4 lg:px-6">
+        <p class="font-bold uppercase tracking-wider text-slate-500">1. Managed MoR Fee</p>
+        <p class="mt-1 font-mono text-sm font-bold text-slate-950">
+          {{ Number(props.accountPlan?.morPricing?.platformFeePct ?? 3).toFixed(1) }}% Platform Fee
+        </p>
+        <p class="mt-0.5 text-slate-500">
+          Di atas biaya riil PSP (QRIS/VA/Stripe). 0% mulai Indie Pro.
+        </p>
+      </div>
+      <div class="p-4 lg:px-6">
+        <p class="font-bold uppercase tracking-wider text-slate-500">2. Aktivasi &amp; Customers</p>
+        <p class="mt-1 font-mono text-sm font-bold text-slate-950">
+          {{ props.accountPlan?.usage?.activeActivations ?? 0 }} HWID ·
+          {{ props.accountPlan?.usage?.activeCustomers ?? 0 }} Customers
+        </p>
+        <p class="mt-0.5 text-slate-500">
+          Batas tier: {{ props.accountPlan?.usage?.maxActiveActivations ?? "Unlimited" }}
+        </p>
+      </div>
+      <div class="p-4 lg:px-6">
+        <p class="font-bold uppercase tracking-wider text-slate-500">3. Distribution Bandwidth</p>
+        <p class="mt-1 font-mono text-sm font-bold text-slate-950">
+          {{ formatGb(props.accountPlan?.usage?.distributionBytesUsed) }} /
+          {{ formatGb(props.accountPlan?.usage?.distributionLimitBytes) }}
+        </p>
+        <p class="mt-0.5 text-slate-500">
+          Package Proxy &amp; Releases (Add-on: +{{
+            props.accountPlan?.usage?.distributionAddonGb ?? 0
+          }}
+          GB)
+        </p>
+      </div>
+    </div>
+
+    <!-- 5-Column Hairline Plan Grid -->
+    <div
+      class="grid grid-cols-1 divide-y divide-slate-200 sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-5"
     >
       <div
         v-for="p in plans"
