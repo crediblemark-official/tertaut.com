@@ -195,10 +195,10 @@ pub fn verify_polar_signature(secret: &str, headers: &axum::http::HeaderMap, bod
             mac.update(&signed);
             let expected_b64 = B64.encode(mac.finalize().into_bytes());
             for sig_part in wh_sig.split_whitespace() {
-                if let Some(sig_val) = sig_part.strip_prefix("v1,") {
-                    if constant_time_eq(expected_b64.as_bytes(), sig_val.trim().as_bytes()) {
-                        return true;
-                    }
+                if let Some(sig_val) = sig_part.strip_prefix("v1,")
+                    && constant_time_eq(expected_b64.as_bytes(), sig_val.trim().as_bytes())
+                {
+                    return true;
                 }
             }
         }
@@ -227,10 +227,9 @@ pub fn verify_provider_webhook_signature(
         .get("x-tertaut-signature")
         .or_else(|| headers.get("x-webhook-signature"))
         .and_then(|v| v.to_str().ok())
+        && verify_hmac_sha256_hex(secret, body, sig)
     {
-        if verify_hmac_sha256_hex(secret, body, sig) {
-            return true;
-        }
+        return true;
     }
 
     match provider {

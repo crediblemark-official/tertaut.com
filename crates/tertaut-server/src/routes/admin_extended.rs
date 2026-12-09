@@ -206,7 +206,9 @@ async fn handle_admin_retry_webhook(
     .await?;
 
     let Some(app_id) = app_id else {
-        return Err(AppError::NotFound("delivery webhook tidak ditemukan".into()));
+        return Err(AppError::NotFound(
+            "delivery webhook tidak ditemukan".into(),
+        ));
     };
 
     let deliv_str = delivery_id.to_string();
@@ -222,7 +224,9 @@ async fn handle_admin_retry_webhook(
     )
     .await?;
 
-    Ok(Json(json!({ "ok": true, "deliveryId": deliv_str, "status": "PENDING" })))
+    Ok(Json(
+        json!({ "ok": true, "deliveryId": deliv_str, "status": "PENDING" }),
+    ))
 }
 
 async fn handle_admin_list_coupons(
@@ -263,7 +267,9 @@ async fn handle_admin_create_coupon(
     let admin_email = assert_admin(&state, &session)?;
     let code = req.code.trim().to_ascii_uppercase();
     if code.is_empty() || code.len() > 32 {
-        return Err(AppError::BadRequest("kode kupon wajib 1-32 karakter".into()));
+        return Err(AppError::BadRequest(
+            "kode kupon wajib 1-32 karakter".into(),
+        ));
     }
     let dtype = req
         .discount_type
@@ -272,7 +278,9 @@ async fn handle_admin_create_coupon(
         .trim()
         .to_ascii_lowercase();
     if !matches!(dtype.as_str(), "percent" | "fixed") {
-        return Err(AppError::BadRequest("discountType harus percent atau fixed".into()));
+        return Err(AppError::BadRequest(
+            "discountType harus percent atau fixed".into(),
+        ));
     }
     if req.discount_value <= 0 || (dtype == "percent" && req.discount_value > 100) {
         return Err(AppError::BadRequest("nilai diskon tidak valid".into()));
@@ -349,5 +357,8 @@ pub fn admin_extended_routes() -> Router<AppState> {
             "/v1/admin/coupons",
             get(handle_admin_list_coupons).post(handle_admin_create_coupon),
         )
-        .route("/v1/admin/coupons/{coupon_id}", delete(handle_admin_delete_coupon))
+        .route(
+            "/v1/admin/coupons/{coupon_id}",
+            delete(handle_admin_delete_coupon),
+        )
 }

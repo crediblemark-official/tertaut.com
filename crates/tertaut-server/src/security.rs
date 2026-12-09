@@ -27,15 +27,14 @@ pub fn resolve_client_ip(peer: Option<SocketAddr>, headers: &HeaderMap) -> Optio
                 return Some(trimmed.to_string());
             }
         }
-        if let Some(xff) = headers.get("x-forwarded-for").and_then(|v| v.to_str().ok()) {
-            if let Some(first) = xff
+        if let Some(xff) = headers.get("x-forwarded-for").and_then(|v| v.to_str().ok())
+            && let Some(first) = xff
                 .split(',')
                 .next()
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
-            {
-                return Some(first.to_string());
-            }
+        {
+            return Some(first.to_string());
         }
     }
     peer.map(|p| p.ip().to_string())

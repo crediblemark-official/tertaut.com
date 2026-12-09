@@ -7,9 +7,7 @@ use sqlx::{PgPool, Row};
 use uuid::Uuid;
 
 use crate::{
-    auth::AppAuthSchema,
-    error::AppError,
-    services::billing_connectors::constant_time_eq,
+    auth::AppAuthSchema, error::AppError, services::billing_connectors::constant_time_eq,
     state::AppState,
 };
 

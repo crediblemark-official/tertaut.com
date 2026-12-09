@@ -7,11 +7,7 @@ use serde_json::{Value, json};
 use sqlx::Row;
 use uuid::Uuid;
 
-use crate::{
-    error::AppError,
-    routes::products::ProductAuth,
-    state::AppState,
-};
+use crate::{error::AppError, routes::products::ProductAuth, state::AppState};
 
 pub(crate) fn serialize_price_row(r: &sqlx::postgres::PgRow) -> Value {
     json!({

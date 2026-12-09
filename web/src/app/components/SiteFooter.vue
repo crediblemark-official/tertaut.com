@@ -22,8 +22,8 @@ import BrandLogo from "./BrandLogo.vue";
         <a href="/pricing/" class="min-h-[44px] inline-flex items-center hover:text-slate-950">
           Harga
         </a>
-        <a href="/tools/" class="min-h-[44px] inline-flex items-center hover:text-slate-950">
-          Ed25519 Inspector
+        <a href="/docs/" class="min-h-[44px] inline-flex items-center hover:text-slate-950">
+          Dokumentasi
         </a>
         <a href="/portal/" class="min-h-[44px] inline-flex items-center hover:text-slate-950">
           Customer Portal

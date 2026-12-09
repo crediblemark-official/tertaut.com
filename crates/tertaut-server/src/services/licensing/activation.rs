@@ -66,21 +66,20 @@ pub async fn activate_license(
     let license_type_str: String = row.get("license_type");
     let license_type = parse_license_type(&license_type_str);
 
-    if license_type != LicenseType::PerpetualFallback {
-        if let Some(exp) = expires_at {
-            if Utc::now() > exp {
-                return Err(AppError::Forbidden("license has expired".into()));
-            }
-        }
+    if license_type != LicenseType::PerpetualFallback
+        && let Some(exp) = expires_at
+        && Utc::now() > exp
+    {
+        return Err(AppError::Forbidden("license has expired".into()));
     }
 
     let domain_binding: Option<String> = row.get("domain_binding");
-    if let Some(expected_domain) = &domain_binding {
-        if !expected_domain.trim().is_empty() {
-            match &req.domain {
-                Some(d) if d.eq_ignore_ascii_case(expected_domain) => {}
-                _ => return Err(AppError::Forbidden("domain binding mismatch".into())),
-            }
+    if let Some(expected_domain) = &domain_binding
+        && !expected_domain.trim().is_empty()
+    {
+        match &req.domain {
+            Some(d) if d.eq_ignore_ascii_case(expected_domain) => {}
+            _ => return Err(AppError::Forbidden("domain binding mismatch".into())),
         }
     }
 
@@ -159,12 +158,11 @@ pub async fn activate_license(
     let grace_days: i32 = row.get("grace_period_days");
     let maintenance_expires_at: Option<DateTime<Utc>> = row.get("maintenance_expires_at");
 
-    let proj_policy = sqlx::query(
-        "SELECT lease_ttl_policy, lease_max_days FROM projects WHERE id = $1 LIMIT 1",
-    )
-    .bind(&app_id)
-    .fetch_optional(db)
-    .await?;
+    let proj_policy =
+        sqlx::query("SELECT lease_ttl_policy, lease_max_days FROM projects WHERE id = $1 LIMIT 1")
+            .bind(&app_id)
+            .fetch_optional(db)
+            .await?;
 
     let (lease_ttl_policy, lease_max_days) = proj_policy
         .map(|r| {

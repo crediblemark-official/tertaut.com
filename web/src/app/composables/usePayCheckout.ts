@@ -3,7 +3,10 @@ import { copyText, extractApiError, formatCurrency } from "../lib/api";
 import {
   type CheckoutProductMeta,
   type ProductPriceItem,
+  computeCheckoutUnitAmount,
+  parsePayQueryParams,
   pickInitialPlan,
+  resolvePlanDefaults,
 } from "../lib/payCheckoutTypes";
 import {
   fetchCheckoutProductMeta,
@@ -47,22 +50,11 @@ export function usePayCheckout() {
       product.value = data;
       const prices = data.prices || [];
       const chosen = pickInitialPlan(prices, preferredPriceId);
-      if (chosen) {
-        selectedPriceId.value = chosen.id;
-        if (chosen.amountIdr <= 0 && chosen.amountUsdCents > 0) {
-          currency.value = "USD";
-          method.value = "card";
-        } else {
-          currency.value = "IDR";
-          method.value = "qris";
-        }
-        if (chosen.pricingModel === "pwyw") {
-          customAmount.value = chosen.minAmountIdr || chosen.amountIdr || 50000;
-        }
-      } else if (data.currency === "USD") {
-        currency.value = "USD";
-        method.value = "card";
-      }
+      if (chosen) selectedPriceId.value = chosen.id;
+      const defs = resolvePlanDefaults(chosen, data.currency);
+      currency.value = defs.currency;
+      method.value = defs.method;
+      if (defs.customAmount !== null) customAmount.value = defs.customAmount;
     } catch (e: any) {
       loadError.value = extractApiError(e?.message, "Produk checkout tidak ditemukan");
     } finally {
@@ -71,20 +63,15 @@ export function usePayCheckout() {
   }
 
   onMounted(async () => {
-    const params = new URLSearchParams(window.location.search);
-    const qApp = (params.get("app") || params.get("appId") || "").trim();
-    const qPrice = (params.get("price") || "").trim();
-    const qTest = (params.get("test") || params.get("testMode") || params.get("mode") || "")
-      .trim()
-      .toLowerCase();
-    isTestMode.value = qTest === "1" || qTest === "true" || qTest === "test";
-    appId.value = qApp;
-    if (!qApp) {
+    const q = parsePayQueryParams(window.location.search);
+    isTestMode.value = q.isTestMode;
+    appId.value = q.appId;
+    if (!q.appId) {
       loadingProduct.value = false;
       loadError.value = "Parameter produk (?app=...) tidak ditemukan pada tautan checkout.";
       return;
     }
-    await fetchProductMeta(qApp, qPrice);
+    await fetchProductMeta(q.appId, q.priceId);
   });
 
   const selectedPlan = computed<ProductPriceItem | null>(() => {
@@ -102,20 +89,17 @@ export function usePayCheckout() {
     appliedCoupon.value = null;
   });
 
-  const baseUnitAmount = computed(() => {
-    if (!product.value) return 0;
-    if (!selectedPlan.value) return product.value.priceCents;
-    if (selectedPlan.value.pricingModel === "pwyw") return Math.max(0, customAmount.value || 0);
-    return currency.value === "USD"
-      ? selectedPlan.value.amountUsdCents
-      : selectedPlan.value.amountIdr;
-  });
+  const baseUnitAmount = computed(() =>
+    computeCheckoutUnitAmount(product.value, selectedPlan.value, currency.value, customAmount.value)
+  );
 
   const subtotalAmount = computed(() => baseUnitAmount.value * Math.max(1, quantity.value));
-  const finalAmount = computed(() =>
-    appliedCoupon.value ? appliedCoupon.value.finalAmount : subtotalAmount.value
+  const formattedTotal = computed(() =>
+    formatCurrency(
+      appliedCoupon.value ? appliedCoupon.value.finalAmount : subtotalAmount.value,
+      currency.value
+    )
   );
-  const formattedTotal = computed(() => formatCurrency(finalAmount.value, currency.value));
 
   async function applyCoupon() {
     if (!couponCode.value.trim() || !appId.value) return;

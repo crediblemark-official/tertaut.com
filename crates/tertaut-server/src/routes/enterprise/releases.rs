@@ -190,13 +190,12 @@ pub async fn handle_check_release_update(
         .current_version
         .as_deref()
         .filter(|s| !s.trim().is_empty())
+        && compare_semver(&latest_version, cur) != std::cmp::Ordering::Greater
     {
-        if compare_semver(&latest_version, cur) != std::cmp::Ordering::Greater {
-            return Ok(Json(json!({
-                "updateAvailable": false,
-                "latestVersion": latest_version,
-            })));
-        }
+        return Ok(Json(json!({
+            "updateAvailable": false,
+            "latestVersion": latest_version,
+        })));
     }
 
     let requires_maint: bool = r.get("requires_active_maintenance");
@@ -227,10 +226,10 @@ pub async fn handle_check_release_update(
                     "masa pemeliharaan (maintenance) lisensi berakhir".into(),
                 ));
             }
-        } else if let Some(exp) = lic_row.get::<Option<DateTime<Utc>>, _>("expires_at") {
-            if now > exp {
-                return Err(AppError::Forbidden("lisensi sudah kedaluwarsa".into()));
-            }
+        } else if let Some(exp) = lic_row.get::<Option<DateTime<Utc>>, _>("expires_at")
+            && now > exp
+        {
+            return Err(AppError::Forbidden("lisensi sudah kedaluwarsa".into()));
         }
     }
 

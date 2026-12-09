@@ -21,20 +21,19 @@ pub fn extract_license_key_from_headers(headers: &HeaderMap) -> Option<String> {
             return Some(trimmed.to_string());
         }
     }
-    if let Some(basic) = auth.strip_prefix("Basic ") {
-        if let Ok(decoded) = STANDARD.decode(basic.trim()) {
-            if let Ok(creds) = String::from_utf8(decoded) {
-                let parts: Vec<&str> = creds.splitn(2, ':').collect();
-                if parts.len() == 2 {
-                    let candidate = if !parts[1].is_empty() {
-                        parts[1]
-                    } else {
-                        parts[0]
-                    };
-                    if !candidate.trim().is_empty() {
-                        return Some(candidate.trim().to_string());
-                    }
-                }
+    if let Some(basic) = auth.strip_prefix("Basic ")
+        && let Ok(decoded) = STANDARD.decode(basic.trim())
+        && let Ok(creds) = String::from_utf8(decoded)
+    {
+        let parts: Vec<&str> = creds.splitn(2, ':').collect();
+        if parts.len() == 2 {
+            let candidate = if !parts[1].is_empty() {
+                parts[1]
+            } else {
+                parts[0]
+            };
+            if !candidate.trim().is_empty() {
+                return Some(candidate.trim().to_string());
             }
         }
     }
@@ -69,10 +68,10 @@ pub async fn proxy_package_request(
         return Err(AppError::Forbidden(format!("license status is {status}")));
     }
 
-    if let Some(exp) = lic_row.get::<Option<chrono::DateTime<chrono::Utc>>, _>("expires_at") {
-        if chrono::Utc::now() > exp {
-            return Err(AppError::Forbidden("license expired".into()));
-        }
+    if let Some(exp) = lic_row.get::<Option<chrono::DateTime<chrono::Utc>>, _>("expires_at")
+        && chrono::Utc::now() > exp
+    {
+        return Err(AppError::Forbidden("license expired".into()));
     }
 
     let upstream = sqlx::query(
@@ -89,18 +88,18 @@ pub async fn proxy_package_request(
         return Err(AppError::Forbidden("package proxy disabled".into()));
     }
 
-    if let Some(req_feat) = upstream.get::<Option<String>, _>("required_feature") {
-        if !req_feat.trim().is_empty() {
-            let features: serde_json::Value = lic_row.get("features");
-            let has_feat = features
-                .get(&req_feat)
-                .and_then(|v| v.as_bool())
-                .unwrap_or(false);
-            if !has_feat {
-                return Err(AppError::Forbidden(format!(
-                    "missing required feature '{req_feat}' for package proxy"
-                )));
-            }
+    if let Some(req_feat) = upstream.get::<Option<String>, _>("required_feature")
+        && !req_feat.trim().is_empty()
+    {
+        let features: serde_json::Value = lic_row.get("features");
+        let has_feat = features
+            .get(&req_feat)
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
+        if !has_feat {
+            return Err(AppError::Forbidden(format!(
+                "missing required feature '{req_feat}' for package proxy"
+            )));
         }
     }
 
@@ -203,13 +202,13 @@ pub async fn proxy_package_request(
         reqwest::header::CONTENT_RANGE,
         reqwest::header::ACCEPT_RANGES,
     ] {
-        if let Some(val) = resp_headers.get(&header_name).and_then(|v| v.to_str().ok()) {
-            if let (Ok(axum_name), Ok(hv)) = (
+        if let Some(val) = resp_headers.get(&header_name).and_then(|v| v.to_str().ok())
+            && let (Ok(axum_name), Ok(hv)) = (
                 axum::http::header::HeaderName::from_bytes(header_name.as_str().as_bytes()),
                 HeaderValue::from_str(val),
-            ) {
-                resp.headers_mut().insert(axum_name, hv);
-            }
+            )
+        {
+            resp.headers_mut().insert(axum_name, hv);
         }
     }
     Ok(resp)

@@ -60,19 +60,27 @@ async fn json_req(
 
 #[tokio::test]
 async fn admin_panel_rbac_payouts_and_builder_plan_override() {
-    let admin_email = format!("admin_{}@test.local", &Uuid::new_v4().simple().to_string()[..8]);
+    let admin_email = format!(
+        "admin_{}@test.local",
+        &Uuid::new_v4().simple().to_string()[..8]
+    );
     let Some((app, db)) = setup_app_with_admin(&admin_email).await else {
         eprintln!("Skipping Postgres integration test: DATABASE_URL unreachable");
         return;
     };
 
     // 1. Sign up non-admin user & verify non-admin is denied
-    let user_email = format!("user_{}@test.local", &Uuid::new_v4().simple().to_string()[..8]);
+    let user_email = format!(
+        "user_{}@test.local",
+        &Uuid::new_v4().simple().to_string()[..8]
+    );
     let (u_st, _, user_cookie) = json_req(
         &app,
         "POST",
         "/api/auth/sign-up/email",
-        Some(json!({ "email": user_email, "password": "TestPassword123!", "name": "Regular User" })),
+        Some(
+            json!({ "email": user_email, "password": "TestPassword123!", "name": "Regular User" }),
+        ),
         None,
     )
     .await;
@@ -92,7 +100,9 @@ async fn admin_panel_rbac_payouts_and_builder_plan_override() {
         &app,
         "POST",
         "/api/auth/sign-up/email",
-        Some(json!({ "email": admin_email, "password": "AdminPassword123!", "name": "Super Admin" })),
+        Some(
+            json!({ "email": admin_email, "password": "AdminPassword123!", "name": "Super Admin" }),
+        ),
         None,
     )
     .await;
@@ -116,14 +126,19 @@ async fn admin_panel_rbac_payouts_and_builder_plan_override() {
 
     // 3. Seed a test builder & 2 PENDING payout requests
     let builder_id = Uuid::new_v4();
-    let builder_email = format!("bld_{}@test.local", &Uuid::new_v4().simple().to_string()[..8]);
-    sqlx::query("INSERT INTO builders (id, api_key, email, name) VALUES ($1, $2, $3, 'Test Vendor')")
-        .bind(builder_id)
-        .bind(format!("bld_{}", Uuid::new_v4().simple()))
-        .bind(&builder_email)
-        .execute(&db)
-        .await
-        .unwrap();
+    let builder_email = format!(
+        "bld_{}@test.local",
+        &Uuid::new_v4().simple().to_string()[..8]
+    );
+    sqlx::query(
+        "INSERT INTO builders (id, api_key, email, name) VALUES ($1, $2, $3, 'Test Vendor')",
+    )
+    .bind(builder_id)
+    .bind(format!("bld_{}", Uuid::new_v4().simple()))
+    .bind(&builder_email)
+    .execute(&db)
+    .await
+    .unwrap();
 
     let payout_disburse_id = Uuid::new_v4();
     let payout_reject_id = Uuid::new_v4();
@@ -222,7 +237,10 @@ async fn admin_panel_rbac_payouts_and_builder_plan_override() {
     // 8. Admin lists transactions & refunds one -> revokes linked license
     let test_app_id = format!("app_adm_{}", &Uuid::new_v4().simple().to_string()[..8]);
     let test_lic_id = format!("lic_adm_{}", &Uuid::new_v4().simple().to_string()[..8]);
-    let test_lic_key = format!("TT-ADM-{}", &Uuid::new_v4().simple().to_string()[..8].to_uppercase());
+    let test_lic_key = format!(
+        "TT-ADM-{}",
+        Uuid::new_v4().simple().to_string()[..8].to_uppercase()
+    );
     let test_ledger_id = Uuid::new_v4();
 
     sqlx::query("INSERT INTO projects (id, api_key, builder_id, name, slug) VALUES ($1, $2, $3, 'Admin Test App', $4)")
@@ -256,8 +274,14 @@ async fn admin_panel_rbac_payouts_and_builder_plan_override() {
     .await
     .unwrap();
 
-    let (tx_list_st, tx_list_val, _) =
-        json_req(&app, "GET", "/v1/admin/transactions", None, Some(&admin_cookie)).await;
+    let (tx_list_st, tx_list_val, _) = json_req(
+        &app,
+        "GET",
+        "/v1/admin/transactions",
+        None,
+        Some(&admin_cookie),
+    )
+    .await;
     assert_eq!(tx_list_st, StatusCode::OK, "list tx: {tx_list_val}");
     assert!(
         tx_list_val["transactions"]
@@ -298,7 +322,11 @@ async fn admin_panel_rbac_payouts_and_builder_plan_override() {
 
     let (prod_list_st, prod_list_val, _) =
         json_req(&app, "GET", "/v1/admin/products", None, Some(&admin_cookie)).await;
-    assert_eq!(prod_list_st, StatusCode::OK, "list products: {prod_list_val}");
+    assert_eq!(
+        prod_list_st,
+        StatusCode::OK,
+        "list products: {prod_list_val}"
+    );
     assert!(
         prod_list_val["products"]
             .as_array()
@@ -315,7 +343,11 @@ async fn admin_panel_rbac_payouts_and_builder_plan_override() {
         Some(&admin_cookie),
     )
     .await;
-    assert_eq!(prod_mod_st, StatusCode::OK, "suspend product: {prod_mod_val}");
+    assert_eq!(
+        prod_mod_st,
+        StatusCode::OK,
+        "suspend product: {prod_mod_val}"
+    );
     assert_eq!(prod_mod_val["status"], "SUSPENDED");
 
     let test_wh_id = Uuid::new_v4();
@@ -362,7 +394,10 @@ async fn admin_panel_rbac_payouts_and_builder_plan_override() {
     assert_eq!(wh_retry_st, StatusCode::OK, "retry webhook: {wh_retry_val}");
     assert_eq!(wh_retry_val["status"], "PENDING");
 
-    let cpn_code = format!("ADM{}", &Uuid::new_v4().simple().to_string()[..6].to_uppercase());
+    let cpn_code = format!(
+        "ADM{}",
+        Uuid::new_v4().simple().to_string()[..6].to_uppercase()
+    );
     let (cpn_cr_st, cpn_cr_val, _) = json_req(
         &app,
         "POST",

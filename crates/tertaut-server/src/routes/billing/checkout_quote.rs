@@ -191,18 +191,18 @@ pub(crate) async fn resolve_checkout_quote(
         .await?
         .ok_or_else(|| AppError::BadRequest("kode kupon tidak valid atau tidak aktif".into()))?;
 
-        if let Some(exp) = crow.get::<Option<chrono::DateTime<chrono::Utc>>, _>("expires_at") {
-            if chrono::Utc::now() > exp {
-                return Err(AppError::BadRequest("kode kupon sudah kedaluwarsa".into()));
-            }
+        if let Some(exp) = crow.get::<Option<chrono::DateTime<chrono::Utc>>, _>("expires_at")
+            && chrono::Utc::now() > exp
+        {
+            return Err(AppError::BadRequest("kode kupon sudah kedaluwarsa".into()));
         }
         let redeemed: i32 = crow.get("redeemed_count");
-        if let Some(max_red) = crow.get::<Option<i32>, _>("max_redemptions") {
-            if redeemed >= max_red {
-                return Err(AppError::BadRequest(
-                    "kuota penggunaan kupon sudah habis".into(),
-                ));
-            }
+        if let Some(max_red) = crow.get::<Option<i32>, _>("max_redemptions")
+            && redeemed >= max_red
+        {
+            return Err(AppError::BadRequest(
+                "kuota penggunaan kupon sudah habis".into(),
+            ));
         }
 
         let dtype: String = crow.get("discount_type");

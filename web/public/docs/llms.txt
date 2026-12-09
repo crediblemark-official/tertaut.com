@@ -17,7 +17,6 @@
 
 - [API Reference (RapiDoc)](https://tertaut.com/docs/api-reference/): Interactive whitelabel REST API reference & Try-It-Out playground powered by RapiDoc.
 - [OpenAPI 3.0.3 Spec](https://tertaut.com/openapi.json): Machine-readable OpenAPI JSON specification for Tertaut v3.0.
-- [Dev Tools](https://tertaut.com/tools/): Client-side Ed25519 offline lease verification workbench.
 - [Customer Portal](https://tertaut.com/portal/): White-label magic-link portal for end-users to manage licenses and reset HWIDs.
 
 ## Full LLM Specifications

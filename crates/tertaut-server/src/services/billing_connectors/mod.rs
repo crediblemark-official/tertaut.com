@@ -216,15 +216,15 @@ pub async fn process_provider_webhook(
         });
     }
 
-    if normalized.contains("refund")
+    if (normalized.contains("refund")
         || normalized.contains("chargeback")
         || normalized.contains("cancel")
         || normalized.contains("revoked")
-        || normalized.contains("dispute")
+        || normalized.contains("dispute"))
+        && let Some(email) = customer_email.map(str::trim).filter(|s| !s.is_empty())
     {
-        if let Some(email) = customer_email.map(str::trim).filter(|s| !s.is_empty()) {
-            let row = sqlx::query(
-                r#"
+        let row = sqlx::query(
+            r#"
                 UPDATE licenses
                 SET status = 'REVOKED', updated_at = NOW()
                 WHERE id = (
@@ -235,46 +235,45 @@ pub async fn process_provider_webhook(
                 )
                 RETURNING id, license_key
                 "#,
-            )
-            .bind(app_id)
-            .bind(email)
-            .fetch_optional(db)
-            .await?;
+        )
+        .bind(app_id)
+        .bind(email)
+        .fetch_optional(db)
+        .await?;
 
-            if let Some(r) = row {
-                let lic_id: String = r.get("id");
-                let key: String = r.get("license_key");
-                record_ledger_entry(
-                    db,
-                    app_id,
-                    provider,
-                    event_type,
-                    email,
-                    &payload,
-                    &key,
-                    -1,
-                    external_event_id,
-                    is_test,
-                )
-                .await?;
-                let _ = record_audit_log(
-                    db,
-                    "billing_webhook",
-                    provider.as_str(),
-                    Some(app_id),
-                    "license.auto_revoked",
-                    "license",
-                    &lic_id,
-                    serde_json::json!({ "event": event_type, "externalEventId": external_event_id }),
-                )
-                .await;
-                return Ok(WebhookOutcome {
-                    accepted: true,
-                    deduplicated: false,
-                    action: "revoked".into(),
-                    license_key: Some(key),
-                });
-            }
+        if let Some(r) = row {
+            let lic_id: String = r.get("id");
+            let key: String = r.get("license_key");
+            record_ledger_entry(
+                db,
+                app_id,
+                provider,
+                event_type,
+                email,
+                &payload,
+                &key,
+                -1,
+                external_event_id,
+                is_test,
+            )
+            .await?;
+            let _ = record_audit_log(
+                db,
+                "billing_webhook",
+                provider.as_str(),
+                Some(app_id),
+                "license.auto_revoked",
+                "license",
+                &lic_id,
+                serde_json::json!({ "event": event_type, "externalEventId": external_event_id }),
+            )
+            .await;
+            return Ok(WebhookOutcome {
+                accepted: true,
+                deduplicated: false,
+                action: "revoked".into(),
+                license_key: Some(key),
+            });
         }
     }
 

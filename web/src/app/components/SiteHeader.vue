@@ -30,9 +30,6 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
         <a href="/docs/" class="transition-colors hover:text-slate-950">{{
           t("siteHeader.docs")
         }}</a>
-        <a href="/tools/" class="transition-colors hover:text-slate-950">{{
-          t("siteHeader.tools")
-        }}</a>
         <a href="/portal/" class="transition-colors hover:text-slate-950">{{
           t("siteHeader.portal")
         }}</a>
@@ -108,12 +105,6 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
         class="flex min-h-[44px] items-center px-4 text-sm font-medium text-slate-800"
       >
         {{ t("siteHeader.docs") }}
-      </a>
-      <a
-        href="/tools/"
-        class="flex min-h-[44px] items-center px-4 text-sm font-medium text-slate-800"
-      >
-        {{ t("siteHeader.tools") }}
       </a>
       <a
         href="/portal/"

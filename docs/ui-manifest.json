@@ -13,7 +13,6 @@
     { "path": "/pricing", "file": "web/src/pages/pricing.astro", "mode": "ssg" },
     { "path": "/portal", "file": "web/src/pages/portal.astro", "mode": "island" },
     { "path": "/pay", "file": "web/src/pages/pay.astro", "mode": "island" },
-    { "path": "/tools", "file": "web/src/pages/tools.astro", "mode": "island" },
     { "path": "/login", "file": "web/src/pages/login.astro", "mode": "spa" },
     { "path": "/dashboard", "file": "web/src/pages/dashboard/index.astro", "mode": "spa" },
     { "path": "/admin", "file": "web/src/pages/admin/index.astro", "mode": "spa" },
@@ -272,12 +271,6 @@
     {
       "name": "ResellerPortalIsland",
       "file": "web/src/app/components/ResellerPortalIsland.vue",
-      "kind": "island",
-      "status": "stable"
-    },
-    {
-      "name": "DevToolsIsland",
-      "file": "web/src/app/components/DevToolsIsland.vue",
       "kind": "island",
       "status": "stable"
     },

@@ -26,8 +26,8 @@ pub fn build_router(state: AppState) -> Router {
     let dist = &state.config.web_dist_dir;
     let dashboard_spa = ServeDir::new(format!("{dist}/dashboard"))
         .fallback(ServeFile::new(format!("{dist}/dashboard/index.html")));
-    let pay_spa =
-        ServeDir::new(format!("{dist}/pay")).fallback(ServeFile::new(format!("{dist}/pay/index.html")));
+    let pay_spa = ServeDir::new(format!("{dist}/pay"))
+        .fallback(ServeFile::new(format!("{dist}/pay/index.html")));
     let admin_spa = ServeDir::new(format!("{dist}/admin"))
         .fallback(ServeFile::new(format!("{dist}/admin/index.html")));
     let web_site =
@@ -152,7 +152,8 @@ fn product_and_licensing_routes() -> Router<AppState> {
         )
         .route(
             "/v1/products/{app_id}/entitlements",
-            get(entitlements::handle_list_entitlements).post(entitlements::handle_create_entitlement),
+            get(entitlements::handle_list_entitlements)
+                .post(entitlements::handle_create_entitlement),
         )
         .route(
             "/v1/products/{app_id}/entitlements/{entitlement_id}",

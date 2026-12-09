@@ -43,10 +43,10 @@ pub async fn floating_heartbeat(
     if status != "ACTIVE" {
         return Err(AppError::Forbidden("license is not active".into()));
     }
-    if let Some(exp) = row.get::<Option<DateTime<Utc>>, _>("expires_at") {
-        if Utc::now() > exp {
-            return Err(AppError::Forbidden("license has expired".into()));
-        }
+    if let Some(exp) = row.get::<Option<DateTime<Utc>>, _>("expires_at")
+        && Utc::now() > exp
+    {
+        return Err(AppError::Forbidden("license has expired".into()));
     }
 
     let license_id: String = row.get("id");
@@ -69,10 +69,10 @@ pub async fn floating_heartbeat(
     {
         let lease_id: String = existing.get("id");
         let existing_key: String = existing.get("lease_key");
-        if let Some(provided) = &req.lease_key {
-            if provided != &existing_key {
-                return Err(AppError::Forbidden("invalid floating lease_key".into()));
-            }
+        if let Some(provided) = &req.lease_key
+            && provided != &existing_key
+        {
+            return Err(AppError::Forbidden("invalid floating lease_key".into()));
         }
         sqlx::query(
             "UPDATE license_leases SET last_heartbeat_at = NOW(), expires_at = $2, ip_address = COALESCE($3, ip_address) WHERE id = $1",

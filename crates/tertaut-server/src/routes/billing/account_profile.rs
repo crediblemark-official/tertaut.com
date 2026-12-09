@@ -9,10 +9,7 @@ use sqlx::Row;
 use uuid::Uuid;
 
 use crate::{
-    auth::AppAuthSchema,
-    error::AppError,
-    routes::products::resolve_builder_id,
-    state::AppState,
+    auth::AppAuthSchema, error::AppError, routes::products::resolve_builder_id, state::AppState,
 };
 
 #[derive(Deserialize)]
@@ -285,12 +282,11 @@ pub async fn handle_remove_team_member(
     Path(member_id): Path<Uuid>,
 ) -> Result<Json<Value>, AppError> {
     let builder_id = resolve_builder_id(&state.db, &session).await?;
-    let res =
-        sqlx::query("DELETE FROM builder_team_members WHERE id = $1 AND builder_id = $2")
-            .bind(member_id)
-            .bind(builder_id)
-            .execute(&state.db)
-            .await?;
+    let res = sqlx::query("DELETE FROM builder_team_members WHERE id = $1 AND builder_id = $2")
+        .bind(member_id)
+        .bind(builder_id)
+        .execute(&state.db)
+        .await?;
     if res.rows_affected() == 0 {
         return Err(AppError::NotFound("anggota tim tidak ditemukan".into()));
     }

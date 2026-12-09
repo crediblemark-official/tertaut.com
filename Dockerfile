@@ -4,7 +4,7 @@ WORKDIR /app
 COPY package.json bun.lock ./
 COPY web ./web
 COPY docs ./docs
-RUN bun install --frozen-lockfile || bun install
+RUN bun install --frozen-lockfile
 RUN bun run build:web
 
 # Stage 2: Build Rust single-binary backend (tertaut-server)

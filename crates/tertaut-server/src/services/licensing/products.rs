@@ -149,10 +149,11 @@ pub async fn create_product(
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .unwrap_or("Paket Utama");
-    let pricing_model = match req.pricing_model.as_deref().map(str::trim) {
-        Some(m @ ("one_time" | "subscription" | "perpetual_maintenance" | "credit_pack" | "pwyw")) => m,
-        _ => "one_time",
-    };
+    let pricing_model = req
+        .pricing_model
+        .as_deref()
+        .map(str::trim)
+        .unwrap_or("one_time");
     let billing_interval = if pricing_model == "subscription" {
         match req.billing_interval.as_deref().map(str::trim) {
             Some("year") => Some("year"),
@@ -162,17 +163,11 @@ pub async fn create_product(
         None
     };
     let max_seats = req.max_seats.unwrap_or(3).clamp(1, 10_000);
-    let license_type = match req.license_type.as_deref().map(str::trim) {
-        Some(
-            lt @ ("node_locked"
-            | "floating"
-            | "perpetual_fallback"
-            | "domain_bound"
-            | "server_bound"
-            | "hardware_feature"),
-        ) => lt,
-        _ => "node_locked",
-    };
+    let license_type = req
+        .license_type
+        .as_deref()
+        .map(str::trim)
+        .unwrap_or("node_locked");
     let (amount_idr, amount_usd_cents) = if currency == "USD" {
         ((price_cents.saturating_mul(160)).max(0), price_cents.max(0))
     } else {

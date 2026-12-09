@@ -10,7 +10,10 @@ use uuid::Uuid;
 
 #[test]
 fn starter_tier_and_3_axis_limits() {
-    assert_eq!(PlanTier::from_str_or_default(Some("starter")), PlanTier::Starter);
+    assert_eq!(
+        PlanTier::from_str_or_default(Some("starter")),
+        PlanTier::Starter
+    );
     assert_eq!(PlanTier::Starter.max_active_activations(), Some(1_000));
     assert_eq!(PlanTier::Starter.max_active_customers(), Some(1_000));
     assert_eq!(PlanTier::Starter.max_products(), Some(3));
@@ -79,7 +82,10 @@ async fn distribution_bandwidth_hard_blocks_free_and_soft_limits_paid() {
 
     // Free (1 GB limit) at 2 GB used -> hard-blocked
     let free_res = check_distribution_bandwidth(&db, builder_id, 0).await;
-    assert!(free_res.is_err(), "expected Free tier to be hard-blocked over 1 GB");
+    assert!(
+        free_res.is_err(),
+        "expected Free tier to be hard-blocked over 1 GB"
+    );
 
     // Upgrade to Starter (5 GB limit) -> allowed and not over_limit
     sqlx::query(

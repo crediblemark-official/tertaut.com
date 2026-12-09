@@ -171,8 +171,7 @@ pub fn verify_lease_offline(
         if let Some(expires_at) = payload.expires_at
             && ctx.now > expires_at
         {
-            let grace_deadline =
-                expires_at + Duration::days(i64::from(payload.grace_period_days));
+            let grace_deadline = expires_at + Duration::days(i64::from(payload.grace_period_days));
             if ctx.now <= grace_deadline {
                 in_grace_period = true;
             } else {

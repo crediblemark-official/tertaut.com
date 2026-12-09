@@ -22,11 +22,11 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Build Web (Astro + Vue)
-        run: bun run build:web
+      - name: Run Quality Gates (UI, Env, Structure)
+        run: bun run ui:check && bun run env:check && bun run structure:check
 
-      - name: Build Docs
-        run: bun run build:docs
+      - name: Build Web & Docs (Astro + Vue)
+        run: bun run build:web
 
   rust-workspace:
     name: Rust Build, Integration & Unit Tests

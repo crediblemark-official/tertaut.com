@@ -64,7 +64,9 @@ pub async fn handle_hosted_checkout_complete(
                 .fetch_optional(&state.db)
                 .await?;
         match expected_test_key {
-            Some(expected) if !expected.is_empty() && constant_time_eq(expected.as_bytes(), provided_key.as_bytes()) => {}
+            Some(expected)
+                if !expected.is_empty()
+                    && constant_time_eq(expected.as_bytes(), provided_key.as_bytes()) => {}
             _ => {
                 return Err(AppError::Forbidden(
                     "test_api_key tidak valid untuk proyek ini".into(),

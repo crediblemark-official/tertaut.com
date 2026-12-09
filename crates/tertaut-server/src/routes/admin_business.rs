@@ -152,7 +152,9 @@ async fn handle_admin_refund_transaction(
 
     let refunded_at: Option<chrono::DateTime<chrono::Utc>> = row.get("refunded_at");
     if refunded_at.is_some() {
-        return Err(AppError::BadRequest("transaksi sudah berstatus refund".into()));
+        return Err(AppError::BadRequest(
+            "transaksi sudah berstatus refund".into(),
+        ));
     }
 
     let app_id: String = row.get("app_id");
@@ -169,7 +171,11 @@ async fn handle_admin_refund_transaction(
     .await?;
 
     let mut revoked_licenses = 0u64;
-    if let Some(lk) = license_key.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+    if let Some(lk) = license_key
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
         let res = sqlx::query(
             "UPDATE licenses SET status = 'REVOKED' WHERE app_id = $1 AND license_key = $2 AND status <> 'REVOKED'",
         )
@@ -180,7 +186,11 @@ async fn handle_admin_refund_transaction(
         revoked_licenses = res.rows_affected();
     }
 
-    if let Some(email) = customer_email.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+    if let Some(email) = customer_email
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
         let source_ref = external_event_id.as_deref().unwrap_or("");
         let ledger_str = ledger_id.to_string();
         let _ = sqlx::query(
@@ -397,7 +407,10 @@ async fn handle_admin_update_settings(
 
 pub fn admin_business_routes() -> Router<AppState> {
     Router::new()
-        .route("/v1/admin/transactions", get(handle_admin_list_transactions))
+        .route(
+            "/v1/admin/transactions",
+            get(handle_admin_list_transactions),
+        )
         .route(
             "/v1/admin/transactions/{ledger_id}/refund",
             post(handle_admin_refund_transaction),

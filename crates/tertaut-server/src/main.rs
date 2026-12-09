@@ -303,7 +303,10 @@ async fn main() -> anyhow::Result<()> {
             cfg.is_production,
             security_headers_middleware,
         ))
-        .layer(middleware::from_fn_with_state(limiter, rate_limit_middleware))
+        .layer(middleware::from_fn_with_state(
+            limiter,
+            rate_limit_middleware,
+        ))
         .layer(middleware::from_fn(docs_host_rewrite_middleware))
         .layer(middleware::from_fn(request_id_middleware))
         .layer(build_cors_layer(&cfg));

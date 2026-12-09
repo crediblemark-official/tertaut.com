@@ -9,13 +9,11 @@ use serde_json::{Value, json};
 use sqlx::Row;
 use uuid::Uuid;
 
+pub use crate::services::entitlements::sync_entitlements_from_webhook;
 use crate::{
-    error::AppError,
-    routes::products::ProductAuth,
-    services::entitlements::build_customer_360,
+    error::AppError, routes::products::ProductAuth, services::entitlements::build_customer_360,
     state::AppState,
 };
-pub use crate::services::entitlements::sync_entitlements_from_webhook;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -228,7 +226,9 @@ pub async fn handle_upsert_offering_entitlement(
     .execute(&state.db)
     .await?;
 
-    Ok(Json(json!({ "ok": true, "priceId": price_id, "entitlementId": req.entitlement_id })))
+    Ok(Json(
+        json!({ "ok": true, "priceId": price_id, "entitlementId": req.entitlement_id }),
+    ))
 }
 
 pub async fn handle_delete_offering_entitlement(
@@ -258,12 +258,11 @@ pub async fn handle_list_customers(
 ) -> Result<Json<Value>, AppError> {
     auth.authorize_product(&state.db, &app_id).await?;
 
-    let search = q
-        .q
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(|s| format!("%{}%", s.to_ascii_lowercase()));
+    let search =
+        q.q.as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(|s| format!("%{}%", s.to_ascii_lowercase()));
 
     let rows = sqlx::query(
         r#"
@@ -328,7 +327,12 @@ pub async fn handle_upsert_customer(
     .bind(&id)
     .bind(&app_id)
     .bind(&email)
-    .bind(req.external_user_id.as_deref().map(str::trim).filter(|s| !s.is_empty()))
+    .bind(
+        req.external_user_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty()),
+    )
     .bind(req.name.as_deref().map(str::trim).filter(|s| !s.is_empty()))
     .fetch_one(&state.db)
     .await?;
@@ -395,7 +399,9 @@ pub async fn handle_grant_customer_entitlement(
     .execute(&state.db)
     .await?;
 
-    Ok(Json(json!({ "ok": true, "customerId": customer_id, "entitlementId": req.entitlement_id })))
+    Ok(Json(
+        json!({ "ok": true, "customerId": customer_id, "entitlementId": req.entitlement_id }),
+    ))
 }
 
 pub async fn handle_revoke_customer_entitlement(
@@ -463,4 +469,3 @@ pub async fn handle_get_customer_entitlements_sdk(
     let data = build_customer_360(&state.db, &app_id, cus_row).await?;
     Ok(Json(data))
 }
-

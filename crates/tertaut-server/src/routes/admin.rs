@@ -33,19 +33,19 @@ pub struct UpdateBuilderPlanReq {
 
 /// Pure RBAC check: requires non-empty `ADMIN_EMAILS`, `email_verified == true`,
 /// and a case-insensitive exact match against `admin_emails`.
-pub fn is_admin_email(
-    admin_emails: &[String],
-    email: Option<&str>,
-    email_verified: bool,
-) -> bool {
+pub fn is_admin_email(admin_emails: &[String], email: Option<&str>, email_verified: bool) -> bool {
     if admin_emails.is_empty() || !email_verified {
         return false;
     }
-    let Some(normalized) = email.map(|e| e.trim().to_ascii_lowercase()).filter(|e| !e.is_empty())
+    let Some(normalized) = email
+        .map(|e| e.trim().to_ascii_lowercase())
+        .filter(|e| !e.is_empty())
     else {
         return false;
     };
-    admin_emails.iter().any(|allowed| allowed.trim().eq_ignore_ascii_case(&normalized))
+    admin_emails
+        .iter()
+        .any(|allowed| allowed.trim().eq_ignore_ascii_case(&normalized))
 }
 
 fn extract_session_email(session: &CurrentSession<AppAuthSchema>) -> (Option<String>, bool) {
@@ -91,7 +91,9 @@ async fn handle_admin_overview(
     session: CurrentSession<AppAuthSchema>,
 ) -> Result<Json<Value>, AppError> {
     assert_admin(&state, &session)?;
-    Ok(Json(crate::services::admin::fetch_admin_overview(&state).await?))
+    Ok(Json(
+        crate::services::admin::fetch_admin_overview(&state).await?,
+    ))
 }
 
 async fn handle_admin_list_payouts(
@@ -361,10 +363,19 @@ pub fn admin_routes() -> Router<AppState> {
         .route("/v1/admin/me", get(handle_admin_me))
         .route("/v1/admin/overview", get(handle_admin_overview))
         .route("/v1/admin/payouts", get(handle_admin_list_payouts))
-        .route("/v1/admin/payouts/{payout_id}/disburse", post(handle_admin_disburse_payout))
-        .route("/v1/admin/payouts/{payout_id}/reject", post(handle_admin_reject_payout))
+        .route(
+            "/v1/admin/payouts/{payout_id}/disburse",
+            post(handle_admin_disburse_payout),
+        )
+        .route(
+            "/v1/admin/payouts/{payout_id}/reject",
+            post(handle_admin_reject_payout),
+        )
         .route("/v1/admin/builders", get(handle_admin_list_builders))
-        .route("/v1/admin/builders/{builder_id}/plan", patch(handle_admin_update_builder_plan))
+        .route(
+            "/v1/admin/builders/{builder_id}/plan",
+            patch(handle_admin_update_builder_plan),
+        )
         .merge(super::admin_business::admin_business_routes())
         .merge(super::admin_extended::admin_extended_routes())
 }
@@ -381,7 +392,11 @@ mod tests {
     #[test]
     fn denies_when_email_not_verified() {
         let allowlist = vec!["admin@tertaut.com".to_string()];
-        assert!(!is_admin_email(&allowlist, Some("admin@tertaut.com"), false));
+        assert!(!is_admin_email(
+            &allowlist,
+            Some("admin@tertaut.com"),
+            false
+        ));
     }
 
     #[test]
@@ -393,7 +408,14 @@ mod tests {
 
     #[test]
     fn allows_verified_case_insensitive_match() {
-        let allowlist = vec!["ops@tertaut.com".to_string(), "admin@tertaut.com".to_string()];
-        assert!(is_admin_email(&allowlist, Some("  ADMIN@tertaut.com "), true));
+        let allowlist = vec![
+            "ops@tertaut.com".to_string(),
+            "admin@tertaut.com".to_string(),
+        ];
+        assert!(is_admin_email(
+            &allowlist,
+            Some("  ADMIN@tertaut.com "),
+            true
+        ));
     }
 }

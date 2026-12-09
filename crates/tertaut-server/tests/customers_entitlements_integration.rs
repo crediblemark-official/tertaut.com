@@ -100,7 +100,10 @@ async fn customers_entitlements_webhook_sync_and_lease_ttl_policy() {
     let oe_id = format!("ofe_{}", &Uuid::new_v4().simple().to_string()[..12]);
     let lic_id = format!("lic_{}", Uuid::new_v4().simple());
     let lic_key = format!("TT-ENT-{}", &Uuid::new_v4().simple().to_string()[..8]);
-    let cus_email = format!("cus_{}@acme.test", &Uuid::new_v4().simple().to_string()[..8]);
+    let cus_email = format!(
+        "cus_{}@acme.test",
+        &Uuid::new_v4().simple().to_string()[..8]
+    );
 
     sqlx::query(
         "INSERT INTO product_prices (id, app_id, name, pricing_model, billing_interval, amount_idr, amount_usd_cents) VALUES ($1, $2, 'Pro Monthly', 'subscription', 'month', 149000, 999)",
@@ -321,7 +324,10 @@ async fn authenticated_vendor_crud_for_entitlements_offerings_and_customers() {
         return;
     };
 
-    let vendor_email = format!("vendor_{}@test.local", &Uuid::new_v4().simple().to_string()[..8]);
+    let vendor_email = format!(
+        "vendor_{}@test.local",
+        &Uuid::new_v4().simple().to_string()[..8]
+    );
     let (su_status, su_resp, cookie) = json_req_with_headers(
         &app,
         "POST",
@@ -537,7 +543,11 @@ async fn authenticated_vendor_crud_for_entitlements_offerings_and_customers() {
         &[("x-tertaut-api-key", &api_key)],
     )
     .await;
-    assert_eq!(verify_status, StatusCode::OK, "verify via api key: {verify_resp}");
+    assert_eq!(
+        verify_status,
+        StatusCode::OK,
+        "verify via api key: {verify_resp}"
+    );
     assert_eq!(verify_resp["verified"], true);
     assert_eq!(verify_resp["checks"]["hasApiKeyAccess"], true);
     assert_eq!(verify_resp["checks"]["hasPublicKey"], true);
@@ -588,7 +598,11 @@ async fn authenticated_vendor_crud_for_entitlements_offerings_and_customers() {
         &[("cookie", &cookie)],
     )
     .await;
-    assert_eq!(prof_upd_st, StatusCode::OK, "update profile: {prof_upd_val}");
+    assert_eq!(
+        prof_upd_st,
+        StatusCode::OK,
+        "update profile: {prof_upd_val}"
+    );
     assert_eq!(prof_upd_val["profile"]["businessName"], "Studio Nusantara");
 
     let (chk_prod_st, chk_prod_val, _) = json_req_with_headers(
@@ -600,12 +614,23 @@ async fn authenticated_vendor_crud_for_entitlements_offerings_and_customers() {
     )
     .await;
     assert_eq!(chk_prod_st, StatusCode::OK);
-    assert_eq!(chk_prod_val["vendorBranding"]["businessName"], "Studio Nusantara");
-    assert_eq!(chk_prod_val["vendorBranding"]["supportEmail"], "help@nusantara.id");
+    assert_eq!(
+        chk_prod_val["vendorBranding"]["businessName"],
+        "Studio Nusantara"
+    );
+    assert_eq!(
+        chk_prod_val["vendorBranding"]["supportEmail"],
+        "help@nusantara.id"
+    );
 
-    let (sess_st, sess_val, _) =
-        json_req_with_headers(&app, "GET", "/v1/account/sessions", None, &[("cookie", &cookie)])
-            .await;
+    let (sess_st, sess_val, _) = json_req_with_headers(
+        &app,
+        "GET",
+        "/v1/account/sessions",
+        None,
+        &[("cookie", &cookie)],
+    )
+    .await;
     assert_eq!(sess_st, StatusCode::OK, "sessions: {sess_val}");
     assert!(!sess_val["sessions"].as_array().unwrap().is_empty());
 

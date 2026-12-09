@@ -4,7 +4,10 @@ use uuid::Uuid;
 
 use crate::error::AppError;
 
-pub async fn fetch_commission_ledger(db: &sqlx::PgPool, reseller_id: &str) -> Result<Value, AppError> {
+pub async fn fetch_commission_ledger(
+    db: &sqlx::PgPool,
+    reseller_id: &str,
+) -> Result<Value, AppError> {
     let by_currency_rows = sqlx::query(
         r#"
         SELECT

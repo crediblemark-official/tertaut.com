@@ -282,7 +282,8 @@ pub async fn handle_sync_product_config(
 
     tx.commit().await?;
 
-    let (product, prices, entitlements, mappings) = load_product_snapshot(&state, clean_app_id).await?;
+    let (product, prices, entitlements, mappings) =
+        load_product_snapshot(&state, clean_app_id).await?;
     Ok(Json(json!({
         "synced": true,
         "authMode": if ctx.via_api_key { "api_key" } else { "session" },

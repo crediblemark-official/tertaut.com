@@ -96,8 +96,8 @@ pub async fn handle_billing_webhook(
     )
     .await?;
 
-    if let Some(email) = customer_email.as_deref() {
-        if let Err(err) = crate::routes::entitlements::sync_entitlements_from_webhook(
+    if let Some(email) = customer_email.as_deref()
+        && let Err(err) = crate::routes::entitlements::sync_entitlements_from_webhook(
             &state.db,
             &app_id,
             email,
@@ -107,9 +107,8 @@ pub async fn handle_billing_webhook(
             &outcome.action,
         )
         .await
-        {
-            tracing::warn!(app_id = %app_id, error = %err, "failed to sync customer entitlements from webhook");
-        }
+    {
+        tracing::warn!(app_id = %app_id, error = %err, "failed to sync customer entitlements from webhook");
     }
 
     if outcome.action == "issued" {
@@ -140,16 +139,16 @@ pub async fn handle_billing_webhook(
                 json!({ "email": email, "licenseKey": key, "provider": provider.as_str() }),
             );
         }
-    } else if outcome.action == "revoked" {
-        if let Some(key) = outcome.license_key.as_deref() {
-            dispatch_outbound_event(
-                state.db.clone(),
-                state.http.clone(),
-                app_id.clone(),
-                "license.revoked".into(),
-                json!({ "licenseKey": key, "provider": provider.as_str() }),
-            );
-        }
+    } else if outcome.action == "revoked"
+        && let Some(key) = outcome.license_key.as_deref()
+    {
+        dispatch_outbound_event(
+            state.db.clone(),
+            state.http.clone(),
+            app_id.clone(),
+            "license.revoked".into(),
+            json!({ "licenseKey": key, "provider": provider.as_str() }),
+        );
     }
 
     Ok(Json(

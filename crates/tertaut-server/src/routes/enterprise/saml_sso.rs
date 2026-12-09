@@ -17,8 +17,14 @@ use uuid::Uuid;
 
 use super::scim::sync_scim_user_to_auth;
 use crate::{
-    auth::AppAuthSchema, error::AppError, routes::products::resolve_builder_id,
-    services::{package_proxy::validate_safe_external_url, saml_sso::{parse_and_extract_saml_metadata, verify_saml_assertion}}, state::AppState,
+    auth::AppAuthSchema,
+    error::AppError,
+    routes::products::resolve_builder_id,
+    services::{
+        package_proxy::validate_safe_external_url,
+        saml_sso::{parse_and_extract_saml_metadata, verify_saml_assertion},
+    },
+    state::AppState,
 };
 
 pub async fn handle_saml_metadata(State(state): State<AppState>) -> axum::response::Response {
@@ -331,7 +337,6 @@ pub async fn handle_upsert_saml_config(
 mod tests {
     use super::*;
     use crate::services::saml_sso::{C14N_EXC, canonicalize_element, digest_for_algorithm};
-    use std::collections::BTreeSet;
     use openssl::asn1::Asn1Time;
     use openssl::bn::BigNum;
     use openssl::hash::MessageDigest;
@@ -339,6 +344,7 @@ mod tests {
     use openssl::rsa::Rsa;
     use openssl::sign::Signer;
     use openssl::x509::{X509Builder, X509NameBuilder};
+    use std::collections::BTreeSet;
 
     fn generate_test_cert_and_key() -> (String, PKey<openssl::pkey::Private>) {
         let rsa = Rsa::generate(2048).unwrap();

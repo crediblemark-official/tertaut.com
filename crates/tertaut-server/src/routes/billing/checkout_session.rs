@@ -123,112 +123,106 @@ pub async fn handle_create_checkout_session(
     .fetch_optional(&state.db)
     .await?;
 
-    if amount_to_charge > 0 {
-        if let Some(conn) = connector {
-            let provider: String = conn.get("provider");
-            let api_key: String = conn.get("api_key");
-            let base_url = state.config.better_auth_url.trim_end_matches('/');
+    if amount_to_charge > 0
+        && let Some(conn) = connector
+    {
+        let provider: String = conn.get("provider");
+        let api_key: String = conn.get("api_key");
+        let base_url = state.config.better_auth_url.trim_end_matches('/');
 
-            if provider == "xendit" {
-                let ext_id = format!("trt_{}", Uuid::now_v7());
-                let resp = state
-                    .http
-                    .post("https://api.xendit.co/v2/invoices")
-                    .basic_auth(api_key, Some(""))
-                    .json(&json!({
-                        "external_id": ext_id,
-                        "amount": amount_to_charge,
-                        "payer_email": email,
-                        "description": format!("Lisensi {description} ({app_id})"),
+        if provider == "xendit" {
+            let ext_id = format!("trt_{}", Uuid::now_v7());
+            let resp = state
+                .http
+                .post("https://api.xendit.co/v2/invoices")
+                .basic_auth(api_key, Some(""))
+                .json(&json!({
+                    "external_id": ext_id,
+                    "amount": amount_to_charge,
+                    "payer_email": email,
+                    "description": format!("Lisensi {description} ({app_id})"),
+                    "currency": quote.currency,
+                    "success_redirect_url": format!("{base_url}/portal/"),
+                }))
+                .send()
+                .await
+                .map_err(|e| AppError::Internal(anyhow::anyhow!("Xendit checkout gagal: {e}")))?;
+
+            if resp.status().is_success() {
+                let body: Value = resp.json().await.unwrap_or_default();
+                if let Some(url) = body.get("invoice_url").and_then(|v| v.as_str()) {
+                    return Ok(Json(json!({
+                        "mode": "live",
+                        "provider": "xendit",
+                        "checkoutUrl": url,
+                        "amountCents": amount_to_charge,
                         "currency": quote.currency,
-                        "success_redirect_url": format!("{base_url}/portal/"),
-                    }))
-                    .send()
-                    .await
-                    .map_err(|e| {
-                        AppError::Internal(anyhow::anyhow!("Xendit checkout gagal: {e}"))
-                    })?;
-
-                if resp.status().is_success() {
-                    let body: Value = resp.json().await.unwrap_or_default();
-                    if let Some(url) = body.get("invoice_url").and_then(|v| v.as_str()) {
-                        return Ok(Json(json!({
-                            "mode": "live",
-                            "provider": "xendit",
-                            "checkoutUrl": url,
-                            "amountCents": amount_to_charge,
-                            "currency": quote.currency,
-                        })));
-                    }
+                    })));
                 }
-            } else if provider == "mayar" {
-                let resp = state
-                    .http
-                    .post("https://api.mayar.id/hl/v1/payment/create")
-                    .bearer_auth(api_key)
-                    .json(&json!({
-                        "name": email,
-                        "email": email,
-                        "amount": amount_to_charge,
-                        "description": format!("Lisensi {description} ({app_id})"),
-                        "redirectUrl": format!("{base_url}/portal/"),
-                    }))
-                    .send()
-                    .await
-                    .map_err(|e| {
-                        AppError::Internal(anyhow::anyhow!("Mayar checkout gagal: {e}"))
-                    })?;
+            }
+        } else if provider == "mayar" {
+            let resp = state
+                .http
+                .post("https://api.mayar.id/hl/v1/payment/create")
+                .bearer_auth(api_key)
+                .json(&json!({
+                    "name": email,
+                    "email": email,
+                    "amount": amount_to_charge,
+                    "description": format!("Lisensi {description} ({app_id})"),
+                    "redirectUrl": format!("{base_url}/portal/"),
+                }))
+                .send()
+                .await
+                .map_err(|e| AppError::Internal(anyhow::anyhow!("Mayar checkout gagal: {e}")))?;
 
-                if resp.status().is_success() {
-                    let body: Value = resp.json().await.unwrap_or_default();
-                    if let Some(url) = body.pointer("/data/link").and_then(|v| v.as_str()) {
-                        return Ok(Json(json!({
-                            "mode": "live",
-                            "provider": "mayar",
-                            "checkoutUrl": url,
-                            "amountCents": amount_to_charge,
-                            "currency": quote.currency,
-                        })));
-                    }
+            if resp.status().is_success() {
+                let body: Value = resp.json().await.unwrap_or_default();
+                if let Some(url) = body.pointer("/data/link").and_then(|v| v.as_str()) {
+                    return Ok(Json(json!({
+                        "mode": "live",
+                        "provider": "mayar",
+                        "checkoutUrl": url,
+                        "amountCents": amount_to_charge,
+                        "currency": quote.currency,
+                    })));
                 }
-            } else if provider == "stripe" {
-                let unit_amount = amount_to_charge.to_string();
-                let cur_lower = quote.currency.to_ascii_lowercase();
-                let form = [
-                    ("mode", "payment".to_string()),
-                    ("customer_email", email.clone()),
-                    ("line_items[0][price_data][currency]", cur_lower),
-                    (
-                        "line_items[0][price_data][product_data][name]",
-                        description.clone(),
-                    ),
-                    ("line_items[0][price_data][unit_amount]", unit_amount),
-                    ("line_items[0][quantity]", "1".to_string()),
-                    ("success_url", format!("{base_url}/portal/")),
-                    ("cancel_url", format!("{base_url}/pay/?app={app_id}")),
-                ];
-                let resp = state
-                    .http
-                    .post("https://api.stripe.com/v1/checkout/sessions")
-                    .bearer_auth(api_key)
-                    .form(&form)
-                    .send()
-                    .await
-                    .map_err(|e| {
-                        AppError::Internal(anyhow::anyhow!("Stripe checkout gagal: {e}"))
-                    })?;
+            }
+        } else if provider == "stripe" {
+            let unit_amount = amount_to_charge.to_string();
+            let cur_lower = quote.currency.to_ascii_lowercase();
+            let form = [
+                ("mode", "payment".to_string()),
+                ("customer_email", email.clone()),
+                ("line_items[0][price_data][currency]", cur_lower),
+                (
+                    "line_items[0][price_data][product_data][name]",
+                    description.clone(),
+                ),
+                ("line_items[0][price_data][unit_amount]", unit_amount),
+                ("line_items[0][quantity]", "1".to_string()),
+                ("success_url", format!("{base_url}/portal/")),
+                ("cancel_url", format!("{base_url}/pay/?app={app_id}")),
+            ];
+            let resp = state
+                .http
+                .post("https://api.stripe.com/v1/checkout/sessions")
+                .bearer_auth(api_key)
+                .form(&form)
+                .send()
+                .await
+                .map_err(|e| AppError::Internal(anyhow::anyhow!("Stripe checkout gagal: {e}")))?;
 
-                if resp.status().is_success() {
-                    let body: Value = resp.json().await.unwrap_or_default();
-                    if let Some(url) = body.get("url").and_then(|v| v.as_str()) {
-                        return Ok(Json(json!({
-                            "mode": "live",
-                            "provider": "stripe",
-                            "checkoutUrl": url,
-                            "amountCents": amount_to_charge,
-                            "currency": quote.currency,
-                        })));
-                    }
+            if resp.status().is_success() {
+                let body: Value = resp.json().await.unwrap_or_default();
+                if let Some(url) = body.get("url").and_then(|v| v.as_str()) {
+                    return Ok(Json(json!({
+                        "mode": "live",
+                        "provider": "stripe",
+                        "checkoutUrl": url,
+                        "amountCents": amount_to_charge,
+                        "currency": quote.currency,
+                    })));
                 }
             }
         }

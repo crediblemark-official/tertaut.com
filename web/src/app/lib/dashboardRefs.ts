@@ -1,0 +1,51 @@
+import { ref } from "vue";
+import type {
+  CustomersSubTab,
+  DistSubTab,
+  GlobalTab,
+  LicenseSubTab,
+  MonetizationSubTab,
+  SettingsSubTab,
+  WsTab,
+} from "./dashboardNav";
+
+export function createDashboardRefs() {
+  return {
+    context: ref<"global" | "product">("global"),
+    activeGlobalTab: ref<GlobalTab>("products"),
+    selectedProductId: ref<string | null>(null),
+    activeWsTab: ref<WsTab>("licensing"),
+    monetizationSubTab: ref<MonetizationSubTab>("plans"),
+    customersSubTab: ref<CustomersSubTab>("customers"),
+    licenseSubTab: ref<LicenseSubTab>("keys"),
+    distSubTab: ref<DistSubTab>("proxy"),
+    settingsSubTab: ref<SettingsSubTab>("general"),
+    mobileSidebarOpen: ref(false),
+    sidebarCollapsed: ref(false),
+    loading: ref(true),
+    loadError: ref(""),
+    publicKey: ref(""),
+    engineHealth: ref<{ ok: boolean; version?: string; sandboxMode?: boolean } | null>(null),
+    products: ref<any[]>([]),
+    licenses: ref<any[]>([]),
+    upstreams: ref<any[]>([]),
+    connectors: ref<any[]>([]),
+    resellers: ref<any[]>([]),
+    domains: ref<any[]>([]),
+    auditLogs: ref<any[]>([]),
+    meteringMetrics: ref<any[]>([]),
+    accountPlan: ref<any>({
+      planTier: "free",
+      sandboxMode: false,
+      usage: { activeActivations: 0, maxActiveActivations: 250, productsCount: 0, maxProducts: 1 },
+    }),
+    ledgerEntries: ref<any[]>([]),
+    payoutSummary: ref<any>({ availableCents: 0, pendingSettlementCents: 0, payouts: [] }),
+    showNewProductModal: ref(false),
+    creatingProd: ref(false),
+    createdApiKeyReveal: ref<{ appId: string; name: string; apiKey: string } | null>(null),
+    showCmdModal: ref(false),
+    cmdQuery: ref(""),
+    cmdActiveIdx: ref(0),
+  };
+}
