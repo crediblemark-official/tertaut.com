@@ -361,7 +361,7 @@ async fn handle_admin_update_settings(
         sqlx::query(
             "INSERT INTO platform_settings (key, value, updated_at) VALUES ('mor_fee_bps', $1, NOW()) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()",
         )
-        .bind(bps.to_string())
+        .bind(json!(bps))
         .execute(&state.db)
         .await?;
     }
@@ -375,7 +375,7 @@ async fn handle_admin_update_settings(
         sqlx::query(
             "INSERT INTO platform_settings (key, value, updated_at) VALUES ('min_payout_idr', $1, NOW()) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()",
         )
-        .bind(min_idr.to_string())
+        .bind(json!(min_idr))
         .execute(&state.db)
         .await?;
     }
@@ -384,7 +384,7 @@ async fn handle_admin_update_settings(
         sqlx::query(
             "INSERT INTO platform_settings (key, value, updated_at) VALUES ('auto_hold_flagged_payout', $1, NOW()) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()",
         )
-        .bind(hold.to_string())
+        .bind(json!(hold))
         .execute(&state.db)
         .await?;
     }
