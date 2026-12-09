@@ -3,6 +3,7 @@ name = "tauri-plugin-tertaut"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 links = "tauri-plugin-tertaut"
 description = "Official Tauri v2 plugin for Tertaut Software Licensing (Ed25519 offline verification, HWID binding, floating leases, and usage metering)"
 
@@ -10,7 +11,7 @@ description = "Official Tauri v2 plugin for Tertaut Software Licensing (Ed25519 
 tauri-plugin = { version = "2", features = ["build"] }
 
 [dependencies]
-tertaut-sdk = { path = "../tertaut-sdk" }
+tertaut-sdk = { path = "../tertaut-sdk", version = "3.0.0" }
 tauri = { version = "2", default-features = false }
 serde.workspace = true
 serde_json.workspace = true

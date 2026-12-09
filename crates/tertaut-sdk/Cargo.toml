@@ -3,10 +3,11 @@ name = "tertaut-sdk"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 description = "Official native Rust SDK for Tertaut Software Licensing (Ed25519 offline verification, HWID, floating leases, local-first metering)"
 
 [dependencies]
-tertaut-core = { path = "../tertaut-core" }
+tertaut-core = { path = "../tertaut-core", version = "3.0.0" }
 serde.workspace = true
 serde_json.workspace = true
 chrono.workspace = true

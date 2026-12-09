@@ -3,6 +3,7 @@ name = "tertaut-core"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 description = "Shared Ed25519 offline licensing, HWID fingerprinting, air-gapped challenge-response, and local-first metering core for Tertaut"
 
 [dependencies]

@@ -4,7 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tertaut-sdk"
-version = "3.0.0"
+version = "3.0.1"
 description = "Official Python SDK for Tertaut Software Licensing (Ed25519 offline verification, HWID binding, activation, and metering)"
+readme = "README.md"
 requires-python = ">=3.10"
+license = { text = "MIT OR Apache-2.0" }
 dependencies = ["cryptography>=41.0.0"]
+
+[project.urls]
+Homepage = "https://tertaut.com"
+Documentation = "https://tertaut.com/docs/"
+Repository = "https://github.com/crediblemark-official/tertaut.com"
