@@ -45,7 +45,7 @@ if (!result.valid) {
 ### Hosted Checkout (`/pay/?app={app_id}` & `/v1/checkout/session`)
 
 ```typescript
-const sessionRes = await fetch("https://tertaut.com/v1/checkout/session", {
+const sessionRes = await fetch("https://api.tertaut.com/v1/checkout/session", {
   method: "POST",
   headers: { "Content-Type": "application/json" },
   body: JSON.stringify({
@@ -57,7 +57,7 @@ const sessionRes = await fetch("https://tertaut.com/v1/checkout/session", {
 const { checkoutUrl } = await sessionRes.json();
 ```
 
-- **OpenAPI 3.0.3 Spec**: `GET /openapi.json` (Interactive RapiDoc UI at `/docs/api-reference/`)
+- **OpenAPI 3.0.3 Spec**: `GET https://api.tertaut.com/openapi.json` (Interactive RapiDoc UI at `https://docs.tertaut.com/api-reference/`)
 
 ---
 
@@ -70,7 +70,7 @@ const { checkoutUrl } = await sessionRes.json();
 - **Test vs Live Mode**: `tt_test_...` keys and `/pay/?app={app_id}&test=1` operate in isolated test mode; `tt_live_...` keys operate in production mode.
 
 ```typescript
-const response = await fetch("https://tertaut.com/v1/licenses/issue", {
+const response = await fetch("https://api.tertaut.com/v1/licenses/issue", {
   method: "POST",
   headers: {
     Authorization: `Bearer ${process.env.TERTAUT_API_KEY}`,

@@ -8,15 +8,15 @@ use std::{
 use axum::{
     Json,
     extract::{ConnectInfo, Request},
-    http::{HeaderName, HeaderValue, Method, StatusCode, Uri, header},
+    http::{HeaderName, HeaderValue, Method, StatusCode, header},
     middleware::{self, Next},
     response::{IntoResponse, Response},
 };
 use serde_json::json;
 use sqlx::postgres::PgPoolOptions;
 use tertaut_server::{
-    auth::init_auth, config::Config, routes::build_router, security::resolve_client_ip,
-    state::AppState,
+    auth::init_auth, config::Config, host_routing::host_routing_middleware, routes::build_router,
+    security::resolve_client_ip, state::AppState,
 };
 use tower_http::{
     compression::CompressionLayer,
@@ -80,49 +80,6 @@ impl RateLimiter {
         q.push_back(now);
         true
     }
-}
-
-/// Rewrites requests for `docs.*` subdomains (e.g. `docs.tertaut.com`) to `/docs/*`
-/// so a single `tertaut-server` container can serve Astro docs at the subdomain root
-/// behind Dokploy/Traefik without requiring extra proxy rewrite rules.
-async fn docs_host_rewrite_middleware(mut req: Request, next: Next) -> Response {
-    // Prefer X-Forwarded-Host when running behind Dokploy/Traefik reverse proxy.
-    let host = req
-        .headers()
-        .get("x-forwarded-host")
-        .or_else(|| req.headers().get(header::HOST))
-        .and_then(|v| v.to_str().ok())
-        .map(|h| h.split(':').next().unwrap_or(h).trim().to_ascii_lowercase())
-        .unwrap_or_default();
-
-    if host.starts_with("docs.") {
-        let path = req.uri().path();
-        // Keep shared static assets, APIs, and health probes unprefixed.
-        let skip = path.starts_with("/docs")
-            || path.starts_with("/_astro")
-            || path.starts_with("/api")
-            || path.starts_with("/v1")
-            || path.starts_with("/health")
-            || path.starts_with("/readyz")
-            || path.starts_with("/favicon")
-            || path.starts_with("/logo-");
-        if !skip {
-            let new_path = if path == "/" {
-                "/docs/".to_string()
-            } else {
-                format!("/docs{path}")
-            };
-            let new_pq = match req.uri().query() {
-                Some(q) => format!("{new_path}?{q}"),
-                None => new_path,
-            };
-            if let Ok(uri) = new_pq.parse::<Uri>() {
-                *req.uri_mut() = uri;
-            }
-        }
-    }
-
-    next.run(req).await
 }
 
 async fn security_headers_middleware(
@@ -307,7 +264,7 @@ async fn main() -> anyhow::Result<()> {
             limiter,
             rate_limit_middleware,
         ))
-        .layer(middleware::from_fn(docs_host_rewrite_middleware))
+        .layer(middleware::from_fn(host_routing_middleware))
         .layer(middleware::from_fn(request_id_middleware))
         .layer(build_cors_layer(&cfg));
 

@@ -4,22 +4,22 @@
 
 ## Docs
 
-- [Pengenalan (Introduction)](https://tertaut.com/docs/): Overview of Tertaut v3.0 integration paths (SaaS Entitlements, Desktop/CLI Licensing, AI Prompt Auto-Config) and 3-layer architecture.
-- [Quickstart & .env](https://tertaut.com/docs/guide/getting-started/): End-to-end setup: `LIVE`/`TEST` mode, 4 `.env` credentials (`TERTAUT_BASE_URL`, `TERTAUT_APP_ID`, `TERTAUT_PUBLIC_KEY`, `TERTAUT_API_KEY`), AI Prompt, and `GET /v1/products/{app_id}/verify`.
-- [SaaS & Entitlements](https://tertaut.com/docs/guide/saas-entitlements/): Idempotent auto-config (`POST /v1/products/{app_id}/sync`), customer entitlement checks (`GET /v1/customers/{email_or_id}/entitlements`), and backend-only dynamic pricing (`overrideAmountCents`).
-- [Licensing & Ed25519](https://tertaut.com/docs/guide/licensing-ed25519/): Matrix of 6 license types (`node_locked`, `floating`, `perpetual_fallback`, `domain_bound`, `server_bound`, `hardware_feature`), `<1 ms` offline Ed25519 verification, air-gap (`TAUT-REQ`/`TAUT-RES`), and maintenance-gated releases.
-- [Checkout, Kupon & Test/Live](https://tertaut.com/docs/guide/checkout-and-billing/): Hosted Checkout (`/pay/?app={app_id}`), `TEST` (`&test=1`, `tt_test_...`) vs `LIVE` (`tt_live_...`), coupons, sandbox simulation, and MoR/payment webhooks.
-- [Resep Integrasi](https://tertaut.com/docs/guide/integration-recipes/): Platform-specific examples for Next.js / Node SaaS and Tauri / Desktop apps.
-- [Autentikasi & Webhook](https://tertaut.com/docs/api/server-to-server/): S2S auth (`x-tertaut-api-key` / `Bearer`), HMAC-SHA256 outbound webhook verification, and standard error format.
-- [SDK Multi-Bahasa](https://tertaut.com/docs/api/sdk/): Reference for `@tertaut/sdk`, `tertaut-sdk` (Rust), `tauri-plugin-tertaut`, Python, JVM/Android, C++17/JUCE (`tertaut-ffi`), Go, C#/.NET, and Swift.
+- [Pengenalan (Introduction)](https://docs.tertaut.com/): Overview of Tertaut v3.0 integration paths (SaaS Entitlements, Desktop/CLI Licensing, AI Prompt Auto-Config) and 3-layer architecture.
+- [Quickstart & .env](https://docs.tertaut.com/guide/getting-started/): End-to-end setup: `LIVE`/`TEST` mode, 4 `.env` credentials (`TERTAUT_BASE_URL`, `TERTAUT_APP_ID`, `TERTAUT_PUBLIC_KEY`, `TERTAUT_API_KEY`), AI Prompt, and `GET /v1/products/{app_id}/verify`.
+- [SaaS & Entitlements](https://docs.tertaut.com/guide/saas-entitlements/): Idempotent auto-config (`POST /v1/products/{app_id}/sync`), customer entitlement checks (`GET /v1/customers/{email_or_id}/entitlements`), and backend-only dynamic pricing (`overrideAmountCents`).
+- [Licensing & Ed25519](https://docs.tertaut.com/guide/licensing-ed25519/): Matrix of 6 license types (`node_locked`, `floating`, `perpetual_fallback`, `domain_bound`, `server_bound`, `hardware_feature`), `<1 ms` offline Ed25519 verification, air-gap (`TAUT-REQ`/`TAUT-RES`), and maintenance-gated releases.
+- [Checkout, Kupon & Test/Live](https://docs.tertaut.com/guide/checkout-and-billing/): Hosted Checkout (`/pay/?app={app_id}`), `TEST` (`&test=1`, `tt_test_...`) vs `LIVE` (`tt_live_...`), coupons, sandbox simulation, and MoR/payment webhooks.
+- [Resep Integrasi](https://docs.tertaut.com/guide/integration-recipes/): Platform-specific examples for Next.js / Node SaaS and Tauri / Desktop apps.
+- [Autentikasi & Webhook](https://docs.tertaut.com/api/server-to-server/): S2S auth (`x-tertaut-api-key` / `Bearer`), HMAC-SHA256 outbound webhook verification, and standard error format.
+- [SDK Multi-Bahasa](https://docs.tertaut.com/api/sdk/): Reference for `@tertaut/sdk`, `tertaut-sdk` (Rust), `tauri-plugin-tertaut`, Python, JVM/Android, C++17/JUCE (`tertaut-ffi`), Go, C#/.NET, and Swift.
 
 ## Interactive API & Tools
 
-- [API Reference (RapiDoc)](https://tertaut.com/docs/api-reference/): Interactive whitelabel REST API reference & Try-It-Out playground powered by RapiDoc.
-- [OpenAPI 3.0.3 Spec](https://tertaut.com/openapi.json): Machine-readable OpenAPI JSON specification for Tertaut v3.0.
+- [API Reference (RapiDoc)](https://docs.tertaut.com/api-reference/): Interactive whitelabel REST API reference & Try-It-Out playground powered by RapiDoc.
+- [OpenAPI 3.0.3 Spec](https://api.tertaut.com/openapi.json): Machine-readable OpenAPI JSON specification for Tertaut v3.0.
 - [Customer Portal](https://tertaut.com/portal/): White-label magic-link portal for end-users to manage licenses and reset HWIDs.
 
 ## Full LLM Specifications
 
-- [Comprehensive AI & LLM Specification (llms-full.txt)](https://tertaut.com/docs/llms-full.txt): Complete platform architecture, cryptographic Ed25519 signing specifications, auto-config/entitlement APIs, and JSON payload schemas.
+- [Comprehensive AI & LLM Specification (llms-full.txt)](https://docs.tertaut.com/llms-full.txt): Complete platform architecture, cryptographic Ed25519 signing specifications, auto-config/entitlement APIs, and JSON payload schemas.
 - [Root Platform llms.txt](https://tertaut.com/llms.txt): Platform-level LLM index for tertaut.com.

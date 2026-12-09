@@ -19,7 +19,7 @@ Di **Workspace Produk → Overview**, salin 4 kredensial berikut ke `.env` proye
 
 | Variabel             | Contoh Value                  | Sifat       | Kegunaan                                                             |
 | :------------------- | :---------------------------- | :---------- | :------------------------------------------------------------------- |
-| `TERTAUT_BASE_URL`   | `http://localhost:3000`       | **Publik**  | Base URL server Tertaut (`https://tertaut.com` di produksi)          |
+| `TERTAUT_BASE_URL`   | `https://api.tertaut.com`     | **Publik**  | Base URL API Tertaut (`https://api.tertaut.com`)                     |
 | `TERTAUT_APP_ID`     | `app_498ae2da6643`            | **Publik**  | ID produk untuk checkout, SDK, & manajemen lisensi                   |
 | `TERTAUT_PUBLIC_KEY` | `3YgBGg1PVR5bQJaG...`         | **Publik**  | Ed25519 Public Key (Base64) untuk verifikasi offline `<1 ms`         |
 | `TERTAUT_API_KEY`    | `tt_test_...` / `tt_live_...` | **RAHASIA** | S2S Secret Key khusus backend server / CLI (jangan taruh di client!) |
@@ -46,7 +46,7 @@ Tertaut menyediakan **AI Prompt** dinamis di **Overview → Salin Prompt AI & Pa
 Cek status produk langsung dari terminal dengan `TERTAUT_API_KEY` Anda:
 
 ```bash
-curl -s http://localhost:3000/v1/products/$TERTAUT_APP_ID/verify \
+curl -s https://api.tertaut.com/v1/products/$TERTAUT_APP_ID/verify \
   -H "x-tertaut-api-key: $TERTAUT_API_KEY"
 ```
 

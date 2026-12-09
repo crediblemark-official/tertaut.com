@@ -7,16 +7,12 @@
   },
   "servers": [
     {
+      "url": "https://api.tertaut.com",
+      "description": "Production API"
+    },
+    {
       "url": "/",
       "description": "Current Server"
-    },
-    {
-      "url": "http://localhost:3000",
-      "description": "Local Development"
-    },
-    {
-      "url": "https://api.tertaut.com",
-      "description": "Production"
     }
   ],
   "tags": [

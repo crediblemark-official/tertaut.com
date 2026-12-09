@@ -22,8 +22,8 @@ const {
   headings = [],
 } = Astro.props;
 
-const canonicalPath = currentSlug ? `/docs/${currentSlug}/` : "/docs/";
-const canonicalUrl = `https://tertaut.com${canonicalPath}`;
+const canonicalPath = currentSlug ? `/${currentSlug}/` : "/";
+const canonicalUrl = `https://docs.tertaut.com${canonicalPath}`;
 const fullTitle = `${title} | Tertaut Docs`;
 const { prev, next } = getPrevNext(currentSlug);
 const outline = headings.filter((h) => h.depth === 2 || h.depth === 3);

@@ -1,5 +1,13 @@
 import { computed, onMounted, ref, watch } from "vue";
-import { apiJson, copyText, extractApiError, formatCurrency } from "../lib/api";
+import {
+  apiJson,
+  copyText,
+  extractApiError,
+  formatCurrency,
+  getApiBaseOrigin,
+  getDocsOrigin,
+  getWebOrigin,
+} from "../lib/api";
 
 export function useProductOverview(
   props: {
@@ -26,11 +34,9 @@ export function useProductOverview(
   const liveSnapshot = ref<any>(null);
 
   const viewMode = computed<"live" | "test">(() => (props.viewMode === "test" ? "test" : "live"));
-  const baseOrigin = computed(() =>
-    typeof window !== "undefined" && window.location?.origin
-      ? window.location.origin
-      : "https://api.tertaut.com"
-  );
+  const baseOrigin = computed(() => getApiBaseOrigin());
+  const webOrigin = computed(() => getWebOrigin());
+  const docsOrigin = computed(() => getDocsOrigin());
   const safePublicKey = computed(() => props.publicKey || "<TERTAUT_PUBLIC_KEY_ED25519>");
   const activeRevealedKey = computed(() =>
     viewMode.value === "test" ? revealedTestApiKey.value : props.revealedApiKey || ""
@@ -135,9 +141,9 @@ export function useProductOverview(
       `3. Auto-Konfigurasi & Verifikasi via API (header x-tertaut-api-key: $TERTAUT_API_KEY):`,
       `   - Verifikasi status: GET ${baseOrigin.value}/v1/products/${props.appId}/verify`,
       `   - Sync paket/entitlement (idempoten): POST ${baseOrigin.value}/v1/products/${props.appId}/sync`,
-      `4. Checkout /pay/: ${baseOrigin.value}/pay/?app=${props.appId}${viewMode.value === "test" ? "&test=1" : ""}`,
+      `4. Checkout /pay/: ${webOrigin.value}/pay/?app=${props.appId}${viewMode.value === "test" ? "&test=1" : ""}`,
       `5. Cek hak akses SaaS (backend): GET ${baseOrigin.value}/v1/customers/<email>/entitlements (header x-tertaut-api-key) -> cek key aktif (${entLine}).`,
-      `6. Lisensi & Offline Ed25519: pelajari tipe lisensi (node_locked, floating, perpetual_fallback, domain_bound, server_bound, hardware_feature) & SDK di ${baseOrigin.value}/docs.`,
+      `6. Lisensi & Offline Ed25519: pelajari tipe lisensi (node_locked, floating, perpetual_fallback, domain_bound, server_bound, hardware_feature) & SDK di ${docsOrigin.value}.`,
     ].join("\n");
   });
 

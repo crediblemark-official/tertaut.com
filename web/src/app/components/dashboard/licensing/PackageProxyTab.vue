@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { apiJson, copyText, extractApiError } from "../../../lib/api";
+import { apiJson, copyText, extractApiError, getApiBaseOrigin } from "../../../lib/api";
 import AppIcon from "../../AppIcon.vue";
 import AppBadge from "../../common/AppBadge.vue";
 import AppButton from "../../common/AppButton.vue";
@@ -29,7 +29,7 @@ const deletingProxyId = ref<string | null>(null);
 const appUpstreams = computed(() => (props.upstreams || []).filter((u) => u.appId === props.appId));
 
 const proxyCommandPreview = computed(() => {
-  const origin = typeof window !== "undefined" ? window.location.origin : "https://api.tertaut.com";
+  const origin = getApiBaseOrigin();
   const base = `${origin}/proxy/${proxyEco.value}/${props.appId}`;
   switch (proxyEco.value) {
     case "cargo":

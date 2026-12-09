@@ -1,3 +1,33 @@
+export function getApiBaseOrigin(): string {
+  if (
+    typeof window !== "undefined" &&
+    (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")
+  ) {
+    return window.location.origin;
+  }
+  return import.meta.env.PUBLIC_API_BASE_URL || "https://api.tertaut.com";
+}
+
+export function getWebOrigin(): string {
+  if (
+    typeof window !== "undefined" &&
+    (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")
+  ) {
+    return window.location.origin;
+  }
+  return "https://tertaut.com";
+}
+
+export function getDocsOrigin(): string {
+  if (
+    typeof window !== "undefined" &&
+    (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")
+  ) {
+    return `${window.location.origin}/docs`;
+  }
+  return "https://docs.tertaut.com";
+}
+
 export function extractApiError(data: unknown, fallback = "Permintaan gagal"): string {
   if (!data) return fallback;
   if (typeof data === "string") {

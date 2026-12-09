@@ -20,7 +20,7 @@ export async function createCheckoutSession(formData: FormData) {
   const customerEmail = String(formData.get("email") || "");
   const priceId = String(formData.get("priceId") || "");
 
-  const res = await fetch("https://tertaut.com/v1/checkout/session", {
+  const res = await fetch("https://api.tertaut.com/v1/checkout/session", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -72,7 +72,7 @@ import { Tertaut, verifyEd25519LeaseOffline } from "@tertaut/sdk";
 const tertaut = new Tertaut({
   apiKey: "tt_live_xxxx",
   appId: "app_xxx",
-  baseUrl: "https://tertaut.com",
+  baseUrl: "https://api.tertaut.com",
 });
 
 // 1. Aktivasi online -> memperoleh signedLease & publicKeyB64
