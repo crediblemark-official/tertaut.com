@@ -66,3 +66,6 @@ scripts/dana-uat/
 mcp-config.json
 packages/sdk-python/tertaut/__pycache__/__init__.cpython-312.pyc
 packages/sdk-python/tertaut/__pycache__/client.cpython-312.pyc
+
+__pycache__/
+*.pyc
