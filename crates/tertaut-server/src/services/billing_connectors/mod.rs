@@ -208,6 +208,14 @@ pub async fn process_provider_webhook(
         )
         .await;
 
+        crate::services::checkout_sessions::mark_checkout_session_paid(
+            db,
+            app_id,
+            &email,
+            &license_key,
+        )
+        .await;
+
         return Ok(WebhookOutcome {
             accepted: true,
             deduplicated: false,

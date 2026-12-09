@@ -5,7 +5,14 @@ use sqlx::Row;
 use uuid::Uuid;
 
 use super::checkout_quote::resolve_checkout_quote;
-use crate::{error::AppError, services::billing_connectors::constant_time_eq, state::AppState};
+use crate::{
+    error::AppError,
+    services::{
+        billing_connectors::constant_time_eq,
+        checkout_sessions::{NewCheckoutSession, create_checkout_session},
+    },
+    state::AppState,
+};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -85,10 +92,30 @@ pub async fn handle_create_checkout_session(
         }
     }
 
+    let secret = state.config.better_auth_secret.as_str();
+
     if is_test || state.config.sandbox_mode {
+        let (transaction_id, ticket) = create_checkout_session(
+            &state.db,
+            secret,
+            NewCheckoutSession {
+                transaction_id: None,
+                app_id,
+                customer_email: &email,
+                price_id: quote.price_id.as_deref(),
+                amount_cents: amount_to_charge,
+                currency: &quote.currency,
+                provider: None,
+                checkout_url: None,
+                mode: "sandbox",
+            },
+        )
+        .await?;
         return Ok(Json(json!({
             "mode": "sandbox",
             "testMode": is_test,
+            "transactionId": transaction_id,
+            "ticket": ticket,
             "canSimulate": true,
             "appId": app_id,
             "priceId": quote.price_id,
@@ -151,9 +178,27 @@ pub async fn handle_create_checkout_session(
             if resp.status().is_success() {
                 let body: Value = resp.json().await.unwrap_or_default();
                 if let Some(url) = body.get("invoice_url").and_then(|v| v.as_str()) {
+                    let (transaction_id, ticket) = create_checkout_session(
+                        &state.db,
+                        secret,
+                        NewCheckoutSession {
+                            transaction_id: Some(ext_id.clone()),
+                            app_id,
+                            customer_email: &email,
+                            price_id: quote.price_id.as_deref(),
+                            amount_cents: amount_to_charge,
+                            currency: &quote.currency,
+                            provider: Some("xendit"),
+                            checkout_url: Some(url),
+                            mode: "live",
+                        },
+                    )
+                    .await?;
                     return Ok(Json(json!({
                         "mode": "live",
                         "provider": "xendit",
+                        "transactionId": transaction_id,
+                        "ticket": ticket,
                         "checkoutUrl": url,
                         "amountCents": amount_to_charge,
                         "currency": quote.currency,
@@ -179,9 +224,27 @@ pub async fn handle_create_checkout_session(
             if resp.status().is_success() {
                 let body: Value = resp.json().await.unwrap_or_default();
                 if let Some(url) = body.pointer("/data/link").and_then(|v| v.as_str()) {
+                    let (transaction_id, ticket) = create_checkout_session(
+                        &state.db,
+                        secret,
+                        NewCheckoutSession {
+                            transaction_id: None,
+                            app_id,
+                            customer_email: &email,
+                            price_id: quote.price_id.as_deref(),
+                            amount_cents: amount_to_charge,
+                            currency: &quote.currency,
+                            provider: Some("mayar"),
+                            checkout_url: Some(url),
+                            mode: "live",
+                        },
+                    )
+                    .await?;
                     return Ok(Json(json!({
                         "mode": "live",
                         "provider": "mayar",
+                        "transactionId": transaction_id,
+                        "ticket": ticket,
                         "checkoutUrl": url,
                         "amountCents": amount_to_charge,
                         "currency": quote.currency,
@@ -216,9 +279,27 @@ pub async fn handle_create_checkout_session(
             if resp.status().is_success() {
                 let body: Value = resp.json().await.unwrap_or_default();
                 if let Some(url) = body.get("url").and_then(|v| v.as_str()) {
+                    let (transaction_id, ticket) = create_checkout_session(
+                        &state.db,
+                        secret,
+                        NewCheckoutSession {
+                            transaction_id: None,
+                            app_id,
+                            customer_email: &email,
+                            price_id: quote.price_id.as_deref(),
+                            amount_cents: amount_to_charge,
+                            currency: &quote.currency,
+                            provider: Some("stripe"),
+                            checkout_url: Some(url),
+                            mode: "live",
+                        },
+                    )
+                    .await?;
                     return Ok(Json(json!({
                         "mode": "live",
                         "provider": "stripe",
+                        "transactionId": transaction_id,
+                        "ticket": ticket,
                         "checkoutUrl": url,
                         "amountCents": amount_to_charge,
                         "currency": quote.currency,

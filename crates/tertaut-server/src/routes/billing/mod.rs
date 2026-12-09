@@ -5,6 +5,7 @@ pub mod billing_webhooks;
 pub mod checkout_complete;
 pub mod checkout_quote;
 pub mod checkout_session;
+pub mod checkout_status;
 pub mod ledger_payouts;
 pub mod package_proxy;
 pub mod payout_disburse;
@@ -25,6 +26,7 @@ pub use billing_webhooks::*;
 pub use checkout_complete::*;
 pub use checkout_quote::*;
 pub use checkout_session::*;
+pub use checkout_status::*;
 pub use ledger_payouts::*;
 pub use package_proxy::*;
 pub use payout_disburse::*;
@@ -100,6 +102,10 @@ pub fn billing_routes() -> Router<AppState> {
         )
         .route("/v1/checkout/validate-coupon", post(handle_validate_coupon))
         .route("/v1/checkout/session", post(handle_create_checkout_session))
+        .route(
+            "/v1/checkout/status/{transaction_id}",
+            get(handle_checkout_status),
+        )
         .route(
             "/v1/checkout/complete",
             post(handle_hosted_checkout_complete),

@@ -1,6 +1,7 @@
 pub mod admin;
 pub mod audit;
 pub mod billing_connectors;
+pub mod checkout_sessions;
 pub mod config_sync;
 pub mod email;
 pub mod entitlements;
