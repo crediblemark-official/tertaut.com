@@ -1,29 +1,8 @@
 import { onUnmounted, ref } from "vue";
 import QRCode from "qrcode";
 import { apiJson, extractApiError } from "../lib/api";
-
-export interface PlanCheckoutModalState {
-  open: boolean;
-  planTier: string;
-  label: string;
-  amountIdr: number;
-  method: "qris" | "va" | "ewallet" | "otc" | "card" | "paylater";
-  bankCode: string;
-  channelCode: string;
-  qrId?: string;
-  qrString?: string;
-  qrDataUrl?: string;
-  vaId?: string;
-  accountNumber?: string;
-  actionUrl?: string;
-  paymentCode?: string;
-  retailOutlet?: string;
-  checkoutUrl?: string;
-  referenceId?: string;
-  sandboxMode?: boolean;
-  paid?: boolean;
-  errorMsg?: string;
-}
+import type { PlanCheckoutModalState } from "../lib/planCheckoutTypes";
+export type { PlanCheckoutModalState };
 
 export function usePlanCheckout(
   onToast: (msg: string, variant?: "success" | "error") => void,

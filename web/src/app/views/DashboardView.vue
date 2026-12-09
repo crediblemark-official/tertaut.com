@@ -1,21 +1,21 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import AppButton from "../components/common/AppButton.vue";
+import DashboardHeader from "../components/dashboard/shell/DashboardHeader.vue";
+import DashboardMobileNav from "../components/dashboard/shell/DashboardMobileNav.vue";
+import DashboardSidebar from "../components/dashboard/shell/DashboardSidebar.vue";
+import DashboardStatusBanners from "../components/dashboard/shell/DashboardStatusBanners.vue";
+import DashboardWorkspaceFooter from "../components/dashboard/shell/DashboardWorkspaceFooter.vue";
 import AppToast from "../components/common/AppToast.vue";
 import GlobalOrdersPayoutPanel from "../components/dashboard/GlobalOrdersPayoutPanel.vue";
 import GlobalProductsPanel from "../components/dashboard/GlobalProductsPanel.vue";
 import CommandPaletteSheet from "../components/dashboard/shell/CommandPaletteSheet.vue";
-import DashboardHeader from "../components/dashboard/shell/DashboardHeader.vue";
-import DashboardMobileNav from "../components/dashboard/shell/DashboardMobileNav.vue";
-import DashboardSidebar from "../components/dashboard/shell/DashboardSidebar.vue";
 import NewProductSheet from "../components/dashboard/shell/NewProductSheet.vue";
 import ProductWorkspaceBody from "../components/dashboard/shell/ProductWorkspaceBody.vue";
-import NavStatusIcon from "../components/dashboard/shell/NavStatusIcon.vue";
 import WorkspaceStatusBar from "../components/dashboard/shell/WorkspaceStatusBar.vue";
 import { useDashboardState } from "../composables/useDashboardState";
 import { useI18n } from "../composables/useI18n";
-import { apiJson, extractApiError } from "../lib/api";
 import { CUSTOMERS_SUB_TABS, WS_NAV_ITEMS } from "../lib/dashboardNav";
+import { runSandboxSimulation } from "../lib/dashboardSimulation";
 
 const state = useDashboardState();
 const { t } = useI18n();
@@ -28,27 +28,14 @@ async function simulateFromHeader() {
   const aid = state.selectedProduct.value?.id;
   if (!aid) return;
   simulatingPurchase.value = true;
-  try {
-    const data = await apiJson<any>("/v1/checkout/complete", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        appId: aid,
-        customerEmail: `pembeli.${Math.floor(Math.random() * 900 + 100)}@contoh.id`,
-        paymentMethod: "qris",
-        testMode: true,
-      }),
-    });
-    state.showToast(`Simulasi Test Mode sukses: ${data.licenseKey || "lisensi terbit"}`);
-    if (state.selectedProduct.value?.mode !== "test") {
-      await state.switchProductEnvMode("test");
-    }
-    await state.loadOverview();
-  } catch (e: any) {
-    state.showToast(extractApiError(e?.message, "Gagal menjalankan simulasi"), "error");
-  } finally {
-    simulatingPurchase.value = false;
-  }
+  await runSandboxSimulation(
+    aid,
+    state.selectedProduct.value?.mode,
+    state.switchProductEnvMode,
+    state.loadOverview,
+    state.showToast
+  );
+  simulatingPurchase.value = false;
 }
 const headerTitle = computed(() => {
   if (state.context.value === "product" && state.selectedProduct.value) {
@@ -159,51 +146,15 @@ const headerTitle = computed(() => {
                 : null
             "
           />
-          <div
-            v-if="state.context.value === 'product' && state.selectedProduct.value?.mode === 'test'"
-            class="flex items-center justify-between gap-2 bg-amber-300 px-4 py-1.5 font-mono text-xs font-extrabold text-slate-950 lg:px-6"
-          >
-            <span class="flex items-center gap-2">
-              <span class="h-2 w-2 bg-slate-950"></span>
-              <span>MODE TEST AKTIF — Transaksi &amp; lisensi hanya simulasi (Sandbox)</span>
-            </span>
-            <span class="hidden uppercase sm:inline">SANDBOX</span>
-          </div>
-          <div
-            v-if="state.createdApiKeyReveal.value"
-            class="border-b border-amber-200 bg-amber-50 px-4 py-4 text-xs lg:px-6"
-          >
-            <div class="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <p class="font-bold text-slate-950">
-                  Simpan S2S API Key untuk {{ state.createdApiKeyReveal.value.name }} (tampil satu
-                  kali)
-                </p>
-                <p class="mt-1 font-mono font-semibold text-slate-900">
-                  {{ state.createdApiKeyReveal.value.apiKey }}
-                </p>
-              </div>
-              <div class="flex items-center gap-2">
-                <AppButton variant="accent" size="sm" @click="state.copyNewApiKey">Salin</AppButton>
-                <AppButton
-                  variant="secondary"
-                  size="sm"
-                  @click="state.createdApiKeyReveal.value = null"
-                >
-                  Tutup
-                </AppButton>
-              </div>
-            </div>
-          </div>
-
-          <div
-            v-if="state.loadError.value"
-            role="alert"
-            aria-live="polite"
-            class="border-b border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700 lg:px-6"
-          >
-            {{ state.loadError.value }}
-          </div>
+          <DashboardStatusBanners
+            :isTestProduct="
+              state.context.value === 'product' && state.selectedProduct.value?.mode === 'test'
+            "
+            :createdApiKeyReveal="state.createdApiKeyReveal.value"
+            :loadError="state.loadError.value"
+            @copyApiKey="state.copyNewApiKey"
+            @dismissApiKey="state.createdApiKeyReveal.value = null"
+          />
 
           <template v-if="state.context.value === 'global'">
             <GlobalProductsPanel
@@ -303,26 +254,7 @@ const headerTitle = computed(() => {
           />
         </main>
 
-        <footer
-          v-if="state.context.value === 'product'"
-          class="border-t-2 border-slate-950 bg-surface px-4 py-2.5 pb-[calc(4.25rem+env(safe-area-inset-bottom))] font-mono text-[11px] text-slate-700 lg:sticky lg:bottom-0 lg:z-20 lg:px-6 lg:py-2.5"
-        >
-          <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
-            <span class="font-extrabold uppercase text-slate-950">Keterangan:</span>
-            <span class="inline-flex items-center gap-1.5">
-              <NavStatusIcon badge="OPSIONAL" />
-              <span>Opsional — Fitur tambahan sesuai kebutuhan produk</span>
-            </span>
-            <span class="inline-flex items-center gap-1.5">
-              <NavStatusIcon badge="BETA" />
-              <span>Beta — Fitur aktif dalam penyempurnaan</span>
-            </span>
-            <span class="inline-flex items-center gap-1.5">
-              <NavStatusIcon badge="LAB" />
-              <span>Lab — Eksperimental enterprise</span>
-            </span>
-          </div>
-        </footer>
+        <DashboardWorkspaceFooter v-if="state.context.value === 'product'" />
       </div>
     </div>
 

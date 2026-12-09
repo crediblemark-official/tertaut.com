@@ -1,22 +1,7 @@
 import { onMounted, ref } from "vue";
 import { apiJson, copyText, extractApiError } from "../lib/api";
-
-export interface ActivationItem {
-  id: string;
-  hwidHash: string;
-  deviceName?: string | null;
-  lastValidatedAt: string;
-}
-
-export interface LicenseItem {
-  id: string;
-  licenseKey: string;
-  status: string;
-  maxSeats: number;
-  expiresAt?: string | null;
-  appId: string;
-  activations: ActivationItem[];
-}
+import type { ActivationItem, LicenseItem } from "../lib/portalTypes";
+export type { ActivationItem, LicenseItem };
 
 const PORTAL_TOKEN_KEY = "tertaut_portal_session_token";
 const PORTAL_EMAIL_KEY = "tertaut_portal_session_email";

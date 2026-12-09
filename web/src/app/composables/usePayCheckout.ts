@@ -1,36 +1,16 @@
 import { computed, onMounted, ref, watch } from "vue";
-import { apiJson, copyText, extractApiError, formatCurrency } from "../lib/api";
-
-export interface ProductPriceItem {
-  id: string;
-  name: string;
-  pricingModel: string;
-  billingInterval?: string | null;
-  amountIdr: number;
-  amountUsdCents: number;
-  minAmountIdr?: number | null;
-  licenseType: string;
-  maxSeats: number;
-  maintenanceDays?: number | null;
-  creditsGrant?: number | null;
-}
-
-export interface CheckoutProductMeta {
-  appId: string;
-  name: string;
-  slug: string;
-  priceCents: number;
-  currency: string;
-  sandboxMode: boolean;
-  enabledProviders: string[];
-  prices: ProductPriceItem[];
-  vendorBranding?: {
-    businessName?: string;
-    supportEmail?: string;
-    websiteUrl?: string;
-    invoiceFooter?: string;
-  } | null;
-}
+import { copyText, extractApiError, formatCurrency } from "../lib/api";
+import {
+  type CheckoutProductMeta,
+  type ProductPriceItem,
+  pickInitialPlan,
+} from "../lib/payCheckoutTypes";
+import {
+  fetchCheckoutProductMeta,
+  processCheckoutSession,
+  validateCheckoutCoupon,
+} from "../lib/payCheckoutApi";
+export type { CheckoutProductMeta, ProductPriceItem };
 
 export function usePayCheckout() {
   const appId = ref("");
@@ -63,14 +43,11 @@ export function usePayCheckout() {
     loadingProduct.value = true;
     loadError.value = "";
     try {
-      const data = await apiJson<CheckoutProductMeta>(
-        `/v1/checkout/product/${encodeURIComponent(targetAppId)}`
-      );
+      const data = await fetchCheckoutProductMeta(targetAppId);
       product.value = data;
       const prices = data.prices || [];
-      if (prices.length > 0) {
-        const matched = preferredPriceId ? prices.find((p) => p.id === preferredPriceId) : null;
-        const chosen = matched || prices[0];
+      const chosen = pickInitialPlan(prices, preferredPriceId);
+      if (chosen) {
         selectedPriceId.value = chosen.id;
         if (chosen.amountIdr <= 0 && chosen.amountUsdCents > 0) {
           currency.value = "USD";
@@ -145,18 +122,13 @@ export function usePayCheckout() {
     validatingCoupon.value = true;
     couponError.value = "";
     try {
-      const res = await apiJson<any>("/v1/checkout/validate-coupon", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          appId: appId.value,
-          priceId: selectedPriceId.value || undefined,
-          code: couponCode.value.trim(),
-          currency: currency.value,
-          quantity: quantity.value,
-          customAmount:
-            selectedPlan.value?.pricingModel === "pwyw" ? customAmount.value : undefined,
-        }),
+      const res = await validateCheckoutCoupon({
+        appId: appId.value,
+        priceId: selectedPriceId.value || undefined,
+        code: couponCode.value.trim(),
+        currency: currency.value,
+        quantity: quantity.value,
+        customAmount: selectedPlan.value?.pricingModel === "pwyw" ? customAmount.value : undefined,
       });
       appliedCoupon.value = {
         code: res.code,
@@ -183,7 +155,7 @@ export function usePayCheckout() {
     busy.value = true;
     error.value = "";
     try {
-      const payload = {
+      const result = await processCheckoutSession({
         appId: appId.value,
         customerEmail: email.value.trim(),
         paymentMethod: method.value,
@@ -193,26 +165,12 @@ export function usePayCheckout() {
         customAmount: selectedPlan.value?.pricingModel === "pwyw" ? customAmount.value : undefined,
         couponCode: appliedCoupon.value?.code || undefined,
         testMode: isTestMode.value || undefined,
-      };
-      const session = await apiJson<any>("/v1/checkout/session", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
       });
-      if (session.mode === "live" && session.checkoutUrl) {
-        window.location.href = session.checkoutUrl;
+      if (result.redirectUrl) {
+        window.location.href = result.redirectUrl;
         return;
       }
-      if (session.mode === "sandbox") {
-        const completed = await apiJson<any>("/v1/checkout/complete", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        });
-        issuedKey.value = completed.licenseKey || "";
-        return;
-      }
-      throw new Error("Mode checkout tidak didukung");
+      issuedKey.value = result.licenseKey;
     } catch (e: any) {
       error.value = extractApiError(e?.message, "Gagal memproses pembayaran");
     } finally {

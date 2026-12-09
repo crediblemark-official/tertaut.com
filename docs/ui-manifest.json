@@ -31,6 +31,54 @@
   ],
   "components": [
     {
+      "name": "DashboardWorkspaceFooter",
+      "file": "web/src/app/components/dashboard/shell/DashboardWorkspaceFooter.vue",
+      "kind": "chrome",
+      "status": "stable",
+      "variants": ["default"],
+      "states": ["default"]
+    },
+    {
+      "name": "DashboardStatusBanners",
+      "file": "web/src/app/components/dashboard/shell/DashboardStatusBanners.vue",
+      "kind": "feedback",
+      "status": "stable",
+      "variants": ["test", "api-key", "error"],
+      "states": ["default"]
+    },
+    {
+      "name": "DashboardSidebarFooter",
+      "file": "web/src/app/components/dashboard/shell/DashboardSidebarFooter.vue",
+      "kind": "chrome",
+      "status": "stable",
+      "variants": ["expanded", "collapsed"],
+      "states": ["default", "live", "test"]
+    },
+    {
+      "name": "AddCustomerModal",
+      "file": "web/src/app/components/dashboard/AddCustomerModal.vue",
+      "kind": "overlay",
+      "status": "stable",
+      "variants": ["default"],
+      "states": ["open", "closed", "submitting"]
+    },
+    {
+      "name": "RequestPayoutSheet",
+      "file": "web/src/app/components/dashboard/orders/RequestPayoutSheet.vue",
+      "kind": "overlay",
+      "status": "stable",
+      "variants": ["bank_local", "usdc"],
+      "states": ["open", "closed", "submitting"]
+    },
+    {
+      "name": "CreatePlanSheet",
+      "file": "web/src/app/components/dashboard/pricing/CreatePlanSheet.vue",
+      "kind": "overlay",
+      "status": "stable",
+      "variants": ["one_time", "subscription", "perpetual_maintenance", "credit_pack", "pwyw"],
+      "states": ["open", "closed", "submitting"]
+    },
+    {
       "name": "AppButton",
       "file": "web/src/app/components/common/AppButton.vue",
       "kind": "action",

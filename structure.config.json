@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "include": ["web/src/app", "scripts"],
+  "lineBudgets": [
+    { "glob": "web/src/app/components/**/*.vue", "max": 250, "label": "component" },
+    { "glob": "web/src/app/views/**/*.vue", "max": 300, "label": "view" },
+    { "glob": "web/src/app/composables/**/*.ts", "max": 200, "label": "composable" },
+    { "glob": "web/src/app/lib/**/*.ts", "max": 250, "label": "lib" },
+    { "glob": "scripts/**/*.ts", "max": 500, "label": "tooling" }
+  ],
+  "defaultBudget": 400,
+  "exempt": ["**/*.test.ts", "**/*.spec.ts", "**/__tests__/**", "**/*.d.ts", "**/seed*.ts"],
+  "forbidBarrelFiles": true,
+  "maxExportsPerFile": 15,
+  "junkDrawerMaxExports": 8,
+  "forbidCrossLayer": [
+    {
+      "from": "web/src/app/lib/**",
+      "to": "web/src/app/components/**",
+      "message": "Lib tidak boleh mengimpor komponen UI."
+    }
+  ],
+  "aliases": {
+    "@": "web/src/app"
+  }
+}

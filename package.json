@@ -17,6 +17,7 @@
     "typecheck": "vue-tsc -p web/tsconfig.json --noEmit",
     "ui:check": "bun scripts/ui-check.ts",
     "env:check": "bun scripts/env-check.ts",
+    "structure:check": "bun scripts/structure-check.ts",
     "lint": "prettier --check .",
     "format": "prettier --write .",
     "prepare": "husky || true"

@@ -4,8 +4,7 @@ import { apiJson, extractApiError } from "../../lib/api";
 import AppIcon from "../AppIcon.vue";
 import AppBadge from "../common/AppBadge.vue";
 import AppButton from "../common/AppButton.vue";
-import AppInput from "../common/AppInput.vue";
-import BottomSheet from "../common/BottomSheet.vue";
+import AddCustomerModal from "./AddCustomerModal.vue";
 import CustomerDetailPanel from "./customers/CustomerDetailPanel.vue";
 
 const props = defineProps<{
@@ -25,11 +24,6 @@ const loading = ref(false);
 const selectedId = ref<string | null>(null);
 const detail = ref<any>(null);
 const loadingDetail = ref(false);
-
-const newEmail = ref("");
-const newExternalId = ref("");
-const newName = ref("");
-const creating = ref(false);
 
 const grantEntitlementId = ref("");
 const granting = ref(false);
@@ -81,30 +75,9 @@ function closeDetail() {
   detail.value = null;
 }
 
-async function createCustomer() {
-  if (!newEmail.value.trim()) return;
-  creating.value = true;
-  try {
-    const created = await apiJson(`/v1/products/${encodeURIComponent(props.appId)}/customers`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        email: newEmail.value.trim(),
-        externalUserId: newExternalId.value.trim() || null,
-        name: newName.value.trim() || null,
-      }),
-    });
-    newEmail.value = "";
-    newExternalId.value = "";
-    newName.value = "";
-    emit("toast", "Customer tersimpan", "success");
-    await loadCustomers();
-    if (created?.id) await selectCustomer(created.id);
-  } catch (err) {
-    emit("toast", extractApiError(err, "Gagal menyimpan customer"), "error");
-  } finally {
-    creating.value = false;
-  }
+async function onCustomerCreated(id?: string) {
+  await loadCustomers();
+  if (id) await selectCustomer(id);
 }
 
 async function grantEntitlement() {
@@ -247,44 +220,12 @@ onMounted(() => void loadCustomers());
       />
     </div>
 
-    <BottomSheet
+    <AddCustomerModal
       :open="Boolean(openCreateModal)"
-      title="Tambah Pelanggan"
-      maxWidth="lg"
+      :appId="appId"
       @close="emit('closeCreateModal')"
-    >
-      <form
-        @submit.prevent="createCustomer().then(() => emit('closeCreateModal'))"
-        class="space-y-4 p-5 text-sm"
-      >
-        <AppInput
-          id="cus-email"
-          v-model="newEmail"
-          type="email"
-          label="Email Pelanggan (Utama)"
-          placeholder="budi@acme.id"
-          required
-        />
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <AppInput
-            id="cus-ext"
-            v-model="newExternalId"
-            label="App User ID (Opsional)"
-            placeholder="usr_9921"
-            mono
-          />
-          <AppInput
-            id="cus-name"
-            v-model="newName"
-            label="Nama (Opsional)"
-            placeholder="Budi Santoso"
-          />
-        </div>
-        <div class="flex justify-end gap-2 pt-2">
-          <AppButton variant="secondary" @click="emit('closeCreateModal')">Batal</AppButton>
-          <AppButton type="submit" variant="accent" :loading="creating">Tambah</AppButton>
-        </div>
-      </form>
-    </BottomSheet>
+      @created="onCustomerCreated"
+      @toast="(m, v) => emit('toast', m, v)"
+    />
   </div>
 </template>

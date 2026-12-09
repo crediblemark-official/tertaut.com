@@ -1,8 +1,13 @@
+pub mod admin;
 pub mod audit;
 pub mod billing_connectors;
+pub mod config_sync;
 pub mod email;
+pub mod entitlements;
 pub mod licensing;
 pub mod migrator;
 pub mod outbound_webhooks;
 pub mod package_proxy;
+pub mod resellers;
+pub mod saml_sso;
 pub mod tier_guard;
