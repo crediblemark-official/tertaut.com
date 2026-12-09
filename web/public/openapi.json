@@ -1,0 +1,669 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Tertaut API Reference",
+    "version": "3.0.0",
+    "description": "REST API untuk integrasi Server-to-Server (S2S), Entitlements SaaS, Universal Licensing (Ed25519), Checkout Dinamis, dan Distribusi Rilis Tertaut v3.0.\n\n**Autentikasi S2S:** Gunakan header `x-tertaut-api-key: $TERTAUT_API_KEY` atau `Authorization: Bearer $TERTAUT_API_KEY`."
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "Current Server"
+    },
+    {
+      "url": "http://localhost:3000",
+      "description": "Local Development"
+    },
+    {
+      "url": "https://api.tertaut.com",
+      "description": "Production"
+    }
+  ],
+  "tags": [
+    { "name": "System", "description": "Healthcheck & status server" },
+    {
+      "name": "Products & Auto-Config",
+      "description": "Verifikasi setup, sinkronisasi paket/entitlement idempoten, harga, kupon, dan Ed25519 public key"
+    },
+    {
+      "name": "Entitlements (SaaS)",
+      "description": "Cek hak akses pelanggan & kelola entitlements"
+    },
+    {
+      "name": "Licensing & Data Plane",
+      "description": "Penerbitan lisensi S2S, aktivasi perangkat, floating seat, dan air-gap"
+    },
+    {
+      "name": "Checkout & Billing",
+      "description": "Hosted checkout, kupon, dan harga dinamis backend-only"
+    },
+    {
+      "name": "Releases & Metering",
+      "description": "SemVer updater, metering pemakaian, dan outbound webhooks"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "TertautApiKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "x-tertaut-api-key",
+        "description": "S2S Secret API Key (`tt_test_...` atau `tt_live_...`)"
+      },
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Alternatif header `Authorization: Bearer <TERTAUT_API_KEY>`"
+      }
+    }
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": ["System"],
+        "summary": "Health Check",
+        "description": "Memeriksa status server, versi engine, dan mode sandbox.",
+        "responses": {
+          "200": {
+            "description": "Server siap",
+            "content": {
+              "application/json": {
+                "example": {
+                  "ok": true,
+                  "service": "tertaut-server",
+                  "version": "3.0.0",
+                  "engine": "rust-axum-sqlx-ed25519",
+                  "sandboxMode": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/products/{app_id}/verify": {
+      "get": {
+        "tags": ["Products & Auto-Config"],
+        "summary": "Verifikasi Setup Produk",
+        "description": "Memeriksa kesiapan produk (public key Ed25519, paket harga aktif, entitlements, dan mapping offering).",
+        "security": [{ "TertautApiKey": [] }, { "BearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "example": "app_498ae2da6643"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Snapshot status konfigurasi produk",
+            "content": {
+              "application/json": {
+                "example": {
+                  "verified": true,
+                  "authMode": "api_key",
+                  "isTestMode": false,
+                  "checks": {
+                    "hasApiKeyAccess": true,
+                    "hasPublicKey": true,
+                    "hasActivePrice": true,
+                    "hasEntitlement": true,
+                    "hasOfferingMapping": true,
+                    "readyForCheckout": true
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/products/{app_id}/sync": {
+      "post": {
+        "tags": ["Products & Auto-Config"],
+        "summary": "Auto-Konfigurasi & Sync Produk (Idempoten)",
+        "description": "Menyinkronkan entitlements, paket harga, mapping, dan webhook URL secara idempoten dari kode/CLI.",
+        "security": [{ "TertautApiKey": [] }, { "BearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "example": "app_498ae2da6643"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "webhookUrl": { "type": "string", "nullable": true },
+                  "entitlements": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": ["key"],
+                      "properties": {
+                        "key": { "type": "string" },
+                        "name": { "type": "string" },
+                        "description": { "type": "string" }
+                      }
+                    }
+                  },
+                  "prices": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": ["name"],
+                      "properties": {
+                        "name": { "type": "string" },
+                        "pricingModel": {
+                          "type": "string",
+                          "enum": ["ONE_TIME", "SUBSCRIPTION", "USAGE_CREDIT", "CUSTOM_AMOUNT"]
+                        },
+                        "billingInterval": {
+                          "type": "string",
+                          "enum": ["LIFETIME", "MONTHLY", "YEARLY"]
+                        },
+                        "amountIdr": { "type": "integer" },
+                        "amountUsdCents": { "type": "integer" },
+                        "licenseType": { "type": "string" },
+                        "maxSeats": { "type": "integer" },
+                        "entitlementKeys": { "type": "array", "items": { "type": "string" } },
+                        "autoIssueLicense": { "type": "boolean" }
+                      }
+                    }
+                  }
+                }
+              },
+              "example": {
+                "entitlements": [{ "key": "pro_access", "name": "Pro Access" }],
+                "prices": [
+                  {
+                    "name": "Paket Utama",
+                    "pricingModel": "ONE_TIME",
+                    "billingInterval": "LIFETIME",
+                    "amountIdr": 299000,
+                    "entitlementKeys": ["pro_access"],
+                    "autoIssueLicense": true
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Konfigurasi berhasil disinkronkan" }
+        }
+      }
+    },
+    "/v1/products/{app_id}/public-key": {
+      "get": {
+        "tags": ["Products & Auto-Config"],
+        "summary": "Ambil Public Key Ed25519",
+        "description": "Mengembalikan public key Ed25519 (Base64) untuk verifikasi tanda tangan lisensi secara offline di aplikasi klien.",
+        "parameters": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "example": "app_498ae2da6643"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Public key Ed25519",
+            "content": {
+              "application/json": {
+                "example": {
+                  "appId": "app_498ae2da6643",
+                  "algorithm": "Ed25519",
+                  "publicKey": "3YgBGg1PVR5bQJaGT4fqVfSLVxMrEpxVeWNUCcHdTIA"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/products/{app_id}/prices": {
+      "get": {
+        "tags": ["Products & Auto-Config"],
+        "summary": "Daftar Paket Harga",
+        "security": [{ "TertautApiKey": [] }, { "BearerAuth": [] }],
+        "parameters": [
+          { "name": "app_id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "Daftar paket harga produk" } }
+      },
+      "post": {
+        "tags": ["Products & Auto-Config"],
+        "summary": "Buat Paket Harga Baru",
+        "security": [{ "TertautApiKey": [] }, { "BearerAuth": [] }],
+        "parameters": [
+          { "name": "app_id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "name": "Pro Monthly",
+                "pricingModel": "SUBSCRIPTION",
+                "billingInterval": "MONTHLY",
+                "amountIdr": 99000,
+                "amountUsdCents": 900
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Paket harga dibuat" } }
+      }
+    },
+    "/v1/products/{app_id}/coupons": {
+      "get": {
+        "tags": ["Products & Auto-Config"],
+        "summary": "Daftar Kupon Diskon",
+        "security": [{ "TertautApiKey": [] }, { "BearerAuth": [] }],
+        "parameters": [
+          { "name": "app_id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "Daftar kupon aktif" } }
+      },
+      "post": {
+        "tags": ["Products & Auto-Config"],
+        "summary": "Buat Kupon Diskon",
+        "security": [{ "TertautApiKey": [] }, { "BearerAuth": [] }],
+        "parameters": [
+          { "name": "app_id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "code": "LAUNCH50",
+                "discountType": "PERCENT",
+                "discountValue": 50,
+                "maxRedemptions": 100
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Kupon berhasil dibuat" } }
+      }
+    },
+    "/v1/customers/{email_or_id}/entitlements": {
+      "get": {
+        "tags": ["Entitlements (SaaS)"],
+        "summary": "Cek Hak Akses Pelanggan (S2S)",
+        "description": "Mengecek entitlement aktif milik pelanggan berdasarkan email, externalUserId, atau customer ID. Wajib header x-tertaut-api-key.",
+        "security": [{ "TertautApiKey": [] }],
+        "parameters": [
+          {
+            "name": "email_or_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "example": "user@example.com"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Customer 360 & daftar entitlement",
+            "content": {
+              "application/json": {
+                "example": {
+                  "customer": { "email": "user@example.com", "appId": "app_498ae2da6643" },
+                  "entitlements": [
+                    {
+                      "key": "pro_access",
+                      "name": "Pro Access",
+                      "status": "ACTIVE",
+                      "sourceType": "checkout"
+                    }
+                  ],
+                  "licenses": [],
+                  "creditBalance": 0
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/products/{app_id}/entitlements": {
+      "get": {
+        "tags": ["Entitlements (SaaS)"],
+        "summary": "Daftar Entitlement Produk",
+        "security": [{ "TertautApiKey": [] }, { "BearerAuth": [] }],
+        "parameters": [
+          { "name": "app_id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "Daftar entitlement" } }
+      },
+      "post": {
+        "tags": ["Entitlements (SaaS)"],
+        "summary": "Buat Entitlement Produk",
+        "security": [{ "TertautApiKey": [] }, { "BearerAuth": [] }],
+        "parameters": [
+          { "name": "app_id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": { "key": "pro_access", "name": "Pro Access" }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Entitlement dibuat" } }
+      }
+    },
+    "/v1/products/{app_id}/customers": {
+      "get": {
+        "tags": ["Entitlements (SaaS)"],
+        "summary": "Daftar Pelanggan Produk",
+        "security": [{ "TertautApiKey": [] }, { "BearerAuth": [] }],
+        "parameters": [
+          { "name": "app_id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "Daftar pelanggan" } }
+      },
+      "post": {
+        "tags": ["Entitlements (SaaS)"],
+        "summary": "Upsert Pelanggan",
+        "security": [{ "TertautApiKey": [] }, { "BearerAuth": [] }],
+        "parameters": [
+          { "name": "app_id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": { "email": "pembeli@mail.com", "name": "Budi" }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Pelanggan disimpan" } }
+      }
+    },
+    "/v1/licenses/issue": {
+      "post": {
+        "tags": ["Licensing & Data Plane"],
+        "summary": "Terbitkan Lisensi (S2S)",
+        "description": "Menerbitkan license key baru secara terprogram dari backend aplikasi Anda.",
+        "security": [{ "TertautApiKey": [] }, { "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["appId", "customerEmail"],
+                "properties": {
+                  "appId": { "type": "string" },
+                  "customerEmail": { "type": "string" },
+                  "licenseType": {
+                    "type": "string",
+                    "enum": [
+                      "node_locked",
+                      "floating",
+                      "perpetual_fallback",
+                      "domain_bound",
+                      "server_bound",
+                      "hardware_feature"
+                    ]
+                  },
+                  "maxSeats": { "type": "integer", "default": 1 }
+                }
+              },
+              "example": {
+                "appId": "app_498ae2da6643",
+                "customerEmail": "pembeli@mail.com",
+                "licenseType": "node_locked",
+                "maxSeats": 2
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Lisensi berhasil diterbitkan" }
+        }
+      }
+    },
+    "/v1/licenses/activate": {
+      "post": {
+        "tags": ["Licensing & Data Plane"],
+        "summary": "Aktivasi Perangkat Klien",
+        "description": "Mengikat license key ke HWID / domain / server fingerprint dan mengembalikan `signedLease` bertanda tangan Ed25519.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "licenseKey": "TT-LIVE-XXXX-XXXX",
+                "hwidHash": "hwid_macbook_01",
+                "deviceName": "MacBook Pro",
+                "format": "json"
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Aktivasi berhasil & signedLease diterbitkan" } }
+      }
+    },
+    "/v1/licenses/floating/heartbeat": {
+      "post": {
+        "tags": ["Licensing & Data Plane"],
+        "summary": "Floating License Heartbeat",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "licenseKey": "TT-LIVE-XXXX-XXXX",
+                "hwidHash": "hwid_worker_01",
+                "deviceName": "Worker-01"
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Lease diperpanjang" } }
+      }
+    },
+    "/v1/licenses/floating/release": {
+      "post": {
+        "tags": ["Licensing & Data Plane"],
+        "summary": "Lepaskan Floating Seat",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "licenseKey": "TT-LIVE-XXXX-XXXX",
+                "hwidHash": "hwid_worker_01",
+                "leaseKey": "lease_..."
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Seat dilepaskan" } }
+      }
+    },
+    "/v1/licenses/airgap/exchange": {
+      "post": {
+        "tags": ["Licensing & Data Plane"],
+        "summary": "Air-Gap Challenge Exchange",
+        "description": "Menukar kode `TAUT-REQ` dari mesin offline menjadi `TAUT-RES` bertanda tangan Ed25519.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": { "challengeToken": "TAUT-REQ-...", "format": "json" }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Token TAUT-RES" } }
+      }
+    },
+    "/v1/licenses/{license_id}/revoke": {
+      "post": {
+        "tags": ["Licensing & Data Plane"],
+        "summary": "Cabut Lisensi",
+        "security": [{ "TertautApiKey": [] }, { "BearerAuth": [] }],
+        "parameters": [
+          { "name": "license_id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "Lisensi dicabut" } }
+      }
+    },
+    "/v1/checkout/product/{app_id}": {
+      "get": {
+        "tags": ["Checkout & Billing"],
+        "summary": "Metadata Produk & Harga Checkout",
+        "parameters": [
+          { "name": "app_id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "Metadata produk & daftar paket harga" } }
+      }
+    },
+    "/v1/checkout/validate-coupon": {
+      "post": {
+        "tags": ["Checkout & Billing"],
+        "summary": "Validasi Kupon Checkout",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": { "appId": "app_498ae2da6643", "couponCode": "LAUNCH50", "amount": 299000 }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Hasil kalkulasi diskon" } }
+      }
+    },
+    "/v1/checkout/session": {
+      "post": {
+        "tags": ["Checkout & Billing"],
+        "summary": "Buat Sesi Checkout (Mendukung Harga Dinamis)",
+        "description": "Membuat sesi pembayaran. Field `overrideAmountCents` hanya diizinkan jika request membawa header `x-tertaut-api-key` yang valid.",
+        "security": [{ "TertautApiKey": [] }, { "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["appId", "customerEmail"],
+                "properties": {
+                  "appId": { "type": "string" },
+                  "customerEmail": { "type": "string" },
+                  "priceId": { "type": "string" },
+                  "couponCode": { "type": "string" },
+                  "overrideAmountCents": {
+                    "type": "integer",
+                    "description": "Backend-only (wajib x-tertaut-api-key)"
+                  },
+                  "description": { "type": "string" },
+                  "testMode": { "type": "boolean" }
+                }
+              },
+              "example": {
+                "appId": "app_498ae2da6643",
+                "customerEmail": "pembeli@mail.com",
+                "overrideAmountCents": 150000,
+                "description": "Custom Enterprise Quote",
+                "testMode": true
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Sesi checkout & URL pembayaran" } }
+      }
+    },
+    "/v1/checkout/complete": {
+      "post": {
+        "tags": ["Checkout & Billing"],
+        "summary": "Selesaikan Pembayaran / Simulasi Sandbox",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "appId": "app_498ae2da6643",
+                "customerEmail": "pembeli@mail.com",
+                "priceId": "prc_...",
+                "testMode": true
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Pembayaran selesai & lisensi/entitlement aktif" } }
+      }
+    },
+    "/v1/releases/{app_id}/check": {
+      "get": {
+        "tags": ["Releases & Metering"],
+        "summary": "Cek Pembaruan Rilis (SemVer)",
+        "parameters": [
+          { "name": "app_id", "in": "path", "required": true, "schema": { "type": "string" } },
+          {
+            "name": "currentVersion",
+            "in": "query",
+            "schema": { "type": "string" },
+            "example": "1.0.0"
+          }
+        ],
+        "responses": { "200": { "description": "Info rilis terbaru" } }
+      }
+    },
+    "/v1/metering/sync": {
+      "post": {
+        "tags": ["Releases & Metering"],
+        "summary": "Sinkronisasi Batch Metering",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": { "appId": "app_498ae2da6643", "licenseKey": "TT-LIVE-XXXX", "events": [] }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Batch diterima" } }
+      }
+    },
+    "/v1/outbound-webhooks": {
+      "get": {
+        "tags": ["Releases & Metering"],
+        "summary": "Daftar Outbound Webhooks",
+        "security": [{ "TertautApiKey": [] }, { "BearerAuth": [] }],
+        "responses": { "200": { "description": "Daftar webhook" } }
+      },
+      "post": {
+        "tags": ["Releases & Metering"],
+        "summary": "Buat Outbound Webhook (HMAC-SHA256)",
+        "security": [{ "TertautApiKey": [] }, { "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "appId": "app_498ae2da6643",
+                "url": "https://myapp.com/webhooks/tertaut",
+                "events": ["license.activated", "checkout.completed"]
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Webhook terdaftar" } }
+      }
+    }
+  }
+}

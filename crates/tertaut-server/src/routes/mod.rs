@@ -1,4 +1,6 @@
 mod admin;
+mod admin_business;
+mod admin_extended;
 mod billing;
 pub use billing::run_payout_reconciler;
 mod enterprise;
@@ -23,11 +25,11 @@ pub fn build_router(state: AppState) -> Router {
 
     let dist = &state.config.web_dist_dir;
     let dashboard_spa = ServeDir::new(format!("{dist}/dashboard"))
-        .not_found_service(ServeFile::new(format!("{dist}/dashboard/index.html")));
-    let pay_spa = ServeDir::new(format!("{dist}/pay"))
-        .not_found_service(ServeFile::new(format!("{dist}/pay/index.html")));
+        .fallback(ServeFile::new(format!("{dist}/dashboard/index.html")));
+    let pay_spa =
+        ServeDir::new(format!("{dist}/pay")).fallback(ServeFile::new(format!("{dist}/pay/index.html")));
     let admin_spa = ServeDir::new(format!("{dist}/admin"))
-        .not_found_service(ServeFile::new(format!("{dist}/admin/index.html")));
+        .fallback(ServeFile::new(format!("{dist}/admin/index.html")));
     let web_site =
         ServeDir::new(dist).not_found_service(ServeFile::new(format!("{dist}/404.html")));
 
@@ -68,6 +70,10 @@ fn product_and_licensing_routes() -> Router<AppState> {
         .route(
             "/v1/products/{app_id}/sync",
             post(products::handle_sync_product_config),
+        )
+        .route(
+            "/v1/products/{app_id}/transactions",
+            get(products::handle_list_product_transactions),
         )
         .route(
             "/v1/products/{app_id}/prices",

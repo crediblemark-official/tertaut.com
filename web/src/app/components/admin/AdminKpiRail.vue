@@ -11,15 +11,18 @@ defineProps<{
   activeLicensesCount: number;
   pendingPayoutsCount: number;
   pendingPayoutsCents: number;
+  totalGrossCents?: number;
+  totalPlatformFeeCents?: number;
 }>();
 
 const emit = defineEmits<{
   openPayouts: [];
+  openTransactions: [];
 }>();
 </script>
 
 <template>
-  <div class="grid grid-cols-2 gap-3.5 bg-slate-100/80 p-4 lg:grid-cols-4 lg:p-6">
+  <div class="grid grid-cols-2 gap-3.5 bg-slate-100/80 p-4 lg:grid-cols-5 lg:p-6">
     <div class="border-2 border-slate-950 bg-surface p-4 wa-cta-offset">
       <div class="flex items-center justify-between">
         <span
@@ -59,6 +62,28 @@ const emit = defineEmits<{
         {{ activeLicensesCount }}
       </div>
     </div>
+    <button
+      type="button"
+      @click="emit('openTransactions')"
+      class="flex flex-col justify-between border-2 border-slate-950 bg-surface p-4 text-left wa-cta-offset transition hover:-translate-y-0.5 hover:bg-slate-50"
+    >
+      <div class="flex w-full items-center justify-between">
+        <span
+          class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-700"
+          >{{ t("admin.kpiGmv") }}</span
+        >
+        <span
+          class="flex h-6 w-6 items-center justify-center border border-slate-950 bg-emerald-100 text-emerald-800"
+          ><AppIcon name="receipt" :size="13"
+        /></span>
+      </div>
+      <div class="mt-3 truncate font-mono text-xl font-extrabold tabular-nums">
+        {{ formatCurrency(totalGrossCents || 0, "IDR") }}
+      </div>
+      <div class="mt-1 font-mono text-[11px] text-slate-600">
+        Fee: {{ formatCurrency(totalPlatformFeeCents || 0, "IDR") }}
+      </div>
+    </button>
     <button
       type="button"
       @click="emit('openPayouts')"

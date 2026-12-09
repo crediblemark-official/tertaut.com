@@ -13,7 +13,7 @@ use crate::{
     auth::AppAuthSchema,
     error::AppError,
     routes::billing::payout_disburse::{DisbursePayoutReq, execute_payout_disbursement},
-    services::audit::record_audit_log,
+    services::{audit::record_audit_log, tier_guard::PlanTier},
     state::AppState,
 };
 
@@ -60,7 +60,7 @@ fn extract_session_email(session: &CurrentSession<AppAuthSchema>) -> (Option<Str
     (email, email_verified)
 }
 
-fn assert_admin(
+pub(crate) fn assert_admin(
     state: &AppState,
     session: &CurrentSession<AppAuthSchema>,
 ) -> Result<String, AppError> {
@@ -113,6 +113,19 @@ async fn handle_admin_overview(
     .fetch_one(&state.db)
     .await?;
 
+    let ledger_row = sqlx::query(
+        r#"
+        SELECT
+            COALESCE(SUM(CASE WHEN refunded_at IS NULL THEN gross_amount_cents ELSE 0 END), 0)::BIGINT AS gross_cents,
+            COALESCE(SUM(CASE WHEN refunded_at IS NULL THEN fee_cents ELSE 0 END), 0)::BIGINT AS fee_cents,
+            COALESCE(SUM(CASE WHEN refunded_at IS NULL THEN net_amount_cents ELSE 0 END), 0)::BIGINT AS net_cents,
+            COUNT(*) FILTER (WHERE refunded_at IS NOT NULL) AS refunded_count
+        FROM billing_ledger_entries
+        "#,
+    )
+    .fetch_one(&state.db)
+    .await?;
+
     let audit_rows = sqlx::query(
         r#"
         SELECT id, actor_type, actor_id, app_id, action, resource_type, resource_id, metadata, created_at
@@ -147,6 +160,10 @@ async fn handle_admin_overview(
         "activeLicensesCount": active_licenses_count,
         "pendingPayoutsCount": payout_row.get::<i64, _>("cnt"),
         "pendingPayoutsCents": payout_row.get::<i64, _>("total_cents"),
+        "totalGrossCents": ledger_row.get::<i64, _>("gross_cents"),
+        "totalPlatformFeeCents": ledger_row.get::<i64, _>("fee_cents"),
+        "totalNetBuilderCents": ledger_row.get::<i64, _>("net_cents"),
+        "refundedCount": ledger_row.get::<i64, _>("refunded_count"),
         "sandboxMode": state.config.sandbox_mode,
         "auditLogs": audit_logs,
     })))
@@ -310,16 +327,20 @@ async fn handle_admin_list_builders(
             b.id,
             b.email,
             b.name,
+            b.account_status,
+            b.suspended_reason,
             b.created_at,
             COALESCE(vs.plan_tier, 'free') AS plan_tier,
             COALESCE(vs.status, 'active') AS plan_status,
             COUNT(DISTINCT p.id) AS products_count,
-            COUNT(DISTINCT CASE WHEN l.status = 'ACTIVE' THEN l.id END) AS active_licenses_count
+            COUNT(DISTINCT CASE WHEN l.status = 'ACTIVE' THEN l.id END) AS active_licenses_count,
+            COUNT(DISTINCT a.id) AS total_activations
         FROM builders b
         LEFT JOIN vendor_subscriptions vs ON vs.user_id = b.id::text
         LEFT JOIN projects p ON p.builder_id = b.id
         LEFT JOIN licenses l ON l.app_id = p.id
-        GROUP BY b.id, b.email, b.name, b.created_at, vs.plan_tier, vs.status
+        LEFT JOIN activations a ON a.license_id = l.id
+        GROUP BY b.id, b.email, b.name, b.account_status, b.suspended_reason, b.created_at, vs.plan_tier, vs.status
         ORDER BY b.created_at DESC
         LIMIT 100
         "#,
@@ -330,14 +351,20 @@ async fn handle_admin_list_builders(
     let builders: Vec<Value> = rows
         .into_iter()
         .map(|r| {
+            let tier_str: String = r.get("plan_tier");
+            let max_act = PlanTier::from_str_or_default(Some(&tier_str)).max_active_activations();
             json!({
                 "id": r.get::<Uuid, _>("id").to_string(),
                 "email": r.get::<String, _>("email"),
                 "name": r.get::<String, _>("name"),
-                "planTier": r.get::<String, _>("plan_tier"),
+                "accountStatus": r.get::<String, _>("account_status"),
+                "suspendedReason": r.get::<Option<String>, _>("suspended_reason"),
+                "planTier": tier_str,
                 "planStatus": r.get::<String, _>("plan_status"),
                 "productsCount": r.get::<i64, _>("products_count"),
                 "activeLicensesCount": r.get::<i64, _>("active_licenses_count"),
+                "totalActivations": r.get::<i64, _>("total_activations"),
+                "planMaxActivations": max_act,
                 "createdAt": r.get::<chrono::DateTime<chrono::Utc>, _>("created_at").to_rfc3339(),
             })
         })
@@ -413,6 +440,8 @@ pub fn admin_routes() -> Router<AppState> {
         .route("/v1/admin/payouts/{payout_id}/reject", post(handle_admin_reject_payout))
         .route("/v1/admin/builders", get(handle_admin_list_builders))
         .route("/v1/admin/builders/{builder_id}/plan", patch(handle_admin_update_builder_plan))
+        .merge(super::admin_business::admin_business_routes())
+        .merge(super::admin_extended::admin_extended_routes())
 }
 
 #[cfg(test)]

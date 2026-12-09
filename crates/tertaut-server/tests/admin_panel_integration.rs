@@ -178,7 +178,233 @@ async fn admin_panel_rbac_payouts_and_builder_plan_override() {
     assert_eq!(plan_st, StatusCode::OK, "plan override: {plan_val}");
     assert_eq!(plan_val["planTier"], "scale");
 
+    // 6. Admin moderates builder account_status (no-KYC trust controls)
+    let (mod_st, mod_val, _) = json_req(
+        &app,
+        "PATCH",
+        &format!("/v1/admin/builders/{builder_id}/moderation"),
+        Some(json!({ "accountStatus": "UNDER_REVIEW", "reason": "Lonjakan transaksi" })),
+        Some(&admin_cookie),
+    )
+    .await;
+    assert_eq!(mod_st, StatusCode::OK, "moderate builder: {mod_val}");
+    assert_eq!(mod_val["accountStatus"], "UNDER_REVIEW");
+
+    let (mod_ok_st, mod_ok_val, _) = json_req(
+        &app,
+        "PATCH",
+        &format!("/v1/admin/builders/{builder_id}/moderation"),
+        Some(json!({ "accountStatus": "ACTIVE" })),
+        Some(&admin_cookie),
+    )
+    .await;
+    assert_eq!(mod_ok_st, StatusCode::OK, "restore builder: {mod_ok_val}");
+    assert_eq!(mod_ok_val["accountStatus"], "ACTIVE");
+
+    // 7. Admin reads & updates global platform settings
+    let (set_get_st, set_get_val, _) =
+        json_req(&app, "GET", "/v1/admin/settings", None, Some(&admin_cookie)).await;
+    assert_eq!(set_get_st, StatusCode::OK, "get settings: {set_get_val}");
+
+    let (set_upd_st, set_upd_val, _) = json_req(
+        &app,
+        "PATCH",
+        "/v1/admin/settings",
+        Some(json!({ "morFeeBps": 450, "minPayoutIdr": 75000, "autoHoldFlaggedPayout": false })),
+        Some(&admin_cookie),
+    )
+    .await;
+    assert_eq!(set_upd_st, StatusCode::OK, "update settings: {set_upd_val}");
+    assert_eq!(set_upd_val["settings"]["morFeeBps"], 450);
+    assert_eq!(set_upd_val["settings"]["minPayoutIdr"], 75000);
+    assert_eq!(set_upd_val["settings"]["autoHoldFlaggedPayout"], false);
+
+    // 8. Admin lists transactions & refunds one -> revokes linked license
+    let test_app_id = format!("app_adm_{}", &Uuid::new_v4().simple().to_string()[..8]);
+    let test_lic_id = format!("lic_adm_{}", &Uuid::new_v4().simple().to_string()[..8]);
+    let test_lic_key = format!("TT-ADM-{}", &Uuid::new_v4().simple().to_string()[..8].to_uppercase());
+    let test_ledger_id = Uuid::new_v4();
+
+    sqlx::query("INSERT INTO projects (id, api_key, builder_id, name, slug) VALUES ($1, $2, $3, 'Admin Test App', $4)")
+        .bind(&test_app_id)
+        .bind(format!("tt_live_{}", Uuid::new_v4().simple()))
+        .bind(builder_id)
+        .bind(&test_app_id)
+        .execute(&db)
+        .await
+        .unwrap();
+
+    sqlx::query("INSERT INTO licenses (id, app_id, mode, license_key, customer_email, status, max_seats, license_type) VALUES ($1, $2, 'live', $3, 'buyer@contoh.id', 'ACTIVE', 1, 'node_locked')")
+        .bind(&test_lic_id)
+        .bind(&test_app_id)
+        .bind(&test_lic_key)
+        .execute(&db)
+        .await
+        .unwrap();
+
+    sqlx::query(
+        r#"
+        INSERT INTO billing_ledger_entries
+            (id, app_id, provider, track, event_type, customer_email, gross_amount_cents, fee_cents, net_amount_cents, currency, license_key)
+        VALUES ($1, $2, 'mayar', 'managed_mor', 'payment.settled', 'buyer@contoh.id', 299000, 14950, 284050, 'IDR', $3)
+        "#,
+    )
+    .bind(test_ledger_id)
+    .bind(&test_app_id)
+    .bind(&test_lic_key)
+    .execute(&db)
+    .await
+    .unwrap();
+
+    let (tx_list_st, tx_list_val, _) =
+        json_req(&app, "GET", "/v1/admin/transactions", None, Some(&admin_cookie)).await;
+    assert_eq!(tx_list_st, StatusCode::OK, "list tx: {tx_list_val}");
+    assert!(
+        tx_list_val["transactions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|t| t["id"] == test_ledger_id.to_string())
+    );
+
+    let (ref_st, ref_val, _) = json_req(
+        &app,
+        "POST",
+        &format!("/v1/admin/transactions/{test_ledger_id}/refund"),
+        Some(json!({ "reason": "Permintaan refund pembeli" })),
+        Some(&admin_cookie),
+    )
+    .await;
+    assert_eq!(ref_st, StatusCode::OK, "refund tx: {ref_val}");
+    assert_eq!(ref_val["revokedLicenses"], 1);
+
+    let lic_status: String = sqlx::query_scalar("SELECT status FROM licenses WHERE id = $1")
+        .bind(&test_lic_id)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    assert_eq!(lic_status, "REVOKED");
+
+    // 9. Admin extended: transaction period filter, per-product moderation, webhook retry, platform coupons
+    let (tx_days_st, _, _) = json_req(
+        &app,
+        "GET",
+        "/v1/admin/transactions?days=30",
+        None,
+        Some(&admin_cookie),
+    )
+    .await;
+    assert_eq!(tx_days_st, StatusCode::OK);
+
+    let (prod_list_st, prod_list_val, _) =
+        json_req(&app, "GET", "/v1/admin/products", None, Some(&admin_cookie)).await;
+    assert_eq!(prod_list_st, StatusCode::OK, "list products: {prod_list_val}");
+    assert!(
+        prod_list_val["products"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|p| p["id"] == test_app_id)
+    );
+
+    let (prod_mod_st, prod_mod_val, _) = json_req(
+        &app,
+        "PATCH",
+        &format!("/v1/admin/products/{test_app_id}/moderation"),
+        Some(json!({ "status": "SUSPENDED", "reason": "Pelanggaran ToS" })),
+        Some(&admin_cookie),
+    )
+    .await;
+    assert_eq!(prod_mod_st, StatusCode::OK, "suspend product: {prod_mod_val}");
+    assert_eq!(prod_mod_val["status"], "SUSPENDED");
+
+    let test_wh_id = Uuid::new_v4();
+    let test_deliv_id = Uuid::new_v4();
+    sqlx::query("INSERT INTO outbound_webhooks (id, app_id, target_url, event_filter, secret, enabled) VALUES ($1, $2, 'https://example.com/hook', '*', 'whsec_test', true)")
+        .bind(test_wh_id)
+        .bind(&test_app_id)
+        .execute(&db)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO outbound_webhook_deliveries (id, webhook_id, app_id, event_type, payload, status, attempts, last_error) VALUES ($1, $2, $3, 'license.issued', '{}'::jsonb, 'FAILED', 3, 'timeout')")
+        .bind(test_deliv_id)
+        .bind(test_wh_id)
+        .bind(&test_app_id)
+        .execute(&db)
+        .await
+        .unwrap();
+
+    let (wh_list_st, wh_list_val, _) = json_req(
+        &app,
+        "GET",
+        "/v1/admin/webhooks?status=FAILED",
+        None,
+        Some(&admin_cookie),
+    )
+    .await;
+    assert_eq!(wh_list_st, StatusCode::OK, "list webhooks: {wh_list_val}");
+    assert!(
+        wh_list_val["deliveries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|d| d["id"] == test_deliv_id.to_string())
+    );
+
+    let (wh_retry_st, wh_retry_val, _) = json_req(
+        &app,
+        "POST",
+        &format!("/v1/admin/webhooks/{test_deliv_id}/retry"),
+        Some(json!({})),
+        Some(&admin_cookie),
+    )
+    .await;
+    assert_eq!(wh_retry_st, StatusCode::OK, "retry webhook: {wh_retry_val}");
+    assert_eq!(wh_retry_val["status"], "PENDING");
+
+    let cpn_code = format!("ADM{}", &Uuid::new_v4().simple().to_string()[..6].to_uppercase());
+    let (cpn_cr_st, cpn_cr_val, _) = json_req(
+        &app,
+        "POST",
+        "/v1/admin/coupons",
+        Some(json!({ "code": cpn_code, "discountType": "percent", "discountValue": 25 })),
+        Some(&admin_cookie),
+    )
+    .await;
+    assert_eq!(cpn_cr_st, StatusCode::OK, "create coupon: {cpn_cr_val}");
+    let cpn_id = cpn_cr_val["id"].as_str().unwrap().to_string();
+
+    let (cpn_del_st, _, _) = json_req(
+        &app,
+        "DELETE",
+        &format!("/v1/admin/coupons/{cpn_id}"),
+        None,
+        Some(&admin_cookie),
+    )
+    .await;
+    assert_eq!(cpn_del_st, StatusCode::OK);
+
     // Cleanup
+    let _ = sqlx::query("DELETE FROM outbound_webhook_deliveries WHERE id = $1")
+        .bind(test_deliv_id)
+        .execute(&db)
+        .await;
+    let _ = sqlx::query("DELETE FROM outbound_webhooks WHERE id = $1")
+        .bind(test_wh_id)
+        .execute(&db)
+        .await;
+    let _ = sqlx::query("DELETE FROM billing_ledger_entries WHERE id = $1")
+        .bind(test_ledger_id)
+        .execute(&db)
+        .await;
+    let _ = sqlx::query("DELETE FROM licenses WHERE id = $1")
+        .bind(&test_lic_id)
+        .execute(&db)
+        .await;
+    let _ = sqlx::query("DELETE FROM projects WHERE id = $1")
+        .bind(&test_app_id)
+        .execute(&db)
+        .await;
     let _ = sqlx::query("DELETE FROM payout_requests WHERE id = ANY($1)")
         .bind(vec![payout_disburse_id, payout_reject_id])
         .execute(&db)

@@ -42,7 +42,7 @@ const {
       <div class="border-b-2 border-slate-950 pb-4">
         <div class="flex items-center justify-between gap-2">
           <span class="font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-600">
-            Tertaut Hosted Checkout
+            {{ product?.vendorBranding?.businessName || "Tertaut Hosted Checkout" }}
           </span>
           <AppBadge v-if="isTestMode || product?.sandboxMode" tone="info">MODE TEST</AppBadge>
         </div>
@@ -51,6 +51,12 @@ const {
         </h1>
         <p v-if="product" class="mt-0.5 font-mono text-xs text-slate-600">
           {{ formattedTotal }} · {{ product.appId }}
+          <span v-if="product?.vendorBranding?.supportEmail">
+            · Support: {{ product.vendorBranding.supportEmail }}
+          </span>
+        </p>
+        <p v-if="product?.vendorBranding?.invoiceFooter" class="mt-1 text-[11px] text-slate-500">
+          {{ product.vendorBranding.invoiceFooter }}
         </p>
       </div>
 

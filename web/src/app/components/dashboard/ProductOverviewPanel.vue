@@ -20,6 +20,7 @@ const props = defineProps<{
   testApiKeyPreview?: string;
   revealedApiKey?: string;
   sandboxMode?: boolean;
+  viewMode?: "live" | "test";
 }>();
 
 const emit = defineEmits<{
@@ -36,7 +37,7 @@ const confirmRotateApiKey = ref(false);
 const rotatingTestApiKey = ref(false);
 const confirmRotateTestApiKey = ref(false);
 const revealedTestApiKey = ref("");
-const viewMode = ref<"live" | "test">(props.sandboxMode ? "test" : "live");
+const viewMode = computed<"live" | "test">(() => (props.viewMode === "test" ? "test" : "live"));
 
 const baseOrigin = computed(() =>
   typeof window !== "undefined" && window.location?.origin
@@ -163,55 +164,20 @@ const aiPrompt = computed(() => {
 
 <template>
   <section class="divide-y divide-slate-950 bg-surface">
-    <Transition name="wa-fade">
-      <div
-        v-if="viewMode === 'test'"
-        class="flex items-center justify-between gap-2 bg-amber-300 px-4 py-1.5 font-mono text-xs font-extrabold text-slate-950 lg:px-6"
-      >
-        <span class="flex items-center gap-2">
-          <span class="h-2 w-2 bg-slate-950"></span>
-          <span>MODE TEST — Transaksi &amp; lisensi hanya simulasi</span>
-        </span>
-        <span class="hidden uppercase sm:inline">SANDBOX</span>
-      </div>
-    </Transition>
-
     <div
       :class="viewMode === 'test' ? 'bg-amber-50' : 'bg-slate-50'"
       class="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 transition-colors duration-150 lg:px-6"
     >
       <div class="flex flex-wrap items-center gap-3">
         <span class="font-mono text-xs font-extrabold text-slate-950">{{ appId }}</span>
-        <div
-          class="inline-flex items-center border-2 border-slate-950 bg-surface p-0.5 font-mono text-[11px] font-bold"
+        <span
+          class="border border-slate-950 px-2 py-0.5 font-mono text-[10px] font-extrabold uppercase"
+          :class="
+            viewMode === 'test' ? 'bg-amber-300 text-slate-950' : 'bg-emerald-200 text-slate-950'
+          "
         >
-          <button
-            type="button"
-            @click="viewMode = 'live'"
-            class="inline-flex min-h-[28px] items-center gap-1.5 px-2.5 uppercase transition-colors duration-150"
-            :class="
-              viewMode === 'live'
-                ? 'bg-slate-950 text-white'
-                : 'text-slate-600 hover:text-slate-950'
-            "
-          >
-            <span v-if="viewMode === 'live'" class="h-1.5 w-1.5 bg-emerald-400"></span>
-            <span>LIVE</span>
-          </button>
-          <button
-            type="button"
-            @click="viewMode = 'test'"
-            class="inline-flex min-h-[28px] items-center gap-1.5 px-2.5 uppercase transition-colors duration-150"
-            :class="
-              viewMode === 'test'
-                ? 'bg-amber-400 text-slate-950'
-                : 'text-slate-600 hover:text-slate-950'
-            "
-          >
-            <span v-if="viewMode === 'test'" class="h-1.5 w-1.5 bg-slate-950"></span>
-            <span>TEST</span>
-          </button>
-        </div>
+          {{ viewMode === "test" ? "TEST" : "LIVE" }}
+        </span>
       </div>
 
       <div class="flex flex-wrap items-center gap-3">

@@ -8,7 +8,8 @@ export function useLicensingPanel(
   licenses: () => any[],
   proxyOnly: () => boolean,
   onRefresh: () => void,
-  onToast: (msg: string, variant?: "success" | "error") => void
+  onToast: (msg: string, variant?: "success" | "error") => void,
+  envMode: () => "live" | "test" = () => "live"
 ) {
   const search = ref("");
   const sortKey = ref<LicenseSortKey | null>(null);
@@ -106,6 +107,7 @@ export function useLicensingPanel(
               ? inlineExpiryDays.value
               : undefined,
           domainBinding: inlineDomain.value.trim() || undefined,
+          mode: envMode(),
         }),
       });
       inlineEmail.value = "";

@@ -37,6 +37,7 @@ pub struct CreateProductRequest {
 #[serde(rename_all = "camelCase")]
 pub struct UpdateProductRequest {
     pub name: Option<String>,
+    pub mode: Option<String>,
     pub app_type: Option<String>,
     pub product_mode: Option<String>,
     pub billing_track: Option<String>,
@@ -356,6 +357,14 @@ pub async fn update_product(
     app_id: &str,
     req: UpdateProductRequest,
 ) -> Result<serde_json::Value, AppError> {
+    let normalized_mode = req.mode.as_deref().and_then(|m| {
+        let low = m.trim().to_ascii_lowercase();
+        if low == "live" || low == "test" {
+            Some(low)
+        } else {
+            None
+        }
+    });
     let row = sqlx::query(
         r#"
         UPDATE projects
@@ -367,6 +376,7 @@ pub async fn update_product(
             billing_track = COALESCE($7, billing_track),
             lease_ttl_policy = COALESCE($8, lease_ttl_policy),
             lease_max_days = COALESCE($9, lease_max_days),
+            mode = COALESCE($10, mode),
             updated_at = NOW()
         WHERE id = $1
         RETURNING id, name, slug, mode, app_type, product_mode, billing_track, lease_ttl_policy, lease_max_days, price_cents, currency
@@ -385,6 +395,7 @@ pub async fn update_product(
     .bind(req.billing_track.as_deref())
     .bind(req.lease_ttl_policy.as_deref())
     .bind(req.lease_max_days.map(|d| d.clamp(1, 365)))
+    .bind(normalized_mode.as_deref())
     .fetch_optional(db)
     .await?
     .ok_or_else(|| AppError::NotFound("product not found".into()))?;

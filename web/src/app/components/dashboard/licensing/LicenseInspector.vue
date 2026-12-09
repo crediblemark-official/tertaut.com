@@ -54,13 +54,13 @@ const inspectorPayload = computed(() => {
         <div class="min-w-0 truncate font-mono text-xs font-extrabold text-slate-950">
           {{ license.licenseKey }}
         </div>
-        <div class="flex shrink-0 items-center gap-1">
+        <div class="flex shrink-0 items-center gap-1.5">
           <template v-if="license.status === 'ACTIVE'">
             <div v-if="confirmRevoke" class="flex items-center gap-1">
               <AppButton
                 variant="danger"
                 size="sm"
-                class="min-h-[28px] sm:min-h-[28px] px-2.5"
+                class="!min-h-0 !h-[26px] !px-2.5 !py-0 text-[11px]"
                 :loading="revoking"
                 @click="
                   confirmRevoke = false;
@@ -72,7 +72,7 @@ const inspectorPayload = computed(() => {
               <AppButton
                 variant="secondary"
                 size="sm"
-                class="min-h-[28px] sm:min-h-[28px] px-2.5"
+                class="!min-h-0 !h-[26px] !px-2.5 !py-0 text-[11px]"
                 @click="confirmRevoke = false"
               >
                 Batal
@@ -82,7 +82,7 @@ const inspectorPayload = computed(() => {
               v-else
               variant="secondary"
               size="sm"
-              class="min-h-[28px] sm:min-h-[28px] px-2.5"
+              class="!min-h-0 !h-[26px] !px-2.5 !py-0 text-[11px]"
               @click="confirmRevoke = true"
             >
               <span class="text-rose-700">Revoke</span>
@@ -92,7 +92,7 @@ const inspectorPayload = computed(() => {
             v-else
             variant="secondary"
             size="sm"
-            class="min-h-[28px] sm:min-h-[28px] px-2.5"
+            class="!min-h-0 !h-[26px] !px-2.5 !py-0 text-[11px]"
             :loading="revoking"
             @click="emit('reactivate', license.id)"
           >
@@ -101,7 +101,7 @@ const inspectorPayload = computed(() => {
           <AppButton
             variant="ghost"
             size="sm"
-            class="min-h-[28px] sm:min-h-[28px] px-2"
+            class="!min-h-0 !h-[26px] !px-1.5 !py-0"
             aria-label="Tutup detail lisensi"
             title="Tutup"
             @click="emit('close')"
@@ -171,9 +171,9 @@ const inspectorPayload = computed(() => {
           </AppButton>
         </div>
         <div class="overflow-hidden bg-slate-950">
-          <pre
-            class="overflow-x-auto p-4 font-mono text-[11.5px] leading-relaxed text-emerald-400"
-            >{{ inspectorPayload }}</pre>
+          <pre class="overflow-x-auto p-4 font-mono text-[11.5px] leading-relaxed text-emerald-400"
+            >{{ inspectorPayload }}
+    </pre>
         </div>
       </div>
     </div>

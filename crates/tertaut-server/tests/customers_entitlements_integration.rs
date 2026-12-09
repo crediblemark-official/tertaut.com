@@ -575,6 +575,61 @@ async fn authenticated_vendor_crud_for_entitlements_offerings_and_customers() {
     .await;
     assert_eq!(bad_key_status, StatusCode::UNAUTHORIZED);
 
+    // 6. Account Profile, /pay/ vendorBranding, Sessions & Team Collaborators
+    let (prof_upd_st, prof_upd_val, _) = json_req_with_headers(
+        &app,
+        "PATCH",
+        "/v1/account/profile",
+        Some(json!({
+            "businessName": "Studio Nusantara",
+            "supportEmail": "help@nusantara.id",
+            "invoiceFooter": "Garansi 14 hari"
+        })),
+        &[("cookie", &cookie)],
+    )
+    .await;
+    assert_eq!(prof_upd_st, StatusCode::OK, "update profile: {prof_upd_val}");
+    assert_eq!(prof_upd_val["profile"]["businessName"], "Studio Nusantara");
+
+    let (chk_prod_st, chk_prod_val, _) = json_req_with_headers(
+        &app,
+        "GET",
+        &format!("/v1/checkout/product/{app_id}"),
+        None,
+        &[],
+    )
+    .await;
+    assert_eq!(chk_prod_st, StatusCode::OK);
+    assert_eq!(chk_prod_val["vendorBranding"]["businessName"], "Studio Nusantara");
+    assert_eq!(chk_prod_val["vendorBranding"]["supportEmail"], "help@nusantara.id");
+
+    let (sess_st, sess_val, _) =
+        json_req_with_headers(&app, "GET", "/v1/account/sessions", None, &[("cookie", &cookie)])
+            .await;
+    assert_eq!(sess_st, StatusCode::OK, "sessions: {sess_val}");
+    assert!(!sess_val["sessions"].as_array().unwrap().is_empty());
+
+    let (team_inv_st, team_inv_val, _) = json_req_with_headers(
+        &app,
+        "POST",
+        "/v1/account/team",
+        Some(json!({ "email": "partner@nusantara.id", "role": "finance" })),
+        &[("cookie", &cookie)],
+    )
+    .await;
+    assert_eq!(team_inv_st, StatusCode::OK, "invite team: {team_inv_val}");
+    let member_id = team_inv_val["member"]["id"].as_str().unwrap().to_string();
+
+    let (team_del_st, _, _) = json_req_with_headers(
+        &app,
+        "DELETE",
+        &format!("/v1/account/team/{member_id}"),
+        None,
+        &[("cookie", &cookie)],
+    )
+    .await;
+    assert_eq!(team_del_st, StatusCode::OK);
+
     // Cleanup
     let _ = sqlx::query("DELETE FROM customer_entitlements WHERE app_id = $1")
         .bind(&app_id)

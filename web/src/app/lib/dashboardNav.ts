@@ -1,7 +1,7 @@
 export type GlobalTab = "products" | "customers" | "payout" | "gateways" | "account";
 export type WsTab =
   "overview" | "monetization" | "customers" | "licensing" | "distribution" | "settings";
-export type MonetizationSubTab = "plans" | "coupons";
+export type MonetizationSubTab = "plans" | "coupons" | "transactions";
 export type CustomersSubTab = "customers" | "entitlements" | "metering" | "resellers";
 export type LicenseSubTab = "keys" | "airgap" | "policy";
 export type DistSubTab = "proxy" | "releases" | "outbound";

@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import AppIcon from "../../AppIcon.vue";
+import AppBadge from "../../common/AppBadge.vue";
+import AppButton from "../../common/AppButton.vue";
 
 defineProps<{
   appId: string;
@@ -21,43 +23,42 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <div class="space-y-3 border-2 border-slate-950 bg-surface px-4 py-3 text-xs">
-    <div class="grid grid-cols-1 items-center gap-2 sm:grid-cols-3">
-      <div class="font-mono font-bold text-emerald-700">✓ 1. Produk &amp; Harga Siap</div>
-      <div>
-        <button
-          type="button"
-          @click="emit('copyPrompt')"
-          class="font-mono font-bold underline decoration-amber-500"
+  <div class="divide-y-2 divide-slate-950 border-2 border-slate-950 bg-surface wa-cta-offset">
+    <div
+      class="flex min-h-[44px] flex-wrap items-center justify-between gap-2 bg-slate-50 px-4 py-2 lg:px-6"
+    >
+      <div class="flex flex-wrap items-center gap-2.5">
+        <h2
+          class="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-slate-950"
         >
-          2. Salin Prompt AI &amp; Pasang
-        </button>
+          <AppIcon name="zap" :size="14" />
+          <span>Prompt Integrasi AI</span>
+        </h2>
+        <AppBadge variant="signal" tone="success">Produk &amp; Harga Siap</AppBadge>
       </div>
-      <div class="sm:text-right">
-        <button
-          type="button"
-          :disabled="verifying"
-          @click="emit('verify')"
-          class="inline-flex items-center gap-1.5 border-2 border-slate-950 bg-amber-300 px-2.5 py-1 font-mono text-[11px] font-extrabold text-slate-950 transition hover:bg-amber-200 disabled:opacity-50"
-        >
-          <AppIcon name="shield" :size="12" />
+
+      <div class="flex items-center gap-2">
+        <AppButton variant="secondary" size="sm" :loading="verifying" @click="emit('verify')">
+          <AppIcon name="shield" :size="13" />
           <span>{{ verifying ? "Memeriksa..." : "Verifikasi Setup" }}</span>
-        </button>
+        </AppButton>
+        <AppButton variant="accent" size="sm" @click="emit('copyPrompt')">
+          <AppIcon name="copy" :size="13" />
+          <span>Salin Prompt</span>
+        </AppButton>
       </div>
     </div>
-    <div class="border-t border-slate-200 pt-2">
+
+    <div class="bg-surface px-4 py-3.5 lg:px-6">
       <pre
-        class="overflow-x-auto whitespace-pre-wrap border border-slate-950 bg-slate-50 p-3 font-mono text-[11px] leading-relaxed text-slate-900"
+        class="overflow-x-auto whitespace-pre-wrap font-mono text-[11px] leading-relaxed text-slate-900"
         >{{ aiPrompt }}</pre>
     </div>
+
     <div
       v-if="verifyResult"
-      :class="
-        verifyResult.ready
-          ? 'border-emerald-700 bg-emerald-50 text-emerald-950'
-          : 'border-amber-600 bg-amber-50 text-amber-950'
-      "
-      class="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-slate-200 pt-2 font-mono text-[11px] font-bold"
+      :class="verifyResult.ready ? 'bg-emerald-50 text-emerald-950' : 'bg-amber-50 text-amber-950'"
+      class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 font-mono text-[11px] font-bold lg:px-6"
     >
       <span>{{ verifyResult.ready ? "✓ Terverifikasi & Siap" : "! Belum Lengkap" }}</span>
       <span>{{ verifyResult.hasPublicKey ? "✓ Public Key Aktif" : "✗ Public Key Kosong" }}</span>

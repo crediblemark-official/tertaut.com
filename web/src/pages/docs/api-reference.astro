@@ -1,0 +1,128 @@
+---
+import "../../styles/global.css";
+---
+
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>API Reference | Tertaut Docs</title>
+    <meta
+      name="description"
+      content="Dokumentasi interaktif REST API Tertaut v3.0 — S2S, Entitlements, Licensing Ed25519, dan Checkout."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <script is:inline type="module" src="/vendor/rapidoc-min.js"></script>
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+        background: #ffffff;
+        color: #020617;
+        font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+      }
+      .api-shell {
+        display: flex;
+        flex-direction: column;
+        height: 100vh;
+      }
+      rapi-doc {
+        flex: 1 1 auto;
+        min-height: 0;
+        width: 100%;
+      }
+      rapi-doc::part(section-navbar) {
+        border-right: 2px solid #020617;
+      }
+      rapi-doc::part(btn-try),
+      rapi-doc::part(btn-fill) {
+        border: 2px solid #020617;
+        border-radius: 0;
+        font-weight: 700;
+        box-shadow: 2px 2px 0 #020617;
+      }
+      rapi-doc::part(textbox) {
+        border: 2px solid #020617;
+        border-radius: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="api-shell">
+      <header
+        class="flex h-14 shrink-0 items-center justify-between border-b-2 border-slate-950 bg-white px-4 sm:px-6"
+      >
+        <div class="flex items-center gap-3">
+          <a href="/docs/" class="flex items-center gap-2.5">
+            <img src="/logo-full.svg" alt="Tertaut" class="h-6 w-auto" />
+            <span
+              class="border-2 border-slate-950 bg-amber-400 px-1.5 py-0.5 font-mono text-[10px] font-extrabold uppercase text-slate-950"
+            >
+              API REFERENCE
+            </span>
+          </a>
+        </div>
+
+        <nav class="flex items-center gap-2 sm:gap-3">
+          <a
+            href="/docs/"
+            class="border-2 border-slate-950 bg-slate-50 px-3 py-1.5 font-mono text-xs font-bold text-slate-950 transition hover:bg-amber-100"
+          >
+            ← Panduan Docs
+          </a>
+          <a
+            href="/openapi.json"
+            target="_blank"
+            rel="noopener"
+            class="hidden border-2 border-slate-950 bg-white px-3 py-1.5 font-mono text-xs font-bold text-slate-950 transition hover:bg-slate-100 sm:inline-block"
+          >
+            openapi.json
+          </a>
+          <a
+            href="/dashboard"
+            class="border-2 border-slate-950 bg-amber-400 px-3 py-1.5 font-mono text-xs font-extrabold text-slate-950 shadow-[2px_2px_0_#020617] transition hover:bg-amber-300"
+          >
+            Dashboard
+          </a>
+        </nav>
+      </header>
+
+      <rapi-doc
+        spec-url="/openapi.json"
+        show-header="false"
+        show-info="true"
+        theme="light"
+        bg-color="#ffffff"
+        text-color="#020617"
+        header-color="#ffffff"
+        primary-color="#f59e0b"
+        nav-bg-color="#f8fafc"
+        nav-text-color="#0f172a"
+        nav-hover-bg-color="#fef3c7"
+        nav-hover-text-color="#020617"
+        nav-accent-color="#020617"
+        font-size="regular"
+        regular-font="'Plus Jakarta Sans', system-ui, sans-serif"
+        mono-font="'JetBrains Mono', monospace"
+        render-style="read"
+        schema-style="table"
+        layout="row"
+        allow-authentication="true"
+        allow-try="true"
+        allow-server-selection="true"
+        show-curl-before-try="true"
+        use-path-in-nav-bar="true"
+        sort-tags="false"
+      ></rapi-doc>
+    </div>
+  </body>
+</html>

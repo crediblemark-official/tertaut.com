@@ -275,6 +275,22 @@ pub async fn handle_get_checkout_product(
     .await?;
     let prices: Vec<Value> = price_rows.iter().map(serialize_price_row).collect();
 
+    let branding_row = sqlx::query(
+        "SELECT business_name, support_email, website_url, invoice_footer FROM builders WHERE id = $1 LIMIT 1",
+    )
+    .bind(builder_id)
+    .fetch_optional(&state.db)
+    .await?;
+
+    let vendor_branding = branding_row.map(|b| {
+        json!({
+            "businessName": b.get::<String, _>("business_name"),
+            "supportEmail": b.get::<String, _>("support_email"),
+            "websiteUrl": b.get::<String, _>("website_url"),
+            "invoiceFooter": b.get::<String, _>("invoice_footer"),
+        })
+    });
+
     Ok(Json(json!({
         "appId": row.get::<String, _>("id"),
         "name": row.get::<String, _>("name"),
@@ -284,6 +300,7 @@ pub async fn handle_get_checkout_product(
         "sandboxMode": state.config.sandbox_mode,
         "enabledProviders": providers,
         "prices": prices,
+        "vendorBranding": vendor_branding,
     })))
 }
 

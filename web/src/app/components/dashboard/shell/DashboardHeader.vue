@@ -10,6 +10,9 @@ defineProps<{
   showNewProductAction: boolean;
   showIssueLicenseAction?: boolean;
   showAddCustomerAction?: boolean;
+  showSimulateAction?: boolean;
+  simulating?: boolean;
+  productEnvMode?: "live" | "test";
 }>();
 
 const emit = defineEmits<{
@@ -18,13 +21,15 @@ const emit = defineEmits<{
   newProduct: [];
   issueLicense: [];
   addCustomer: [];
+  simulate: [];
   backProducts: [];
 }>();
 </script>
 
 <template>
   <header
-    class="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b-2 border-slate-950 bg-surface px-4 lg:px-6"
+    :class="context === 'product' && productEnvMode === 'test' ? 'bg-amber-50' : 'bg-surface'"
+    class="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b-2 border-slate-950 px-4 transition-colors lg:px-6"
   >
     <div class="flex min-w-0 items-center gap-3">
       <button
@@ -47,6 +52,21 @@ const emit = defineEmits<{
       <h1 class="truncate text-base font-extrabold tracking-tight text-slate-950">
         {{ title }}
       </h1>
+      <span
+        v-if="context === 'product'"
+        :class="
+          productEnvMode === 'test'
+            ? 'bg-amber-400 text-slate-950'
+            : 'bg-emerald-300 text-slate-950'
+        "
+        class="hidden shrink-0 items-center gap-1.5 border-2 border-slate-950 px-2 py-0.5 font-mono text-[10px] font-extrabold uppercase sm:inline-flex"
+      >
+        <span
+          :class="productEnvMode === 'test' ? 'bg-slate-950' : 'bg-emerald-700'"
+          class="h-1.5 w-1.5"
+        ></span>
+        <span>{{ productEnvMode === "test" ? "TEST MODE" : "LIVE" }}</span>
+      </span>
     </div>
 
     <div class="flex shrink-0 items-center gap-2">
@@ -83,6 +103,16 @@ const emit = defineEmits<{
         </button>
       </div>
 
+      <button
+        v-if="showSimulateAction"
+        type="button"
+        :disabled="simulating"
+        @click="emit('simulate')"
+        class="inline-flex min-h-[44px] items-center gap-1.5 rounded-none border-2 border-slate-950 bg-amber-400 px-3 text-xs font-extrabold text-slate-950 wa-btn-neo transition hover:bg-amber-300 disabled:opacity-50 sm:min-h-[34px]"
+      >
+        <AppIcon name="zap" :size="14" />
+        <span>{{ simulating ? "Memproses..." : "Simulasi" }}</span>
+      </button>
       <button
         v-if="showIssueLicenseAction"
         type="button"

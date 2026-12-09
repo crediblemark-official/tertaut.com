@@ -20,6 +20,7 @@ onMounted(async () => {
 const props = defineProps<{
   engineHealth?: { ok: boolean; version?: string; sandboxMode?: boolean } | null;
   userEmail?: string;
+  productEnvMode?: "live" | "test" | null;
 }>();
 
 const handleLabel = computed(() => {
@@ -43,7 +44,9 @@ const handleLabel = computed(() => {
       >
         {{ engineHealth?.ok ? `Rust Engine v${engineHealth.version || "3"}` : "Memeriksa..." }}
       </span>
-      <AppBadge v-if="engineHealth?.sandboxMode" tone="warning">mode test</AppBadge>
+      <AppBadge v-if="productEnvMode === 'test'" tone="warning">mode test</AppBadge>
+      <AppBadge v-else-if="productEnvMode === 'live'" tone="success">mode live</AppBadge>
+      <AppBadge v-else-if="engineHealth?.sandboxMode" tone="warning">sandbox server</AppBadge>
     </div>
 
     <div class="hidden items-center gap-2 text-xs font-bold sm:flex">

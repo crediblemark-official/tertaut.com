@@ -1,10 +1,15 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import AppIcon from "../components/AppIcon.vue";
+import AdminCouponsTab from "../components/admin/AdminCouponsTab.vue";
 import AdminDisburseSheet from "../components/admin/AdminDisburseSheet.vue";
 import AdminKpiRail from "../components/admin/AdminKpiRail.vue";
+import AdminProductsTab from "../components/admin/AdminProductsTab.vue";
+import AdminSettingsTab from "../components/admin/AdminSettingsTab.vue";
 import AdminSidebar, { type AdminTab } from "../components/admin/AdminSidebar.vue";
 import AdminTables from "../components/admin/AdminTables.vue";
+import AdminTransactionsTab from "../components/admin/AdminTransactionsTab.vue";
+import AdminWebhooksTab from "../components/admin/AdminWebhooksTab.vue";
 import AppToast from "../components/common/AppToast.vue";
 import DashboardHeader from "../components/dashboard/shell/DashboardHeader.vue";
 import WorkspaceStatusBar from "../components/dashboard/shell/WorkspaceStatusBar.vue";
@@ -30,21 +35,61 @@ const overview = ref({
   activeLicensesCount: 0,
   pendingPayoutsCount: 0,
   pendingPayoutsCents: 0,
+  totalGrossCents: 0,
+  totalPlatformFeeCents: 0,
   sandboxMode: false,
   auditLogs: [] as any[],
 });
 const payouts = ref<any[]>([]);
 const builders = ref<any[]>([]);
+const transactions = ref<any[]>([]);
+const adminProducts = ref<any[]>([]);
+const webhookDeliveries = ref<any[]>([]);
+const platformCoupons = ref<any[]>([]);
+const txSearch = ref("");
+const txTrack = ref("ALL");
+const txDays = ref("ALL");
+const webhookStatus = ref("ALL");
 const planDrafts = ref<Record<string, string>>({});
+const statusDrafts = ref<Record<string, string>>({});
+const platformSettings = ref({ morFeeBps: 500, minPayoutIdr: 50000, autoHoldFlaggedPayout: true });
+const savingSettings = ref(false);
 
 const headerTitle = computed(() => {
   const map: Record<AdminTab, string> = {
     payouts: t("admin.tabPayouts"),
+    transactions: t("admin.tabTransactions"),
+    products: t("admin.tabProducts"),
     builders: t("admin.tabBuilders"),
+    webhooks: t("admin.tabWebhooks"),
+    coupons: t("admin.tabCoupons"),
     audit: t("admin.tabAudit"),
+    settings: t("admin.tabSettings"),
   };
   return `${t("status.adminBadge")} · ${map[activeTab.value]}`;
 });
+
+const filteredTransactions = computed(() => {
+  const q = txSearch.value.trim().toLowerCase();
+  const daysNum = txDays.value === "ALL" ? null : Number(txDays.value);
+  const cutoff = daysNum ? Date.now() - daysNum * 86_400_000 : null;
+  return transactions.value.filter((tx) => {
+    if (txTrack.value !== "ALL" && tx.track !== txTrack.value) return false;
+    if (cutoff && new Date(tx.createdAt).getTime() < cutoff) return false;
+    if (!q) return true;
+    return [tx.productName, tx.customerEmail, tx.licenseKey, tx.appId, tx.provider].some((v) =>
+      String(v || "")
+        .toLowerCase()
+        .includes(q)
+    );
+  });
+});
+
+const filteredWebhooks = computed(() =>
+  webhookStatus.value === "ALL"
+    ? webhookDeliveries.value
+    : webhookDeliveries.value.filter((d) => d.status === webhookStatus.value)
+);
 
 const filteredPayouts = computed(() =>
   statusFilter.value === "ALL"
@@ -69,15 +114,28 @@ async function loadAll() {
       forbidden.value = true;
       return;
     }
-    const [ov, py, bd] = await Promise.all([
+    const [ov, py, bd, txRes, setRes, prodRes, whRes, cpnRes] = await Promise.all([
       apiJson<typeof overview.value>("/v1/admin/overview"),
       apiJson<{ payouts: any[] }>("/v1/admin/payouts"),
       apiJson<{ builders: any[] }>("/v1/admin/builders"),
+      apiJson<{ transactions: any[] }>("/v1/admin/transactions"),
+      apiJson<{ settings: typeof platformSettings.value }>("/v1/admin/settings"),
+      apiJson<{ products: any[] }>("/v1/admin/products"),
+      apiJson<{ deliveries: any[] }>("/v1/admin/webhooks"),
+      apiJson<{ coupons: any[] }>("/v1/admin/coupons"),
     ]);
     overview.value = ov;
     payouts.value = py.payouts || [];
     builders.value = bd.builders || [];
-    for (const b of builders.value) planDrafts.value[b.id] = b.planTier || "free";
+    transactions.value = txRes.transactions || [];
+    adminProducts.value = prodRes.products || [];
+    webhookDeliveries.value = whRes.deliveries || [];
+    platformCoupons.value = cpnRes.coupons || [];
+    if (setRes?.settings) platformSettings.value = setRes.settings;
+    for (const b of builders.value) {
+      planDrafts.value[b.id] = b.planTier || "free";
+      statusDrafts.value[b.id] = b.accountStatus || "ACTIVE";
+    }
   } catch (err: any) {
     if (err?.status === 403) forbidden.value = true;
     else showToast(err?.message || t("common.errorGeneric"), "error");
@@ -147,6 +205,122 @@ async function saveBuilderPlan(id: string) {
       body: JSON.stringify({ planTier: planDrafts.value[id] || "free" }),
     });
     showToast("Paket vendor diperbarui");
+    await loadAll();
+  } catch (err: any) {
+    showToast(err?.message || t("common.errorGeneric"), "error");
+  } finally {
+    busyId.value = null;
+  }
+}
+
+async function moderateBuilder(id: string) {
+  busyId.value = id;
+  try {
+    await apiJson(`/v1/admin/builders/${id}/moderation`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ accountStatus: statusDrafts.value[id] || "ACTIVE" }),
+    });
+    showToast("Status akun vendor diperbarui");
+    await loadAll();
+  } catch (err: any) {
+    showToast(err?.message || t("common.errorGeneric"), "error");
+  } finally {
+    busyId.value = null;
+  }
+}
+
+async function refundTransaction(id: string, reason: string) {
+  busyId.value = id;
+  try {
+    await apiJson(`/v1/admin/transactions/${id}/refund`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason }),
+    });
+    showToast("Transaksi di-refund & lisensi terkait dicabut");
+    await loadAll();
+  } catch (err: any) {
+    showToast(err?.message || t("common.errorGeneric"), "error");
+  } finally {
+    busyId.value = null;
+  }
+}
+
+async function savePlatformSettings(payload: typeof platformSettings.value) {
+  savingSettings.value = true;
+  try {
+    const res = await apiJson<{ settings: typeof platformSettings.value }>("/v1/admin/settings", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (res?.settings) platformSettings.value = res.settings;
+    showToast("Pengaturan platform disimpan");
+  } catch (err: any) {
+    showToast(err?.message || t("common.errorGeneric"), "error");
+  } finally {
+    savingSettings.value = false;
+  }
+}
+
+async function moderateProduct(appId: string, status: "ACTIVE" | "SUSPENDED") {
+  busyId.value = appId;
+  try {
+    await apiJson(`/v1/admin/products/${encodeURIComponent(appId)}/moderation`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status }),
+    });
+    showToast(`Produk diubah ke ${status}`);
+    await loadAll();
+  } catch (err: any) {
+    showToast(err?.message || t("common.errorGeneric"), "error");
+  } finally {
+    busyId.value = null;
+  }
+}
+
+async function retryWebhook(deliveryId: string) {
+  busyId.value = deliveryId;
+  try {
+    await apiJson(`/v1/admin/webhooks/${encodeURIComponent(deliveryId)}/retry`, { method: "POST" });
+    showToast("Webhook dijadwalkan ulang");
+    await loadAll();
+  } catch (err: any) {
+    showToast(err?.message || t("common.errorGeneric"), "error");
+  } finally {
+    busyId.value = null;
+  }
+}
+
+async function createPlatformCoupon(payload: {
+  code: string;
+  discountType: string;
+  discountValue: number;
+  maxRedemptions?: number;
+}) {
+  busyId.value = "create_coupon";
+  try {
+    await apiJson("/v1/admin/coupons", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    showToast("Kupon promo SaaS dibuat");
+    await loadAll();
+  } catch (err: any) {
+    showToast(err?.message || t("common.errorGeneric"), "error");
+  } finally {
+    busyId.value = null;
+  }
+}
+
+async function deletePlatformCoupon(id: string) {
+  busyId.value = id;
+  try {
+    await apiJson(`/v1/admin/coupons/${encodeURIComponent(id)}`, { method: "DELETE" });
+    showToast("Kupon dihapus");
     await loadAll();
   } catch (err: any) {
     showToast(err?.message || t("common.errorGeneric"), "error");
@@ -226,10 +400,52 @@ onMounted(loadAll);
               :activeLicensesCount="overview.activeLicensesCount"
               :pendingPayoutsCount="overview.pendingPayoutsCount"
               :pendingPayoutsCents="overview.pendingPayoutsCents"
+              :totalGrossCents="overview.totalGrossCents"
+              :totalPlatformFeeCents="overview.totalPlatformFeeCents"
               @openPayouts="activeTab = 'payouts'"
+              @openTransactions="activeTab = 'transactions'"
             />
 
+            <AdminTransactionsTab
+              v-if="activeTab === 'transactions'"
+              :transactions="filteredTransactions"
+              :busyId="busyId"
+              v-model:search="txSearch"
+              v-model:trackFilter="txTrack"
+              v-model:daysFilter="txDays"
+              @refresh="loadAll"
+              @refund="refundTransaction"
+            />
+            <AdminProductsTab
+              v-else-if="activeTab === 'products'"
+              :products="adminProducts"
+              :busyId="busyId"
+              @refresh="loadAll"
+              @moderate="moderateProduct"
+            />
+            <AdminWebhooksTab
+              v-else-if="activeTab === 'webhooks'"
+              :deliveries="filteredWebhooks"
+              v-model:statusFilter="webhookStatus"
+              :busyId="busyId"
+              @refresh="loadAll"
+              @retry="retryWebhook"
+            />
+            <AdminCouponsTab
+              v-else-if="activeTab === 'coupons'"
+              :coupons="platformCoupons"
+              :busyId="busyId"
+              @create="createPlatformCoupon"
+              @remove="deletePlatformCoupon"
+            />
+            <AdminSettingsTab
+              v-else-if="activeTab === 'settings'"
+              :settings="platformSettings"
+              :saving="savingSettings"
+              @save="savePlatformSettings"
+            />
             <AdminTables
+              v-else
               :activeTab="activeTab"
               :payouts="filteredPayouts"
               :builders="builders"
@@ -237,10 +453,12 @@ onMounted(loadAll);
               v-model:statusFilter="statusFilter"
               :busyId="busyId"
               :planDrafts="planDrafts"
+              :statusDrafts="statusDrafts"
               @refresh="loadAll"
               @disburse="openDisburseModal"
               @reject="rejectPayout"
               @savePlan="saveBuilderPlan"
+              @moderateBuilder="moderateBuilder"
             />
           </template>
         </main>

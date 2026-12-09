@@ -1,18 +1,20 @@
 <script setup lang="ts">
 import { useI18n } from "../../composables/useI18n";
 import { formatCurrency } from "../../lib/api";
+import type { AdminTab } from "./AdminSidebar.vue";
 import AppBadge from "../common/AppBadge.vue";
 
 const { t } = useI18n();
 
 defineProps<{
-  activeTab: "payouts" | "builders" | "audit";
+  activeTab: AdminTab;
   payouts: any[];
   builders: any[];
   auditLogs: any[];
   statusFilter: string;
   busyId: string | null;
   planDrafts: Record<string, string>;
+  statusDrafts: Record<string, string>;
 }>();
 
 const emit = defineEmits<{
@@ -21,6 +23,7 @@ const emit = defineEmits<{
   disburse: [id: string];
   reject: [id: string];
   savePlan: [id: string];
+  moderateBuilder: [id: string];
 }>();
 </script>
 
@@ -113,19 +116,39 @@ const emit = defineEmits<{
           <th class="px-4 lg:px-5">{{ t("admin.builderName") }}</th>
           <th class="px-4 lg:px-5">{{ t("admin.builderProducts") }}</th>
           <th class="px-4 lg:px-5">{{ t("admin.builderActivations") }}</th>
+          <th class="px-4 lg:px-5">Status Akun</th>
           <th class="px-4 lg:px-5">{{ t("admin.builderPlan") }}</th>
           <th class="px-4 text-right lg:px-5">{{ t("common.actions") }}</th>
         </tr>
       </thead>
       <tbody class="divide-y divide-slate-200 text-xs">
         <tr v-if="builders.length === 0">
-          <td colspan="6" class="py-10 text-center text-slate-600">{{ t("common.empty") }}</td>
+          <td colspan="7" class="py-10 text-center text-slate-600">{{ t("common.empty") }}</td>
         </tr>
         <tr v-for="b in builders" :key="b.id" class="h-12 transition-colors hover:bg-slate-50">
           <td class="px-4 font-mono text-slate-950 lg:px-5">{{ b.email }}</td>
           <td class="px-4 font-semibold text-slate-900 lg:px-5">{{ b.name }}</td>
           <td class="px-4 font-mono tabular-nums lg:px-5">{{ b.productsCount }}</td>
-          <td class="px-4 font-mono tabular-nums lg:px-5">{{ b.activeLicensesCount }}</td>
+          <td class="px-4 font-mono tabular-nums lg:px-5">
+            {{ b.totalActivations ?? b.activeLicensesCount }} / {{ b.planMaxActivations ?? "∞" }}
+          </td>
+          <td class="px-4 lg:px-5">
+            <select
+              v-model="statusDrafts[b.id]"
+              :class="
+                statusDrafts[b.id] === 'SUSPENDED'
+                  ? 'bg-rose-100 text-rose-900'
+                  : statusDrafts[b.id] === 'UNDER_REVIEW'
+                    ? 'bg-amber-100 text-amber-900'
+                    : 'bg-emerald-50 text-emerald-900'
+              "
+              class="h-8 border-2 border-slate-950 px-2 font-mono text-xs font-bold"
+            >
+              <option value="ACTIVE">ACTIVE</option>
+              <option value="UNDER_REVIEW">UNDER_REVIEW</option>
+              <option value="SUSPENDED">SUSPENDED</option>
+            </select>
+          </td>
           <td class="px-4 lg:px-5">
             <select
               v-model="planDrafts[b.id]"
@@ -138,7 +161,15 @@ const emit = defineEmits<{
               <option value="enterprise">enterprise</option>
             </select>
           </td>
-          <td class="px-4 text-right lg:px-5">
+          <td class="space-x-1.5 px-4 text-right lg:px-5">
+            <button
+              type="button"
+              :disabled="busyId === b.id"
+              @click="emit('moderateBuilder', b.id)"
+              class="border-2 border-slate-950 bg-surface px-2 py-1 text-[11px] font-bold text-slate-950 hover:bg-slate-100"
+            >
+              Simpan Status
+            </button>
             <button
               type="button"
               :disabled="busyId === b.id"

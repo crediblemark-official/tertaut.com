@@ -1,4 +1,5 @@
 pub mod account_plan;
+pub mod account_profile;
 pub mod billing_connectors;
 pub mod billing_webhooks;
 pub mod checkout_complete;
@@ -18,6 +19,7 @@ use axum::{
 };
 
 pub use account_plan::*;
+pub use account_profile::*;
 pub use billing_connectors::*;
 pub use billing_webhooks::*;
 pub use checkout_complete::*;
@@ -38,6 +40,23 @@ pub fn billing_routes() -> Router<AppState> {
         .route(
             "/v1/account/plan",
             get(handle_get_account_plan).post(handle_update_account_plan),
+        )
+        .route(
+            "/v1/account/profile",
+            get(handle_get_account_profile).patch(handle_update_account_profile),
+        )
+        .route("/v1/account/sessions", get(handle_list_account_sessions))
+        .route(
+            "/v1/account/sessions/{session_id}",
+            delete(handle_revoke_account_session),
+        )
+        .route(
+            "/v1/account/team",
+            get(handle_list_team_members).post(handle_invite_team_member),
+        )
+        .route(
+            "/v1/account/team/{member_id}",
+            delete(handle_remove_team_member),
         )
         .route(
             "/v1/account/distribution-addon",

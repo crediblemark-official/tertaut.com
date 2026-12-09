@@ -27,6 +27,7 @@
     "lucide-vue-next": "^1.0.0",
     "qrcode": "^1.5.4",
     "radix-vue": "^1.9.17",
+    "rapidoc": "^15.0.0",
     "tailwind-merge": "^3.7.0",
     "vue": "^3.5.44",
     "vue-router": "^5.4.0"

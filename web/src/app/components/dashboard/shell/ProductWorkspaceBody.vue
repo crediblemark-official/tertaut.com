@@ -24,6 +24,7 @@ import LeasePolicyPanel from "../LeasePolicyPanel.vue";
 import LicensingPanel from "../LicensingPanel.vue";
 import PricingPlansPanel from "../PricingPlansPanel.vue";
 import ProductOverviewPanel from "../ProductOverviewPanel.vue";
+import ProductTransactionsPanel from "../ProductTransactionsPanel.vue";
 import ResellersDomainsPanel from "../ResellersDomainsPanel.vue";
 
 defineProps<{
@@ -82,6 +83,7 @@ const emit = defineEmits<{
     :testApiKeyPreview="product.testApiKeyPreview || ''"
     :revealedApiKey="revealedApiKey"
     :sandboxMode="sandboxMode"
+    :viewMode="product.mode === 'test' ? 'test' : 'live'"
     @copyKey="emit('copyKey')"
     @goLicenses="emit('goLicenses')"
     @simulated="(m) => emit('simulated', m)"
@@ -93,6 +95,11 @@ const emit = defineEmits<{
   <div v-else-if="activeWsTab === 'monetization'">
     <CouponsPanel
       v-if="monetizationSubTab === 'coupons'"
+      :appId="product.id"
+      @toast="(m, v) => emit('toast', m, v)"
+    />
+    <ProductTransactionsPanel
+      v-else-if="monetizationSubTab === 'transactions'"
       :appId="product.id"
       @toast="(m, v) => emit('toast', m, v)"
     />
@@ -147,6 +154,7 @@ const emit = defineEmits<{
       :appId="product.id"
       :publicKey="publicKey"
       :licenses="productLicenses"
+      :mode="product.mode === 'test' ? 'test' : 'live'"
       :issueModalOpen="Boolean(issueModalOpen)"
       @closeIssueModal="emit('closeIssueModal')"
       @refresh="emit('refresh')"

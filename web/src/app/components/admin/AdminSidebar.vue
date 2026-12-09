@@ -3,7 +3,15 @@ import { useI18n } from "../../composables/useI18n";
 import AppIcon from "../AppIcon.vue";
 import BrandLogo from "../BrandLogo.vue";
 
-export type AdminTab = "payouts" | "builders" | "audit";
+export type AdminTab =
+  | "payouts"
+  | "transactions"
+  | "products"
+  | "builders"
+  | "webhooks"
+  | "coupons"
+  | "audit"
+  | "settings";
 
 const { t } = useI18n();
 
@@ -23,8 +31,13 @@ const emit = defineEmits<{
 
 const navItems: { id: AdminTab; labelKey: string; icon: string }[] = [
   { id: "payouts", labelKey: "admin.tabPayouts", icon: "landmark" },
+  { id: "transactions", labelKey: "admin.tabTransactions", icon: "receipt" },
+  { id: "products", labelKey: "admin.tabProducts", icon: "layers" },
   { id: "builders", labelKey: "admin.tabBuilders", icon: "users" },
+  { id: "webhooks", labelKey: "admin.tabWebhooks", icon: "plug" },
+  { id: "coupons", labelKey: "admin.tabCoupons", icon: "tag" },
   { id: "audit", labelKey: "admin.tabAudit", icon: "terminal" },
+  { id: "settings", labelKey: "admin.tabSettings", icon: "settings" },
 ];
 </script>
 

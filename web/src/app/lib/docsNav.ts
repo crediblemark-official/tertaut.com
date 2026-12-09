@@ -12,23 +12,13 @@ export interface DocNavGroup {
 
 export const DOCS_NAV_GROUPS: DocNavGroup[] = [
   {
-    heading: "Panduan Utama v3",
+    heading: "Mulai Cepat",
     items: [
       { slug: "", title: "Pengenalan", href: "/docs/" },
       {
-        slug: "guide/developer-guide",
-        title: "Panduan Fitur & Integrasi",
-        href: "/docs/guide/developer-guide/",
-      },
-      {
         slug: "guide/getting-started",
-        title: "Panduan Mulai Cepat",
+        title: "Quickstart & .env",
         href: "/docs/guide/getting-started/",
-      },
-      {
-        slug: "guide/environment",
-        title: "Konfigurasi .env Klien",
-        href: "/docs/guide/environment/",
       },
     ],
   },
@@ -36,36 +26,56 @@ export const DOCS_NAV_GROUPS: DocNavGroup[] = [
     heading: "Panduan Integrasi",
     items: [
       {
-        slug: "guide/integration-recipes",
-        title: "Resep Integrasi per Platform",
-        href: "/docs/guide/integration-recipes/",
+        slug: "guide/saas-entitlements",
+        title: "SaaS & Entitlements",
+        href: "/docs/guide/saas-entitlements/",
       },
-      { slug: "api/sdk", title: "SDK Frontend (@tertaut/sdk)", href: "/docs/api/sdk/" },
       {
-        slug: "api/server-to-server",
-        title: "API Server-ke-Server (S2S)",
-        href: "/docs/api/server-to-server/",
+        slug: "guide/licensing-ed25519",
+        title: "Licensing & Ed25519",
+        href: "/docs/guide/licensing-ed25519/",
+      },
+      {
+        slug: "guide/checkout-and-billing",
+        title: "Checkout, Kupon & Test/Live",
+        href: "/docs/guide/checkout-and-billing/",
+      },
+      {
+        slug: "guide/integration-recipes",
+        title: "Resep Integrasi",
+        href: "/docs/guide/integration-recipes/",
       },
     ],
   },
   {
-    heading: "Contoh & Legalitas",
+    heading: "Referensi Teknis",
     items: [
       {
-        slug: "reference/demo-checkout",
-        title: "Simulasi Demo Checkout",
-        href: "/docs/reference/demo-checkout/",
+        slug: "api-reference",
+        title: "API Reference (RapiDoc)",
+        href: "/docs/api-reference/",
+        external: true,
       },
+      {
+        slug: "api/server-to-server",
+        title: "Autentikasi & Webhook",
+        href: "/docs/api/server-to-server/",
+      },
+      {
+        slug: "api/sdk",
+        title: "SDK Multi-Bahasa",
+        href: "/docs/api/sdk/",
+      },
+    ],
+  },
+  {
+    heading: "Legal & AI",
+    items: [
       {
         slug: "legal/compliance",
         title: "Kepatuhan Hukum Indonesia",
         href: "/docs/legal/compliance/",
       },
-    ],
-  },
-  {
-    heading: "Spesifikasi AI & LLM",
-    items: [
       { slug: "llms.txt", title: "llms.txt (Docs Index)", href: "/docs/llms.txt", external: true },
       {
         slug: "llms-full.txt",

@@ -16,6 +16,8 @@ const props = defineProps<{
   activeCustomersSubTab?: CustomersSubTab;
   activeDistSubTab?: string;
   productMode?: string;
+  productEnvMode?: "live" | "test";
+  switchingMode?: boolean;
   globalNavItems: NavItem<GlobalTab>[];
   wsNavItems: NavItem<WsTab>[];
   customersSubTabs?: NavItem<CustomersSubTab>[];
@@ -33,7 +35,10 @@ const emit = defineEmits<{
   switchWs: [tab: WsTab];
   selectCustomerSub: [tab: CustomersSubTab];
   switchCoupons: [];
+  switchTransactions: [];
+  switchWebhooks: [];
   switchReleases: [];
+  switchProductMode: [mode: "live" | "test"];
   newProduct: [];
   signOut: [];
 }>();
@@ -63,7 +68,10 @@ const productGroups = computed<{ titleKey: string; items: SidebarEntry[] }[]>(()
       id: "monetization",
       labelKey: "nav.monetization",
       icon: "receipt",
-      active: props.activeWsTab === "monetization" && props.activeMonetizationSubTab !== "coupons",
+      active:
+        props.activeWsTab === "monetization" &&
+        props.activeMonetizationSubTab !== "coupons" &&
+        props.activeMonetizationSubTab !== "transactions",
       onClick: () => emit("switchWs", "monetization"),
     },
     {
@@ -72,6 +80,14 @@ const productGroups = computed<{ titleKey: string; items: SidebarEntry[] }[]>(()
       icon: "tag",
       active: props.activeWsTab === "monetization" && props.activeMonetizationSubTab === "coupons",
       onClick: () => emit("switchCoupons"),
+    },
+    {
+      id: "transactions",
+      labelKey: "nav.transactions",
+      icon: "layers",
+      active:
+        props.activeWsTab === "monetization" && props.activeMonetizationSubTab === "transactions",
+      onClick: () => emit("switchTransactions"),
     },
     {
       id: "customers",
@@ -99,6 +115,13 @@ const productGroups = computed<{ titleKey: string; items: SidebarEntry[] }[]>(()
   }
 
   const integration: SidebarEntry[] = [
+    {
+      id: "webhooks",
+      labelKey: "nav.webhooks",
+      icon: "plug",
+      active: props.activeWsTab === "distribution" && props.activeDistSubTab === "outbound",
+      onClick: () => emit("switchWebhooks"),
+    },
     {
       id: "settings",
       labelKey: "nav.settings",
@@ -187,12 +210,6 @@ const productGroups = computed<{ titleKey: string; items: SidebarEntry[] }[]>(()
       :class="collapsed ? 'px-2 py-3' : 'p-3'"
       class="flex-1 space-y-3 overflow-y-auto"
     >
-      <div
-        v-if="!collapsed"
-        class="truncate px-2.5 pt-1 font-mono text-[10px] font-extrabold uppercase tracking-widest text-slate-950"
-      >
-        {{ selectedProductName }}
-      </div>
       <div v-for="grp in productGroups" :key="grp.titleKey" class="space-y-1">
         <div
           v-if="!collapsed"
@@ -225,6 +242,39 @@ const productGroups = computed<{ titleKey: string; items: SidebarEntry[] }[]>(()
     </nav>
 
     <div class="space-y-3 border-t-2 border-slate-950 bg-slate-100 p-3 text-xs text-slate-700">
+      <div
+        v-if="context === 'product' && !collapsed"
+        class="grid grid-cols-2 border-2 border-slate-950 bg-surface p-0.5 font-mono text-[11px] font-extrabold"
+      >
+        <button
+          type="button"
+          :disabled="switchingMode"
+          @click="emit('switchProductMode', 'live')"
+          :class="
+            productEnvMode !== 'test'
+              ? 'bg-slate-950 text-white'
+              : 'text-slate-600 hover:text-slate-950'
+          "
+          class="inline-flex min-h-[30px] items-center justify-center gap-1.5 uppercase transition-colors disabled:opacity-60"
+        >
+          <span v-if="productEnvMode !== 'test'" class="h-1.5 w-1.5 bg-emerald-400"></span>
+          <span>LIVE</span>
+        </button>
+        <button
+          type="button"
+          :disabled="switchingMode"
+          @click="emit('switchProductMode', 'test')"
+          :class="
+            productEnvMode === 'test'
+              ? 'bg-amber-400 text-slate-950'
+              : 'text-slate-600 hover:text-slate-950'
+          "
+          class="inline-flex min-h-[30px] items-center justify-center gap-1.5 uppercase transition-colors disabled:opacity-60"
+        >
+          <span v-if="productEnvMode === 'test'" class="h-1.5 w-1.5 bg-slate-950"></span>
+          <span>TEST</span>
+        </button>
+      </div>
       <div v-if="!collapsed" class="space-y-1.5 border-2 border-slate-950 bg-surface p-2.5">
         <div class="flex items-center justify-between">
           <span class="font-mono text-[10px] font-bold uppercase text-slate-600">{{

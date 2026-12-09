@@ -57,7 +57,17 @@ const sessionRes = await fetch("https://tertaut.com/v1/checkout/session", {
 const { checkoutUrl } = await sessionRes.json();
 ```
 
-### Server-to-Server (S2S) License Issuance
+- **OpenAPI 3.0.3 Spec**: `GET /openapi.json` (Interactive RapiDoc UI at `/docs/api-reference/`)
+
+---
+
+## 3. Auto-Config, SaaS Entitlements & Dynamic Pricing (v3.0 S2S)
+
+- **Verify Setup**: `GET /v1/products/{app_id}/verify` (header `x-tertaut-api-key: $TERTAUT_API_KEY`)
+- **Idempotent Sync**: `POST /v1/products/{app_id}/sync` (header `x-tertaut-api-key: $TERTAUT_API_KEY`) to sync `entitlements`, `prices`, `offering` mappings, and `webhookUrl`.
+- **Check Customer Entitlements**: `GET /v1/customers/{email_or_id}/entitlements` (header `x-tertaut-api-key: $TERTAUT_API_KEY`) returns `entitlements` array (check `e.key === "..." && e.status === "ACTIVE"`).
+- **Backend-Only Dynamic Pricing**: `POST /v1/checkout/session` accepts `overrideAmountCents` only when authenticated with a valid `x-tertaut-api-key`.
+- **Test vs Live Mode**: `tt_test_...` keys and `/pay/?app={app_id}&test=1` operate in isolated test mode; `tt_live_...` keys operate in production mode.
 
 ```typescript
 const response = await fetch("https://tertaut.com/v1/licenses/issue", {

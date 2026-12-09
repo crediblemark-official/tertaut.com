@@ -14,6 +14,7 @@ import NavStatusIcon from "../components/dashboard/shell/NavStatusIcon.vue";
 import WorkspaceStatusBar from "../components/dashboard/shell/WorkspaceStatusBar.vue";
 import { useDashboardState } from "../composables/useDashboardState";
 import { useI18n } from "../composables/useI18n";
+import { apiJson, extractApiError } from "../lib/api";
 import { CUSTOMERS_SUB_TABS, WS_NAV_ITEMS } from "../lib/dashboardNav";
 
 const state = useDashboardState();
@@ -21,6 +22,34 @@ const { t } = useI18n();
 
 const showIssueModal = ref(false);
 const showAddCustomerModal = ref(false);
+const simulatingPurchase = ref(false);
+
+async function simulateFromHeader() {
+  const aid = state.selectedProduct.value?.id;
+  if (!aid) return;
+  simulatingPurchase.value = true;
+  try {
+    const data = await apiJson<any>("/v1/checkout/complete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        appId: aid,
+        customerEmail: `pembeli.${Math.floor(Math.random() * 900 + 100)}@contoh.id`,
+        paymentMethod: "qris",
+        testMode: true,
+      }),
+    });
+    state.showToast(`Simulasi Test Mode sukses: ${data.licenseKey || "lisensi terbit"}`);
+    if (state.selectedProduct.value?.mode !== "test") {
+      await state.switchProductEnvMode("test");
+    }
+    await state.loadOverview();
+  } catch (e: any) {
+    state.showToast(extractApiError(e?.message, "Gagal menjalankan simulasi"), "error");
+  } finally {
+    simulatingPurchase.value = false;
+  }
+}
 const headerTitle = computed(() => {
   if (state.context.value === "product" && state.selectedProduct.value) {
     if (state.activeWsTab.value === "customers") {
@@ -60,6 +89,8 @@ const headerTitle = computed(() => {
         :activeCustomersSubTab="state.customersSubTab.value"
         :activeDistSubTab="state.distSubTab.value"
         :productMode="state.selectedProduct.value?.productMode || 'hybrid'"
+        :productEnvMode="state.selectedProduct.value?.mode === 'test' ? 'test' : 'live'"
+        :switchingMode="state.switchingProductMode.value"
         :globalNavItems="state.globalNavItems.value"
         :wsNavItems="WS_NAV_ITEMS"
         :customersSubTabs="CUSTOMERS_SUB_TABS"
@@ -74,7 +105,10 @@ const headerTitle = computed(() => {
         @switchWs="state.switchWs"
         @selectCustomerSub="state.switchCustomerSub"
         @switchCoupons="state.switchCoupons"
+        @switchTransactions="state.switchTransactions"
+        @switchWebhooks="state.switchWebhooks"
         @switchReleases="state.switchReleases"
+        @switchProductMode="state.switchProductEnvMode"
         @newProduct="state.showNewProductModal.value = true"
         @signOut="state.signOut"
       />
@@ -94,6 +128,13 @@ const headerTitle = computed(() => {
             state.activeWsTab.value === 'customers' &&
             state.customersSubTab.value === 'customers'
           "
+          :showSimulateAction="
+            state.context.value === 'product' &&
+            state.activeWsTab.value === 'licensing' &&
+            state.licenseSubTab.value === 'keys'
+          "
+          :simulating="simulatingPurchase"
+          :productEnvMode="state.selectedProduct.value?.mode === 'test' ? 'test' : 'live'"
           @toggleMobileSidebar="state.mobileSidebarOpen.value = !state.mobileSidebarOpen.value"
           @openCmd="
             state.showCmdModal.value = true;
@@ -102,6 +143,7 @@ const headerTitle = computed(() => {
           @newProduct="state.showNewProductModal.value = true"
           @issueLicense="showIssueModal = true"
           @addCustomer="showAddCustomerModal = true"
+          @simulate="simulateFromHeader"
           @backProducts="state.switchGlobal('products')"
         />
 
@@ -109,7 +151,24 @@ const headerTitle = computed(() => {
           <WorkspaceStatusBar
             :engineHealth="state.engineHealth.value"
             :userEmail="state.session.value.data?.user?.email || ''"
+            :productEnvMode="
+              state.context.value === 'product'
+                ? state.selectedProduct.value?.mode === 'test'
+                  ? 'test'
+                  : 'live'
+                : null
+            "
           />
+          <div
+            v-if="state.context.value === 'product' && state.selectedProduct.value?.mode === 'test'"
+            class="flex items-center justify-between gap-2 bg-amber-300 px-4 py-1.5 font-mono text-xs font-extrabold text-slate-950 lg:px-6"
+          >
+            <span class="flex items-center gap-2">
+              <span class="h-2 w-2 bg-slate-950"></span>
+              <span>MODE TEST AKTIF — Transaksi &amp; lisensi hanya simulasi (Sandbox)</span>
+            </span>
+            <span class="hidden uppercase sm:inline">SANDBOX</span>
+          </div>
           <div
             v-if="state.createdApiKeyReveal.value"
             class="border-b border-amber-200 bg-amber-50 px-4 py-4 text-xs lg:px-6"

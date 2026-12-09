@@ -410,3 +410,75 @@ pub async fn handle_sync_product_config(
         "mappings": mappings,
     })))
 }
+
+pub async fn handle_list_product_transactions(
+    auth: ProductAuth,
+    State(state): State<AppState>,
+    Path(app_id): Path<String>,
+) -> Result<Json<Value>, AppError> {
+    auth.authorize_product(&state.db, &app_id).await?;
+    let clean_app_id = app_id.trim();
+
+    let rows = sqlx::query(
+        r#"
+        SELECT id, provider, track, event_type, customer_email,
+               gross_amount_cents, fee_cents, net_amount_cents,
+               currency, license_key, refunded_at, refund_reason, created_at
+        FROM billing_ledger_entries
+        WHERE app_id = $1
+        ORDER BY created_at DESC
+        LIMIT 100
+        "#,
+    )
+    .bind(clean_app_id)
+    .fetch_all(&state.db)
+    .await?;
+
+    let mut total_gross: i64 = 0;
+    let mut total_net: i64 = 0;
+    let mut total_fee: i64 = 0;
+    let mut refunded_count: i64 = 0;
+
+    let transactions: Vec<Value> = rows
+        .into_iter()
+        .map(|r| {
+            let gross: i64 = r.get("gross_amount_cents");
+            let fee: i64 = r.get("fee_cents");
+            let net: i64 = r.get("net_amount_cents");
+            let refunded_at: Option<chrono::DateTime<chrono::Utc>> = r.get("refunded_at");
+            if refunded_at.is_some() {
+                refunded_count += 1;
+            } else {
+                total_gross += gross;
+                total_fee += fee;
+                total_net += net;
+            }
+            json!({
+                "id": r.get::<Uuid, _>("id").to_string(),
+                "provider": r.get::<String, _>("provider"),
+                "track": r.get::<String, _>("track"),
+                "eventType": r.get::<String, _>("event_type"),
+                "customerEmail": r.get::<Option<String>, _>("customer_email"),
+                "grossAmountCents": gross,
+                "feeCents": fee,
+                "netAmountCents": net,
+                "currency": r.get::<String, _>("currency"),
+                "licenseKey": r.get::<Option<String>, _>("license_key"),
+                "refundedAt": refunded_at.map(|d| d.to_rfc3339()),
+                "refundReason": r.get::<Option<String>, _>("refund_reason"),
+                "createdAt": r.get::<chrono::DateTime<chrono::Utc>, _>("created_at").to_rfc3339(),
+            })
+        })
+        .collect();
+
+    Ok(Json(json!({
+        "summary": {
+            "count": transactions.len(),
+            "totalGrossCents": total_gross,
+            "totalFeeCents": total_fee,
+            "totalNetCents": total_net,
+            "refundedCount": refunded_count,
+        },
+        "transactions": transactions,
+    })))
+}

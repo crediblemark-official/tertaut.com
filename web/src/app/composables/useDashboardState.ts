@@ -96,9 +96,12 @@ export function useDashboardState() {
   const selectedProduct = computed(
     () => products.value.find((p) => p.id === selectedProductId.value) || null
   );
-  const productLicenses = computed(() =>
-    licenses.value.filter((l) => l.appId === selectedProductId.value)
-  );
+  const productLicenses = computed(() => {
+    const envMode = selectedProduct.value?.mode === "test" ? "test" : "live";
+    return licenses.value.filter(
+      (l) => l.appId === selectedProductId.value && (l.mode || "live") === envMode
+    );
+  });
   const activeConnectorsCount = computed(() => connectors.value.filter((c) => c.enabled).length);
 
   const cmdItems = computed(() => {
@@ -163,6 +166,12 @@ export function useDashboardState() {
       } else if (tabParam === "coupons") {
         activeWsTab.value = "monetization";
         monetizationSubTab.value = "coupons";
+      } else if (tabParam === "transactions") {
+        activeWsTab.value = "monetization";
+        monetizationSubTab.value = "transactions";
+      } else if (tabParam === "webhooks") {
+        activeWsTab.value = "distribution";
+        distSubTab.value = "outbound";
       } else if (tabParam === "releases") {
         activeWsTab.value = "distribution";
         distSubTab.value = "releases";
@@ -237,11 +246,53 @@ export function useDashboardState() {
     router.push(`/dashboard/p/${encodeURIComponent(selectedProductId.value)}/coupons`);
   }
 
+  function switchTransactions() {
+    mobileSidebarOpen.value = false;
+    activeWsTab.value = "monetization";
+    monetizationSubTab.value = "transactions";
+    if (!selectedProductId.value) return;
+    router.push(`/dashboard/p/${encodeURIComponent(selectedProductId.value)}/transactions`);
+  }
+
+  function switchWebhooks() {
+    mobileSidebarOpen.value = false;
+    activeWsTab.value = "distribution";
+    distSubTab.value = "outbound";
+    if (!selectedProductId.value) return;
+    router.push(`/dashboard/p/${encodeURIComponent(selectedProductId.value)}/webhooks`);
+  }
+
   function switchReleases() {
     mobileSidebarOpen.value = false;
     distSubTab.value = "releases";
     if (!selectedProductId.value) return;
     router.push(`/dashboard/p/${encodeURIComponent(selectedProductId.value)}/releases`);
+  }
+
+  const switchingProductMode = ref(false);
+  async function switchProductEnvMode(mode: "live" | "test") {
+    const prod = selectedProduct.value;
+    if (!prod || prod.mode === mode || switchingProductMode.value) return;
+    switchingProductMode.value = true;
+    try {
+      const updated = await apiJson<any>(`/v1/products/${encodeURIComponent(prod.id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode }),
+      });
+      const nextMode = updated.mode === "test" || updated.mode === "live" ? updated.mode : mode;
+      products.value = products.value.map((p) => (p.id === prod.id ? { ...p, mode: nextMode } : p));
+      if (nextMode !== mode) {
+        products.value = products.value.map((p) => (p.id === prod.id ? { ...p, mode } : p));
+        showToast("Mode UI diubah (restart tertaut-server untuk simpan ke DB)");
+      } else {
+        showToast(`Mode produk diubah ke ${nextMode.toUpperCase()}`);
+      }
+    } catch (e: any) {
+      showToast(extractApiError(e?.message, "Gagal mengubah mode produk"), "error");
+    } finally {
+      switchingProductMode.value = false;
+    }
   }
 
   async function fetchProductContextData(pid: string) {
@@ -474,7 +525,11 @@ export function useDashboardState() {
     switchWs,
     switchCustomerSub,
     switchCoupons,
+    switchTransactions,
+    switchWebhooks,
     switchReleases,
+    switchingProductMode,
+    switchProductEnvMode,
     showAdvancedMode,
     toggleAdvancedMode,
     loadOverview,

@@ -4,21 +4,23 @@
 
 ## Docs
 
-- [Pengenalan (Introduction)](https://tertaut.com/docs/): Overview of Tertaut v3.0 core capabilities: unified developer credentials (`App ID`, `Ed25519 Public Key`, `S2S API Key`), multi-plan pricing & coupons, offline Ed25519 verification (`<1 ms`), releases & updater, prepaid credit wallets, outbound webhooks, and Dual-Track MoR connectors.
-- [Panduan Mulai Cepat (Getting Started)](https://tertaut.com/docs/guide/getting-started): End-to-end tutorial covering workspace creation, retrieving credentials from the Ringkasan tab, Hosted Checkout (`/pay/?app={app_id}`), client activation (`/v1/licenses/activate`), offline Ed25519 verification, S2S license issuance (`/v1/licenses/issue`), and maintenance-gated releases.
-- [Panduan Fitur & Integrasi Developer](https://tertaut.com/docs/guide/developer-guide): Architecture guide, Licensing-First Dashboard IA, cryptographic lease verification, Releases & Updater (`GET /v1/releases/{app_id}/check`), Outbound Webhooks, and Package Proxy.
-- [Konfigurasi Environment (.env)](https://tertaut.com/docs/guide/environment): Client vs backend credential model (`TERTAUT_BASE_URL`, `TERTAUT_APP_ID`, `TERTAUT_PUBLIC_KEY` vs secret `TERTAUT_API_KEY`) and API key rotation via `POST /v1/products/{app_id}/rotate-api-key`.
-- [Ekosistem SDK (Multi-Platform)](https://tertaut.com/docs/api/sdk): Reference for `@tertaut/sdk` (TypeScript/WebCrypto), `tertaut-sdk` (Rust), `tauri-plugin-tertaut`, Python, JVM/Android, C++17/JUCE (`tertaut-ffi`), Go, C#/.NET, and Swift.
-- [API Server-to-Server & Control Plane](https://tertaut.com/docs/api/server-to-server): Complete REST API v3.0 endpoint table covering products, pricing plans, coupons, checkout, licenses, activations, floating seats, air-gap, releases, outbound webhooks, wallets, proxy, migrator, and enterprise SAML/SCIM.
-- [Hosted Checkout & Sandbox Simulator](https://tertaut.com/docs/reference/demo-checkout): Guide for testing `/pay/?app={app_id}`, coupon validation, and local sandbox simulation via `POST /v1/checkout/complete`.
+- [Pengenalan (Introduction)](https://tertaut.com/docs/): Overview of Tertaut v3.0 integration paths (SaaS Entitlements, Desktop/CLI Licensing, AI Prompt Auto-Config) and 3-layer architecture.
+- [Quickstart & .env](https://tertaut.com/docs/guide/getting-started/): End-to-end setup: `LIVE`/`TEST` mode, 4 `.env` credentials (`TERTAUT_BASE_URL`, `TERTAUT_APP_ID`, `TERTAUT_PUBLIC_KEY`, `TERTAUT_API_KEY`), AI Prompt, and `GET /v1/products/{app_id}/verify`.
+- [SaaS & Entitlements](https://tertaut.com/docs/guide/saas-entitlements/): Idempotent auto-config (`POST /v1/products/{app_id}/sync`), customer entitlement checks (`GET /v1/customers/{email_or_id}/entitlements`), and backend-only dynamic pricing (`overrideAmountCents`).
+- [Licensing & Ed25519](https://tertaut.com/docs/guide/licensing-ed25519/): Matrix of 6 license types (`node_locked`, `floating`, `perpetual_fallback`, `domain_bound`, `server_bound`, `hardware_feature`), `<1 ms` offline Ed25519 verification, air-gap (`TAUT-REQ`/`TAUT-RES`), and maintenance-gated releases.
+- [Checkout, Kupon & Test/Live](https://tertaut.com/docs/guide/checkout-and-billing/): Hosted Checkout (`/pay/?app={app_id}`), `TEST` (`&test=1`, `tt_test_...`) vs `LIVE` (`tt_live_...`), coupons, sandbox simulation, and MoR/payment webhooks.
+- [Resep Integrasi](https://tertaut.com/docs/guide/integration-recipes/): Platform-specific examples for Next.js / Node SaaS and Tauri / Desktop apps.
+- [Autentikasi & Webhook](https://tertaut.com/docs/api/server-to-server/): S2S auth (`x-tertaut-api-key` / `Bearer`), HMAC-SHA256 outbound webhook verification, and standard error format.
+- [SDK Multi-Bahasa](https://tertaut.com/docs/api/sdk/): Reference for `@tertaut/sdk`, `tertaut-sdk` (Rust), `tauri-plugin-tertaut`, Python, JVM/Android, C++17/JUCE (`tertaut-ffi`), Go, C#/.NET, and Swift.
 
-## Interactive Tools
+## Interactive API & Tools
 
-- [Docs & Quickstart Playground](https://tertaut.com/docs): Live interactive multi-language SDK snippet generator inside the web app.
-- [Dev Tools](https://tertaut.com/tools/): Client-side Ed25519 offline lease verification and utility workbench.
+- [API Reference (RapiDoc)](https://tertaut.com/docs/api-reference/): Interactive whitelabel REST API reference & Try-It-Out playground powered by RapiDoc.
+- [OpenAPI 3.0.3 Spec](https://tertaut.com/openapi.json): Machine-readable OpenAPI JSON specification for Tertaut v3.0.
+- [Dev Tools](https://tertaut.com/tools/): Client-side Ed25519 offline lease verification workbench.
 - [Customer Portal](https://tertaut.com/portal/): White-label magic-link portal for end-users to manage licenses and reset HWIDs.
 
 ## Full LLM Specifications
 
-- [Comprehensive AI & LLM Specification (llms-full.txt)](https://tertaut.com/docs/llms-full.txt): Complete platform architecture, cryptographic Ed25519 signing specifications, and JSON payload schemas for LLMs and AI agents.
+- [Comprehensive AI & LLM Specification (llms-full.txt)](https://tertaut.com/docs/llms-full.txt): Complete platform architecture, cryptographic Ed25519 signing specifications, auto-config/entitlement APIs, and JSON payload schemas.
 - [Root Platform llms.txt](https://tertaut.com/llms.txt): Platform-level LLM index for tertaut.com.

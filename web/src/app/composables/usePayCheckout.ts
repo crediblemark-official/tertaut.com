@@ -24,6 +24,12 @@ export interface CheckoutProductMeta {
   sandboxMode: boolean;
   enabledProviders: string[];
   prices: ProductPriceItem[];
+  vendorBranding?: {
+    businessName?: string;
+    supportEmail?: string;
+    websiteUrl?: string;
+    invoiceFooter?: string;
+  } | null;
 }
 
 export function usePayCheckout() {
