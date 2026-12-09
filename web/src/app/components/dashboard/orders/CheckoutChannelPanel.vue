@@ -22,6 +22,7 @@ const VA_BANKS = [
   { code: "PERMATA", name: "Bank Permata" },
   { code: "BSI", name: "Bank Syariah Indonesia" },
   { code: "CIMB", name: "CIMB Niaga" },
+  { code: "BSS", name: "Bank Sahabat Sampoerna" },
 ];
 const EWALLETS = [
   { code: "OVO", name: "Push notifikasi ke HP OVO" },

@@ -22,7 +22,7 @@ const emit = defineEmits<{
 
 const METHODS: Array<{ id: PlanCheckoutModalState["method"]; label: string; sub: string }> = [
   { id: "qris", label: "QRIS", sub: "Scan Instan" },
-  { id: "va", label: "Virtual Account", sub: "BNI, BRI, Mandiri, Permata" },
+  { id: "va", label: "Virtual Account", sub: "BNI, BRI, Mandiri, Permata, BSI, CIMB, BSS" },
   { id: "ewallet", label: "E-Wallet", sub: "OVO, ShopeePay, AstraPay" },
   { id: "otc", label: "Gerai Retail", sub: "Alfamart, Indomaret" },
   { id: "card", label: "Kartu", sub: "Visa, Mastercard, JCB" },
