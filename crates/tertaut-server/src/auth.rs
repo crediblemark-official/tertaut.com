@@ -10,7 +10,7 @@ use better_auth::{
     },
     seaorm::{
         AuthEntity, Database, DatabaseConnection, SeaOrmStore,
-        sea_orm::{self, ConnectionTrait, Schema, entity::prelude::*},
+        sea_orm::{self, ConnectionTrait, Schema, TransactionTrait, entity::prelude::*},
     },
 };
 
@@ -251,6 +251,10 @@ pub async fn init_auth(config: &Config) -> anyhow::Result<Arc<TertautAuth>> {
 }
 
 async fn ensure_auth_tables(db: &DatabaseConnection) -> Result<(), sea_orm::DbErr> {
+    let txn = db.begin().await?;
+    let _ = txn
+        .execute_unprepared("SELECT pg_advisory_xact_lock(73742881)")
+        .await?;
     let schema = Schema::new(db.get_database_backend());
     for stmt in [
         schema
@@ -270,7 +274,8 @@ async fn ensure_auth_tables(db: &DatabaseConnection) -> Result<(), sea_orm::DbEr
             .if_not_exists()
             .to_owned(),
     ] {
-        let _ = db.execute(&stmt).await?;
+        let _ = txn.execute(&stmt).await?;
     }
+    txn.commit().await?;
     Ok(())
 }

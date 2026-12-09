@@ -142,7 +142,9 @@ pub async fn handle_list_account_sessions(
 
     let rows = sqlx::query(
         r#"
-        SELECT id, ip_address, user_agent, expires_at, created_at
+        SELECT id, ip_address, user_agent,
+               expires_at::timestamptz AS expires_at,
+               created_at::timestamptz AS created_at
         FROM "session"
         WHERE user_id = $1 AND expires_at > NOW()
         ORDER BY created_at DESC
@@ -162,8 +164,8 @@ pub async fn handle_list_account_sessions(
                 "ipAddress": r.get::<Option<String>, _>("ip_address"),
                 "userAgent": r.get::<Option<String>, _>("user_agent"),
                 "isCurrent": sid == current_sid,
-                "expiresAt": r.get::<chrono::NaiveDateTime, _>("expires_at").and_utc().to_rfc3339(),
-                "createdAt": r.get::<chrono::NaiveDateTime, _>("created_at").and_utc().to_rfc3339(),
+                "expiresAt": r.get::<chrono::DateTime<chrono::Utc>, _>("expires_at").to_rfc3339(),
+                "createdAt": r.get::<chrono::DateTime<chrono::Utc>, _>("created_at").to_rfc3339(),
             })
         })
         .collect();

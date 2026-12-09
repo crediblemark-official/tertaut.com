@@ -77,7 +77,7 @@ pub async fn build_customer_360(
         .collect();
 
     let wallet_balance: i64 = sqlx::query_scalar(
-        "SELECT COALESCE(SUM(balance), 0)::BIGINT FROM credit_wallets WHERE app_id = $1 AND LOWER(customer_email) = LOWER($2)",
+        "SELECT COALESCE(SUM(balance_credits), 0)::BIGINT FROM credit_wallets WHERE app_id = $1 AND LOWER(customer_email) = LOWER($2)",
     )
     .bind(app_id)
     .bind(&email)
