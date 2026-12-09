@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from "../../composables/useI18n";
 import { formatCurrency } from "../../lib/api";
-import type { AdminTab } from "./AdminSidebar.vue";
+import type { AdminTab } from "../../lib/dashboardNav";
 import AppBadge from "../common/AppBadge.vue";
 
 const { t } = useI18n();

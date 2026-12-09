@@ -1,5 +1,5 @@
 import { computed, onMounted, ref } from "vue";
-import type { AdminTab } from "../components/admin/AdminSidebar.vue";
+import type { AdminTab } from "../lib/dashboardNav";
 import { apiJson } from "../lib/api";
 import { authClient } from "../lib/auth";
 import { useAdminActions } from "./useAdminActions";

@@ -11,6 +11,7 @@ RUN bun run build:web
 FROM rust:1.86-bookworm AS rust-builder
 RUN apt-get update && apt-get install -y --no-install-recommends libicu-dev pkg-config perl make && rm -rf /var/lib/apt/lists/*
 ENV RUSTC_WRAPPER="" \
+    RUST_ICU_MAJOR_VERSION_NUMBER=72 \
     CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=cc \
     CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS=""
 WORKDIR /app

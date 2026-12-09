@@ -1,17 +1,9 @@
 <script setup lang="ts">
 import { useI18n } from "../../composables/useI18n";
+import type { AdminTab } from "../../lib/dashboardNav";
 import AppIcon from "../AppIcon.vue";
 import BrandLogo from "../BrandLogo.vue";
-
-export type AdminTab =
-  | "payouts"
-  | "transactions"
-  | "products"
-  | "builders"
-  | "webhooks"
-  | "coupons"
-  | "audit"
-  | "settings";
+export type { AdminTab };
 
 const { t } = useI18n();
 
