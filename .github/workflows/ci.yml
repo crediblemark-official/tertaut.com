@@ -49,6 +49,9 @@ jobs:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/tertaut
       BETTER_AUTH_SECRET: ci-test-secret-key-minimum-32-characters
       TERTAUT_SANDBOX_MODE: "true"
+      RUSTC_WRAPPER: ""
+      CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER: cc
+      CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS: ""
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

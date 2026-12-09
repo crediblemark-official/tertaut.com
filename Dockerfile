@@ -10,6 +10,9 @@ RUN bun run build:web
 # Stage 2: Build Rust single-binary backend (tertaut-server)
 FROM rust:1.86-bookworm AS rust-builder
 RUN apt-get update && apt-get install -y --no-install-recommends libicu-dev pkg-config perl make && rm -rf /var/lib/apt/lists/*
+ENV RUSTC_WRAPPER="" \
+    CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=cc \
+    CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS=""
 WORKDIR /app
 COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
