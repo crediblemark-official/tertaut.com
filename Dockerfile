@@ -8,7 +8,7 @@ RUN bun install --frozen-lockfile
 RUN bun run build:web
 
 # Stage 2: Build Rust single-binary backend (tertaut-server)
-FROM rust:1.86-bookworm AS rust-builder
+FROM rust:1-bookworm AS rust-builder
 RUN apt-get update && apt-get install -y --no-install-recommends libicu-dev pkg-config perl make && rm -rf /var/lib/apt/lists/*
 ENV RUSTC_WRAPPER="" \
     RUST_ICU_MAJOR_VERSION_NUMBER=72 \
