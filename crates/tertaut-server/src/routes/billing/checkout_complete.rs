@@ -97,7 +97,9 @@ async fn authorize_test_mode(
 
     if let Ok(session) = CurrentSession::<AppAuthSchema>::from_request_parts(parts, state).await
         && let Ok(builder_id) = resolve_builder_id(&state.db, &session).await
-        && assert_product_owner(&state.db, builder_id, app_id).await.is_ok()
+        && assert_product_owner(&state.db, builder_id, app_id)
+            .await
+            .is_ok()
     {
         return Ok(());
     }
@@ -240,7 +242,12 @@ pub async fn handle_hosted_checkout_complete(
             }
         }
 
-        if let Some(tx_id) = req.transaction_id.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        if let Some(tx_id) = req
+            .transaction_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
             let _ = sqlx::query(
                 "UPDATE checkout_sessions SET status = 'PAID', license_key = $2, paid_at = NOW() WHERE id = $1 AND app_id = $3 AND status = 'PENDING'",
             )
