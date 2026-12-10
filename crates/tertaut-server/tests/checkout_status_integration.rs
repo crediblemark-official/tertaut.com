@@ -9,7 +9,8 @@ use tower::ServiceExt;
 use uuid::Uuid;
 
 async fn setup_app() -> Option<(axum::Router, sqlx::PgPool)> {
-    let cfg = Config::from_env();
+    let mut cfg = Config::from_env();
+    cfg.sandbox_mode = false;
     let Ok(db) = PgPoolOptions::new()
         .max_connections(5)
         .connect(&cfg.database_url)
@@ -150,6 +151,53 @@ async fn checkout_status_goes_from_pending_to_paid_with_license_key() {
     assert_eq!(paid["paymentStatus"], "PAID");
     assert_eq!(paid["licenseKey"], license_key.as_str());
     assert!(paid["paidAt"].is_string());
+
+    // Hosted /pay/?test=1 flow: complete with (transactionId, ticket) without x-tertaut-api-key.
+    let (s, s2) = call(
+        &app,
+        "POST",
+        "/v1/checkout/session",
+        Some(json!({ "appId": app_id, "customerEmail": email, "testMode": true })),
+        &[],
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "create session 2: {s2}");
+    let tx2 = s2["transactionId"].as_str().expect("tx2");
+    let ticket2 = s2["ticket"].as_str().expect("ticket2");
+
+    let (s, done2) = call(
+        &app,
+        "POST",
+        "/v1/checkout/complete",
+        Some(json!({
+            "appId": app_id,
+            "customerEmail": email,
+            "testMode": true,
+            "transactionId": tx2,
+            "ticket": ticket2
+        })),
+        &[],
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "complete via ticket: {done2}");
+    assert!(done2["licenseKey"].is_string());
+
+    // Replaying the same (transactionId, ticket) must be rejected.
+    let (s, _) = call(
+        &app,
+        "POST",
+        "/v1/checkout/complete",
+        Some(json!({
+            "appId": app_id,
+            "customerEmail": email,
+            "testMode": true,
+            "transactionId": tx2,
+            "ticket": ticket2
+        })),
+        &[],
+    )
+    .await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "replay ticket must be rejected");
 
     let _ = sqlx::query("DELETE FROM checkout_sessions WHERE app_id = $1")
         .bind(&app_id)

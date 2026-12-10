@@ -33,7 +33,11 @@ export async function processCheckoutSession(payload: Record<string, any>) {
     const completed = await apiJson<any>("/v1/checkout/complete", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        ...payload,
+        transactionId: session.transactionId,
+        ticket: session.ticket,
+      }),
     });
     return { redirectUrl: "", licenseKey: (completed.licenseKey || "") as string };
   }

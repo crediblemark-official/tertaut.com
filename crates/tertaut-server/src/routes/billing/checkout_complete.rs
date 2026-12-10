@@ -1,13 +1,21 @@
-use axum::{Json, extract::State, http::HeaderMap};
+use axum::{
+    Json,
+    extract::{FromRequestParts, State},
+    http::request::Parts,
+};
+use better_auth::integrations::axum::CurrentSession;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
 use super::checkout_quote::resolve_checkout_quote;
 use crate::{
+    auth::AppAuthSchema,
     error::AppError,
+    routes::products::ownership::{assert_product_owner, resolve_builder_id},
     services::{
         billing_connectors::{BillingProvider, constant_time_eq, process_provider_webhook},
+        checkout_sessions::verify_ticket,
         email::send_license_delivery_email,
         outbound_webhooks::dispatch_outbound_event,
     },
@@ -26,11 +34,82 @@ pub struct HostedCheckoutCompleteReq {
     custom_amount: Option<i64>,
     coupon_code: Option<String>,
     test_mode: Option<bool>,
+    transaction_id: Option<String>,
+    ticket: Option<String>,
+}
+
+async fn authorize_test_mode(
+    state: &AppState,
+    parts: &mut Parts,
+    app_id: &str,
+    transaction_id: Option<&str>,
+    ticket: Option<&str>,
+) -> Result<(), AppError> {
+    if let Some(provided_key) = parts
+        .headers
+        .get("x-tertaut-api-key")
+        .and_then(|v| v.to_str().ok())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        let expected_test_key: Option<String> =
+            sqlx::query_scalar("SELECT test_api_key FROM projects WHERE id = $1 LIMIT 1")
+                .bind(app_id)
+                .fetch_optional(&state.db)
+                .await?;
+        return match expected_test_key {
+            Some(expected)
+                if !expected.is_empty()
+                    && constant_time_eq(expected.as_bytes(), provided_key.as_bytes()) =>
+            {
+                Ok(())
+            }
+            _ => Err(AppError::Forbidden(
+                "test_api_key tidak valid untuk proyek ini".into(),
+            )),
+        };
+    }
+
+    if let (Some(tx_id), Some(tkt)) = (
+        transaction_id.map(str::trim).filter(|s| !s.is_empty()),
+        ticket.map(str::trim).filter(|s| !s.is_empty()),
+    ) {
+        let now = chrono::Utc::now().timestamp();
+        if !verify_ticket(&state.config.better_auth_secret, tx_id, tkt, now) {
+            return Err(AppError::Forbidden(
+                "ticket sesi checkout test tidak valid atau kedaluwarsa".into(),
+            ));
+        }
+        let valid_session: Option<String> = sqlx::query_scalar(
+            "SELECT id FROM checkout_sessions WHERE id = $1 AND app_id = $2 AND mode = 'sandbox' AND status = 'PENDING' LIMIT 1",
+        )
+        .bind(tx_id)
+        .bind(app_id)
+        .fetch_optional(&state.db)
+        .await?;
+        if valid_session.is_some() {
+            return Ok(());
+        }
+        return Err(AppError::Forbidden(
+            "sesi checkout test tidak ditemukan atau sudah selesai".into(),
+        ));
+    }
+
+    if let Ok(session) = CurrentSession::<AppAuthSchema>::from_request_parts(parts, state).await
+        && let Ok(builder_id) = resolve_builder_id(&state.db, &session).await
+        && assert_product_owner(&state.db, builder_id, app_id).await.is_ok()
+    {
+        return Ok(());
+    }
+
+    Err(AppError::Forbidden(
+        "x-tertaut-api-key (test_api_key), sesi pemilik proyek, atau ticket sesi checkout test wajib disertakan".into(),
+    ))
 }
 
 pub async fn handle_hosted_checkout_complete(
     State(state): State<AppState>,
-    headers: HeaderMap,
+    mut parts: Parts,
     Json(req): Json<HostedCheckoutCompleteReq>,
 ) -> Result<Json<Value>, AppError> {
     let app_id = req.app_id.trim();
@@ -47,32 +126,14 @@ pub async fn handle_hosted_checkout_complete(
                 "sandbox instant checkout dinonaktifkan di mode live".into(),
             ));
         }
-        let provided_key = headers
-            .get("x-tertaut-api-key")
-            .and_then(|v| v.to_str().ok())
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .ok_or_else(|| {
-                AppError::Forbidden(
-                    "x-tertaut-api-key (test_api_key) wajib diisi untuk testMode di mode live"
-                        .into(),
-                )
-            })?;
-        let expected_test_key: Option<String> =
-            sqlx::query_scalar("SELECT test_api_key FROM projects WHERE id = $1 LIMIT 1")
-                .bind(app_id)
-                .fetch_optional(&state.db)
-                .await?;
-        match expected_test_key {
-            Some(expected)
-                if !expected.is_empty()
-                    && constant_time_eq(expected.as_bytes(), provided_key.as_bytes()) => {}
-            _ => {
-                return Err(AppError::Forbidden(
-                    "test_api_key tidak valid untuk proyek ini".into(),
-                ));
-            }
-        }
+        authorize_test_mode(
+            &state,
+            &mut parts,
+            app_id,
+            req.transaction_id.as_deref(),
+            req.ticket.as_deref(),
+        )
+        .await?;
     }
 
     let quote = resolve_checkout_quote(
@@ -177,6 +238,17 @@ pub async fn handle_hosted_checkout_complete(
                 .execute(&state.db)
                 .await;
             }
+        }
+
+        if let Some(tx_id) = req.transaction_id.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            let _ = sqlx::query(
+                "UPDATE checkout_sessions SET status = 'PAID', license_key = $2, paid_at = NOW() WHERE id = $1 AND app_id = $3 AND status = 'PENDING'",
+            )
+            .bind(tx_id)
+            .bind(key)
+            .bind(app_id)
+            .execute(&state.db)
+            .await;
         }
 
         if let Some(cid) = quote.coupon_id.as_deref() {
