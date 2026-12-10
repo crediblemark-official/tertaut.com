@@ -57,6 +57,7 @@ const emit = defineEmits<{
               <option value="floating">floating</option>
               <option value="perpetual_fallback">perpetual_fallback</option>
               <option value="domain_bound">domain_bound</option>
+              <option value="server_bound">server_bound</option>
               <option value="hardware_feature">hardware_feature</option>
             </select>
           </div>

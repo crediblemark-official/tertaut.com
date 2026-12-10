@@ -66,7 +66,7 @@ impl PlanTier {
     }
 
     pub fn allows_floating(self) -> bool {
-        !matches!(self, PlanTier::Free | PlanTier::Starter)
+        true
     }
 
     pub fn allows_custom_domain(self) -> bool {
@@ -78,7 +78,7 @@ impl PlanTier {
     }
 
     pub fn allows_airgap(self) -> bool {
-        matches!(self, PlanTier::Scale | PlanTier::Enterprise)
+        true
     }
 }
 
@@ -260,8 +260,9 @@ mod tests {
         );
         assert_eq!(PlanTier::Free.max_active_activations(), Some(250));
         assert_eq!(PlanTier::Free.max_products(), Some(1));
-        assert!(!PlanTier::Free.allows_floating());
+        assert!(PlanTier::Free.allows_floating());
         assert!(PlanTier::IndiePro.allows_floating());
+        assert!(PlanTier::Free.allows_airgap());
         assert!(!PlanTier::IndiePro.allows_custom_domain());
         assert!(PlanTier::Scale.allows_custom_domain());
         assert!(PlanTier::Scale.allows_reseller_portal());

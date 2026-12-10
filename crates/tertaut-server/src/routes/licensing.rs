@@ -23,7 +23,7 @@ use crate::{
             sync_metering_batch,
         },
         outbound_webhooks::dispatch_outbound_event,
-        tier_guard::{enforce_feature_tier, resolve_app_owner_tier},
+        tier_guard::{check_activation_quota, enforce_feature_tier, resolve_app_owner_tier},
     },
     state::AppState,
 };
@@ -63,6 +63,9 @@ pub async fn handle_floating_heartbeat(
     if let Some(aid) = &app_id {
         let tier = resolve_app_owner_tier(&state.db, aid).await?;
         enforce_feature_tier(tier, "floating")?;
+        if req.lease_key.is_none() {
+            check_activation_quota(&state.db, aid, tier).await?;
+        }
     }
 
     let ip = resolve_client_ip(peer.map(|Extension(c)| c.0), &headers);

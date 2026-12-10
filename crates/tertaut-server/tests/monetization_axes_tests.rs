@@ -19,7 +19,9 @@ fn starter_tier_and_3_axis_limits() {
     assert_eq!(PlanTier::Starter.max_products(), Some(3));
     assert_eq!(PlanTier::Starter.included_distribution_gb(), 5);
     assert_eq!(PlanTier::Starter.mor_platform_fee_bps(), 150);
-    assert!(!PlanTier::Starter.allows_floating());
+    assert!(PlanTier::Free.allows_floating());
+    assert!(PlanTier::Starter.allows_floating());
+    assert!(PlanTier::Free.allows_airgap());
 
     assert_eq!(PlanTier::Free.included_distribution_gb(), 1);
     assert_eq!(PlanTier::Free.mor_platform_fee_bps(), 300);
