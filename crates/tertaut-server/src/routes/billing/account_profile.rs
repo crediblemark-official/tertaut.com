@@ -22,8 +22,46 @@ pub struct UpdateAccountProfileReq {
     pub invoice_footer: Option<String>,
     pub billing_address: Option<String>,
     pub tax_id: Option<String>,
+    pub logo_url: Option<String>,
+    pub brand_color: Option<String>,
+    pub checkout_success_url: Option<String>,
     pub notify_on_sale: Option<bool>,
     pub notify_on_webhook_fail: Option<bool>,
+}
+
+fn sanitize_optional_http_url(raw: Option<&str>, field: &str) -> Result<Option<String>, AppError> {
+    let Some(val) = raw else {
+        return Ok(None);
+    };
+    let trimmed = val.trim();
+    if trimmed.is_empty() {
+        return Ok(Some(String::new()));
+    }
+    if !(trimmed.starts_with("https://") || trimmed.starts_with("http://")) {
+        return Err(AppError::BadRequest(format!(
+            "{field} harus diawali https:// atau http://"
+        )));
+    }
+    Ok(Some(trimmed.to_string()))
+}
+
+fn sanitize_optional_hex_color(raw: Option<&str>) -> Result<Option<String>, AppError> {
+    let Some(val) = raw else {
+        return Ok(None);
+    };
+    let trimmed = val.trim();
+    if trimmed.is_empty() {
+        return Ok(Some(String::new()));
+    }
+    let valid = trimmed.len() == 7
+        && trimmed.starts_with('#')
+        && trimmed[1..].bytes().all(|b| b.is_ascii_hexdigit());
+    if !valid {
+        return Err(AppError::BadRequest(
+            "brandColor harus format hex #RRGGBB (contoh: #f59e0b)".into(),
+        ));
+    }
+    Ok(Some(trimmed.to_ascii_lowercase()))
 }
 
 #[derive(Deserialize)]
@@ -41,7 +79,9 @@ pub async fn handle_get_account_profile(
     let row = sqlx::query(
         r#"
         SELECT id, email, name, business_name, support_email, website_url,
-               invoice_footer, billing_address, tax_id, notify_on_sale, notify_on_webhook_fail
+               invoice_footer, billing_address, tax_id,
+               logo_url, brand_color, checkout_success_url,
+               notify_on_sale, notify_on_webhook_fail
         FROM builders
         WHERE id = $1
         LIMIT 1
@@ -66,6 +106,9 @@ pub async fn handle_get_account_profile(
             "invoiceFooter": r.get::<String, _>("invoice_footer"),
             "billingAddress": r.get::<String, _>("billing_address"),
             "taxId": r.get::<String, _>("tax_id"),
+            "logoUrl": r.get::<String, _>("logo_url"),
+            "brandColor": r.get::<String, _>("brand_color"),
+            "checkoutSuccessUrl": r.get::<String, _>("checkout_success_url"),
             "notifyOnSale": r.get::<bool, _>("notify_on_sale"),
             "notifyOnWebhookFail": r.get::<bool, _>("notify_on_webhook_fail"),
         }
@@ -78,6 +121,10 @@ pub async fn handle_update_account_profile(
     Json(req): Json<UpdateAccountProfileReq>,
 ) -> Result<Json<Value>, AppError> {
     let builder_id = resolve_builder_id(&state.db, &session).await?;
+    let clean_logo_url = sanitize_optional_http_url(req.logo_url.as_deref(), "logoUrl")?;
+    let clean_brand_color = sanitize_optional_hex_color(req.brand_color.as_deref())?;
+    let clean_success_url =
+        sanitize_optional_http_url(req.checkout_success_url.as_deref(), "checkoutSuccessUrl")?;
     let row = sqlx::query(
         r#"
         UPDATE builders
@@ -88,11 +135,16 @@ pub async fn handle_update_account_profile(
             invoice_footer = COALESCE($6, invoice_footer),
             billing_address = COALESCE($7, billing_address),
             tax_id = COALESCE($8, tax_id),
-            notify_on_sale = COALESCE($9, notify_on_sale),
-            notify_on_webhook_fail = COALESCE($10, notify_on_webhook_fail)
+            logo_url = COALESCE($9, logo_url),
+            brand_color = COALESCE($10, brand_color),
+            checkout_success_url = COALESCE($11, checkout_success_url),
+            notify_on_sale = COALESCE($12, notify_on_sale),
+            notify_on_webhook_fail = COALESCE($13, notify_on_webhook_fail)
         WHERE id = $1
         RETURNING id, email, name, business_name, support_email, website_url,
-                  invoice_footer, billing_address, tax_id, notify_on_sale, notify_on_webhook_fail
+                  invoice_footer, billing_address, tax_id,
+                  logo_url, brand_color, checkout_success_url,
+                  notify_on_sale, notify_on_webhook_fail
         "#,
     )
     .bind(builder_id)
@@ -103,6 +155,9 @@ pub async fn handle_update_account_profile(
     .bind(req.invoice_footer.as_deref().map(str::trim))
     .bind(req.billing_address.as_deref().map(str::trim))
     .bind(req.tax_id.as_deref().map(str::trim))
+    .bind(clean_logo_url)
+    .bind(clean_brand_color)
+    .bind(clean_success_url)
     .bind(req.notify_on_sale)
     .bind(req.notify_on_webhook_fail)
     .fetch_optional(&state.db)
@@ -121,6 +176,9 @@ pub async fn handle_update_account_profile(
             "invoiceFooter": row.get::<String, _>("invoice_footer"),
             "billingAddress": row.get::<String, _>("billing_address"),
             "taxId": row.get::<String, _>("tax_id"),
+            "logoUrl": row.get::<String, _>("logo_url"),
+            "brandColor": row.get::<String, _>("brand_color"),
+            "checkoutSuccessUrl": row.get::<String, _>("checkout_success_url"),
             "notifyOnSale": row.get::<bool, _>("notify_on_sale"),
             "notifyOnWebhookFail": row.get::<bool, _>("notify_on_webhook_fail"),
         }

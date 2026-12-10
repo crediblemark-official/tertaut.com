@@ -15,6 +15,9 @@ const websiteUrl = ref("");
 const invoiceFooter = ref("");
 const billingAddress = ref("");
 const taxId = ref("");
+const logoUrl = ref("");
+const brandColor = ref("");
+const checkoutSuccessUrl = ref("");
 const notifyOnSale = ref(true);
 const notifyOnWebhookFail = ref(true);
 
@@ -30,6 +33,9 @@ async function loadProfile() {
     invoiceFooter.value = p.invoiceFooter || "";
     billingAddress.value = p.billingAddress || "";
     taxId.value = p.taxId || "";
+    logoUrl.value = p.logoUrl || "";
+    brandColor.value = p.brandColor || "";
+    checkoutSuccessUrl.value = p.checkoutSuccessUrl || "";
     notifyOnSale.value = p.notifyOnSale ?? true;
     notifyOnWebhookFail.value = p.notifyOnWebhookFail ?? true;
   } catch {
@@ -54,6 +60,9 @@ async function saveProfile() {
         invoiceFooter: invoiceFooter.value,
         billingAddress: billingAddress.value,
         taxId: taxId.value,
+        logoUrl: logoUrl.value,
+        brandColor: brandColor.value,
+        checkoutSuccessUrl: checkoutSuccessUrl.value,
         notifyOnSale: notifyOnSale.value,
         notifyOnWebhookFail: notifyOnWebhookFail.value,
       }),
@@ -121,7 +130,29 @@ onMounted(loadProfile);
         label="Alamat Penagihan (Opsional)"
         placeholder="Jl. Sudirman No. 1, Jakarta"
       />
+      <AppInput
+        id="prof-logo"
+        v-model="logoUrl"
+        label="Logo URL (Tampil di /pay/)"
+        placeholder="https://studio.id/logo.png"
+        mono
+      />
+      <AppInput
+        id="prof-color"
+        v-model="brandColor"
+        label="Warna Brand Hex (Opsional)"
+        placeholder="#0f172a"
+        mono
+      />
     </div>
+
+    <AppInput
+      id="prof-success-url"
+      v-model="checkoutSuccessUrl"
+      label="URL Redirect Setelah Bayar (Kosongkan untuk /portal/)"
+      placeholder="https://studio.id/terima-kasih"
+      mono
+    />
 
     <AppInput
       id="prof-footer"

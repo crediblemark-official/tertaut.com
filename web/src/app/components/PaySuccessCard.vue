@@ -5,6 +5,8 @@ defineProps<{
   issuedKey: string;
   email: string;
   copied: boolean;
+  successUrl?: string;
+  businessName?: string;
 }>();
 
 const emit = defineEmits<{
@@ -27,5 +29,12 @@ const emit = defineEmits<{
       Kunci lisensi dikirim ke <strong>{{ email }}</strong
       >. Kelola perangkat di <a href="/portal/" class="font-semibold underline">Customer Portal</a>.
     </p>
+    <a
+      v-if="successUrl"
+      :href="successUrl"
+      class="mt-3 inline-flex items-center font-mono text-xs font-bold text-emerald-950 underline"
+    >
+      Kembali ke {{ businessName || "Aplikasi" }} →
+    </a>
   </div>
 </template>

@@ -156,6 +156,15 @@ pub async fn handle_create_checkout_session(
         let provider: String = conn.get("provider");
         let api_key: String = conn.get("api_key");
         let base_url = state.config.better_auth_url.trim_end_matches('/');
+        let custom_success: Option<String> =
+            sqlx::query_scalar("SELECT checkout_success_url FROM builders WHERE id = $1 LIMIT 1")
+                .bind(quote.builder_id)
+                .fetch_optional(&state.db)
+                .await?
+                .flatten()
+                .map(|s: String| s.trim().to_string())
+                .filter(|s| s.starts_with("https://") || s.starts_with("http://"));
+        let success_redirect = custom_success.unwrap_or_else(|| format!("{base_url}/portal/"));
 
         if provider == "xendit" {
             let ext_id = format!("trt_{}", Uuid::now_v7());
@@ -169,7 +178,7 @@ pub async fn handle_create_checkout_session(
                     "payer_email": email,
                     "description": format!("Lisensi {description} ({app_id})"),
                     "currency": quote.currency,
-                    "success_redirect_url": format!("{base_url}/portal/"),
+                    "success_redirect_url": success_redirect,
                 }))
                 .send()
                 .await
@@ -215,7 +224,7 @@ pub async fn handle_create_checkout_session(
                     "email": email,
                     "amount": amount_to_charge,
                     "description": format!("Lisensi {description} ({app_id})"),
-                    "redirectUrl": format!("{base_url}/portal/"),
+                    "redirectUrl": success_redirect,
                 }))
                 .send()
                 .await
@@ -264,7 +273,7 @@ pub async fn handle_create_checkout_session(
                 ),
                 ("line_items[0][price_data][unit_amount]", unit_amount),
                 ("line_items[0][quantity]", "1".to_string()),
-                ("success_url", format!("{base_url}/portal/")),
+                ("success_url", success_redirect),
                 ("cancel_url", format!("{base_url}/pay/?app={app_id}")),
             ];
             let resp = state

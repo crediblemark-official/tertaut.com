@@ -26,6 +26,9 @@ export interface CheckoutProductMeta {
     supportEmail?: string;
     websiteUrl?: string;
     invoiceFooter?: string;
+    logoUrl?: string;
+    brandColor?: string;
+    checkoutSuccessUrl?: string;
   } | null;
 }
 
@@ -76,4 +79,34 @@ export function parsePayQueryParams(search: string) {
     priceId: qPrice,
     isTestMode: qTest === "1" || qTest === "true" || qTest === "test",
   };
+}
+
+export function resolveCheckoutBranding(product: CheckoutProductMeta | null) {
+  const b = product?.vendorBranding || null;
+  const brandName = b?.businessName?.trim() || "";
+  const brandLogo = b?.logoUrl?.trim() || "";
+  const rawColor = b?.brandColor?.trim() || "";
+  const brandColor = /^#[0-9a-fA-F]{6}$/.test(rawColor) ? rawColor : "";
+  let primaryBtnStyle: Record<string, string> | undefined;
+  if (brandColor) {
+    const r = parseInt(brandColor.slice(1, 3), 16);
+    const g = parseInt(brandColor.slice(3, 5), 16);
+    const bl = parseInt(brandColor.slice(5, 7), 16);
+    const yiq = (r * 299 + g * 587 + bl * 114) / 1000;
+    primaryBtnStyle = { backgroundColor: brandColor, color: yiq >= 150 ? "#0f172a" : "#ffffff" };
+  }
+  return { branding: b, brandName, brandLogo, brandColor, primaryBtnStyle };
+}
+
+export function syncCheckoutDocumentMeta(
+  product: CheckoutProductMeta | null,
+  brandName: string,
+  brandLogo: string
+) {
+  if (typeof document === "undefined" || !product) return;
+  document.title = `Checkout — ${brandName || product.name}`;
+  if (brandLogo) {
+    const link = document.getElementById("checkout-favicon") as HTMLLinkElement | null;
+    if (link) link.href = brandLogo;
+  }
 }

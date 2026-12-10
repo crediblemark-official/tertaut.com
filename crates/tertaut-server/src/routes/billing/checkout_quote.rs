@@ -276,7 +276,7 @@ pub async fn handle_get_checkout_product(
     let prices: Vec<Value> = price_rows.iter().map(serialize_price_row).collect();
 
     let branding_row = sqlx::query(
-        "SELECT business_name, support_email, website_url, invoice_footer FROM builders WHERE id = $1 LIMIT 1",
+        "SELECT business_name, support_email, website_url, invoice_footer, logo_url, brand_color, checkout_success_url FROM builders WHERE id = $1 LIMIT 1",
     )
     .bind(builder_id)
     .fetch_optional(&state.db)
@@ -288,6 +288,9 @@ pub async fn handle_get_checkout_product(
             "supportEmail": b.get::<String, _>("support_email"),
             "websiteUrl": b.get::<String, _>("website_url"),
             "invoiceFooter": b.get::<String, _>("invoice_footer"),
+            "logoUrl": b.get::<String, _>("logo_url"),
+            "brandColor": b.get::<String, _>("brand_color"),
+            "checkoutSuccessUrl": b.get::<String, _>("checkout_success_url"),
         })
     });
 
