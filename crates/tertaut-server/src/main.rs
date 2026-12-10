@@ -8,21 +8,22 @@ use std::{
 use axum::{
     Json,
     extract::{ConnectInfo, Request},
-    http::{HeaderName, HeaderValue, Method, StatusCode, header},
+    http::{HeaderName, HeaderValue, StatusCode},
     middleware::{self, Next},
     response::{IntoResponse, Response},
 };
 use serde_json::json;
 use sqlx::postgres::PgPoolOptions;
 use tertaut_server::{
-    auth::init_auth, config::Config, host_routing::host_routing_middleware, routes::build_router,
-    security::resolve_client_ip, state::AppState,
+    auth::init_auth,
+    config::Config,
+    cors::{CorsConfig, cors_middleware},
+    host_routing::host_routing_middleware,
+    routes::build_router,
+    security::resolve_client_ip,
+    state::AppState,
 };
-use tower_http::{
-    compression::CompressionLayer,
-    cors::{AllowOrigin, CorsLayer},
-    trace::TraceLayer,
-};
+use tower_http::{compression::CompressionLayer, trace::TraceLayer};
 use tracing::Instrument;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 use uuid::Uuid;
@@ -170,48 +171,6 @@ async fn shutdown_signal() {
     tracing::info!("shutdown signal received; draining in-flight requests");
 }
 
-fn build_cors_layer(cfg: &Config) -> CorsLayer {
-    let allowed = cfg.cors_allowed_origins.clone();
-    let is_prod = cfg.is_production;
-
-    CorsLayer::new()
-        .allow_origin(AllowOrigin::predicate(move |origin: &HeaderValue, _| {
-            let Ok(origin_str) = origin.to_str() else {
-                return false;
-            };
-            let normalized = origin_str.trim_end_matches('/');
-            if allowed.iter().any(|o| o.eq_ignore_ascii_case(normalized)) {
-                return true;
-            }
-            if !is_prod
-                && (normalized.starts_with("http://localhost:")
-                    || normalized.starts_with("http://127.0.0.1:")
-                    || normalized == "http://localhost"
-                    || normalized == "http://127.0.0.1")
-            {
-                return true;
-            }
-            false
-        }))
-        .allow_methods([
-            Method::GET,
-            Method::POST,
-            Method::PUT,
-            Method::PATCH,
-            Method::DELETE,
-            Method::OPTIONS,
-        ])
-        .allow_headers([
-            header::AUTHORIZATION,
-            header::CONTENT_TYPE,
-            header::ACCEPT,
-            HeaderName::from_static("x-request-id"),
-            HeaderName::from_static("x-tertaut-license-key"),
-            HeaderName::from_static("x-tertaut-signature"),
-        ])
-        .allow_credentials(true)
-}
-
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let cfg = Config::from_env();
@@ -252,6 +211,11 @@ async fn main() -> anyhow::Result<()> {
         cfg.platform_xendit_secret_key.clone(),
     ));
 
+    let cors_cfg = CorsConfig {
+        allowed_origins: Arc::new(cfg.cors_allowed_origins.clone()),
+        is_production: cfg.is_production,
+    };
+
     let limiter = RateLimiter::default();
     let app = build_router(state)
         .layer(CompressionLayer::new())
@@ -266,7 +230,7 @@ async fn main() -> anyhow::Result<()> {
         ))
         .layer(middleware::from_fn(host_routing_middleware))
         .layer(middleware::from_fn(request_id_middleware))
-        .layer(build_cors_layer(&cfg));
+        .layer(middleware::from_fn_with_state(cors_cfg, cors_middleware));
 
     let addr = SocketAddr::from(([0, 0, 0, 0], cfg.port));
     tracing::info!(

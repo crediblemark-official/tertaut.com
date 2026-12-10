@@ -1,5 +1,6 @@
 pub mod auth;
 pub mod config;
+pub mod cors;
 pub mod error;
 pub mod host_routing;
 pub mod routes;
