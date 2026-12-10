@@ -6,6 +6,7 @@ import AppBadge from "./common/AppBadge.vue";
 import AppButton from "./common/AppButton.vue";
 import AppInput from "./common/AppInput.vue";
 import PayCouponField from "./PayCouponField.vue";
+import PayPlanSelector from "./PayPlanSelector.vue";
 import PaySuccessCard from "./PaySuccessCard.vue";
 
 const {
@@ -106,61 +107,14 @@ const brandMeta = useCheckoutBranding(product);
             secara instan.
           </div>
 
-          <div v-if="product?.prices?.length" class="space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="font-semibold text-slate-800">Pilih Paket</span>
-              <div class="inline-flex overflow-hidden border-2 border-slate-950">
-                <button
-                  v-for="cur in ['IDR', 'USD'] as const"
-                  :key="cur"
-                  type="button"
-                  @click="currency = cur"
-                  :class="[
-                    currency === cur
-                      ? 'bg-amber-400 font-bold text-slate-950'
-                      : 'bg-surface text-slate-600',
-                    cur === 'USD' ? 'border-l-2 border-slate-950' : '',
-                  ]"
-                  class="min-h-[44px] px-3 font-mono text-xs sm:min-h-[36px]"
-                >
-                  {{ cur }}
-                </button>
-              </div>
-            </div>
-
-            <div class="divide-y-2 divide-slate-950 border-2 border-slate-950">
-              <button
-                v-for="p in product.prices"
-                :key="p.id"
-                type="button"
-                @click="selectedPriceId = p.id"
-                class="flex min-h-[48px] w-full items-center justify-between p-3.5 text-left transition"
-                :class="
-                  selectedPriceId === p.id
-                    ? 'bg-amber-50/70 font-medium'
-                    : 'bg-surface hover:bg-slate-50'
-                "
-              >
-                <div>
-                  <div class="font-bold text-slate-950">{{ p.name }}</div>
-                  <div class="mt-0.5 font-mono text-[11px] text-slate-600">
-                    {{ p.maxSeats }} perangkat · {{ p.licenseType }}
-                    <span v-if="p.creditsGrant"> · +{{ p.creditsGrant }} kredit</span>
-                  </div>
-                </div>
-                <div class="font-mono font-bold text-slate-950">
-                  {{
-                    p.pricingModel === "pwyw"
-                      ? "PWYW"
-                      : formatCurrency(
-                          currency === "USD" ? p.amountUsdCents : p.amountIdr,
-                          currency
-                        )
-                  }}
-                </div>
-              </button>
-            </div>
-          </div>
+          <PayPlanSelector
+            v-if="product?.prices?.length"
+            :prices="product.prices"
+            :selectedPriceId="selectedPriceId"
+            :currency="currency"
+            @update:selectedPriceId="(v) => (selectedPriceId = v)"
+            @update:currency="(v) => (currency = v)"
+          />
 
           <AppInput
             v-if="selectedPlan?.pricingModel === 'pwyw'"
