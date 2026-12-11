@@ -57,9 +57,9 @@ const {
   <section class="divide-y divide-slate-950 bg-surface">
     <div
       :class="viewMode === 'test' ? 'bg-amber-50' : 'bg-slate-50'"
-      class="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 transition-colors duration-150 lg:px-6"
+      class="flex flex-nowrap items-center justify-between gap-3 overflow-x-auto whitespace-nowrap px-4 py-2.5 transition-colors duration-150 lg:px-6"
     >
-      <div class="flex flex-wrap items-center gap-3">
+      <div class="flex shrink-0 items-center gap-3">
         <span class="font-mono text-xs font-extrabold text-slate-950">{{ appId }}</span>
         <span
           class="border border-slate-950 px-2 py-0.5 font-mono text-[10px] font-extrabold uppercase"
@@ -71,7 +71,7 @@ const {
         </span>
       </div>
 
-      <div class="flex flex-wrap items-center gap-3">
+      <div class="flex shrink-0 items-center gap-3">
         <a
           :href="
             viewMode === 'test'

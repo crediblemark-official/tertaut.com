@@ -81,15 +81,19 @@ async function deleteConnector(provider: string) {
 <template>
   <div class="bg-surface">
     <div
-      class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-950 bg-slate-50 px-4 py-2.5 lg:px-5"
+      class="flex flex-nowrap items-center justify-between gap-2 overflow-x-auto whitespace-nowrap border-b border-slate-950 bg-slate-50 px-4 py-2 lg:px-5"
     >
-      <div class="flex items-center gap-2.5">
-        <h2 class="font-mono text-xs font-extrabold uppercase text-slate-950">
+      <div class="flex min-w-0 items-center gap-2.5">
+        <h2 class="truncate font-mono text-xs font-extrabold uppercase text-slate-950">
           Konektor Aktif ({{ connectors.length }})
         </h2>
-        <AppBadge tone="warning">{{ t("gateways.badgeLocalGlobal") }}</AppBadge>
+        <AppBadge tone="warning" class="hidden shrink-0 sm:inline-flex">{{
+          t("gateways.badgeLocalGlobal")
+        }}</AppBadge>
       </div>
-      <AppButton size="sm" variant="accent" @click="showModal = true">+ Tambah Konektor</AppButton>
+      <AppButton size="sm" variant="accent" class="shrink-0" @click="showModal = true"
+        >+ Tambah Konektor</AppButton
+      >
     </div>
 
     <div class="space-y-4 p-4 lg:p-6">

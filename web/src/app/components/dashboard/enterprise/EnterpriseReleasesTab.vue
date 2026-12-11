@@ -76,14 +76,14 @@ async function deleteRelease(id: string) {
 <template>
   <div class="bg-surface">
     <div
-      class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-950 bg-slate-50 px-4 py-2.5 lg:px-5"
+      class="flex flex-nowrap items-center justify-between gap-2 overflow-x-auto whitespace-nowrap border-b border-slate-950 bg-slate-50 px-4 py-2 lg:px-5"
     >
-      <div class="flex items-center gap-2.5">
+      <div class="flex shrink-0 items-center gap-2.5">
         <h3 class="font-mono text-xs font-extrabold uppercase text-slate-950">
           Daftar Rilis ({{ releases.length }})
         </h3>
       </div>
-      <div class="flex items-center gap-2">
+      <div class="flex shrink-0 items-center gap-2">
         <AppButton
           variant="secondary"
           size="sm"

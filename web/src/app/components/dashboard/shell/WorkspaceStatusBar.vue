@@ -30,23 +30,33 @@ const handleLabel = computed(() => {
 </script>
 
 <template>
-  <div class="flex flex-wrap items-center justify-between gap-3 bg-surface px-4 py-2.5 lg:px-6">
-    <div class="flex flex-wrap items-center gap-2.5">
-      <span class="inline-flex items-center gap-2 font-mono text-xs font-extrabold text-slate-950">
+  <div class="flex items-center justify-between gap-3 bg-surface px-4 py-2.5 lg:px-6">
+    <div
+      class="flex min-w-0 flex-1 flex-nowrap items-center gap-2.5 overflow-x-auto whitespace-nowrap"
+    >
+      <span
+        class="inline-flex shrink-0 items-center gap-2 font-mono text-xs font-extrabold text-slate-950"
+      >
         <span
-          class="h-2.5 w-2.5 border border-slate-950"
+          class="h-2.5 w-2.5 shrink-0 border border-slate-950"
           :class="engineHealth?.ok ? 'bg-emerald-500' : 'bg-slate-400'"
         ></span>
         <span>{{ handleLabel }}</span>
       </span>
       <span
-        class="border-2 border-slate-950 bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-950"
+        class="shrink-0 border-2 border-slate-950 bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-950"
       >
         {{ engineHealth?.ok ? `Rust Engine v${engineHealth.version || "3"}` : "Memeriksa..." }}
       </span>
-      <AppBadge v-if="productEnvMode === 'test'" tone="warning">mode test</AppBadge>
-      <AppBadge v-else-if="productEnvMode === 'live'" tone="success">mode live</AppBadge>
-      <AppBadge v-else-if="engineHealth?.sandboxMode" tone="warning">sandbox server</AppBadge>
+      <AppBadge v-if="productEnvMode === 'test'" tone="warning" class="shrink-0"
+        >mode test</AppBadge
+      >
+      <AppBadge v-else-if="productEnvMode === 'live'" tone="success" class="shrink-0"
+        >mode live</AppBadge
+      >
+      <AppBadge v-else-if="engineHealth?.sandboxMode" tone="warning" class="shrink-0"
+        >sandbox server</AppBadge
+      >
     </div>
 
     <div class="hidden items-center gap-2 text-xs font-bold sm:flex">

@@ -69,15 +69,17 @@ async function deleteCoupon(couponId: string) {
 <template>
   <div class="bg-surface">
     <div
-      class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-950 bg-slate-50 px-4 py-2.5 lg:px-5"
+      class="flex flex-nowrap items-center justify-between gap-2 overflow-x-auto whitespace-nowrap border-b border-slate-950 bg-slate-50 px-4 py-2 lg:px-5"
     >
-      <div class="flex items-center gap-2.5">
-        <h3 class="font-mono text-xs font-extrabold uppercase text-slate-950">
+      <div class="flex min-w-0 items-center gap-2.5">
+        <h3 class="truncate font-mono text-xs font-extrabold uppercase text-slate-950">
           Kupon Aktif ({{ coupons.length }})
         </h3>
-        <AppBadge tone="success">PROMO / PPP</AppBadge>
+        <AppBadge tone="success" class="hidden shrink-0 sm:inline-flex">PROMO / PPP</AppBadge>
       </div>
-      <AppButton size="sm" variant="accent" @click="showModal = true">+ Buat Kupon</AppButton>
+      <AppButton size="sm" variant="accent" class="shrink-0" @click="showModal = true"
+        >+ Buat Kupon</AppButton
+      >
     </div>
 
     <div class="overflow-x-auto">

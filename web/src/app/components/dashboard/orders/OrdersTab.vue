@@ -4,6 +4,7 @@ import { useI18n } from "../../../composables/useI18n";
 import { copyText } from "../../../lib/api";
 import AppIcon from "../../AppIcon.vue";
 import AppBadge from "../../common/AppBadge.vue";
+import ProductSubTabBar from "../shell/ProductSubTabBar.vue";
 
 const { t } = useI18n();
 
@@ -75,35 +76,30 @@ async function copyOrderKey(key: string) {
 
 <template>
   <div class="bg-surface">
-    <div class="border-b border-slate-950 bg-slate-50 lg:flex lg:items-stretch lg:justify-between">
-      <div class="flex flex-wrap items-center gap-3 px-4 py-2 lg:px-5">
-        <span class="font-mono text-xs font-extrabold text-slate-950">
-          {{ licenses.length }} {{ t("orders.licensesCount") }}
-        </span>
-        <AppBadge tone="success">
-          {{ licenses.filter((l) => l.status === "ACTIVE").length }} {{ t("orders.activeCount") }}
-        </AppBadge>
-        <div class="inline-flex items-center border-2 border-slate-950 bg-surface p-0.5">
-          <button
-            v-for="m in [
-              { id: 'all', label: t('orders.modeAll'), icon: 'layers' },
-              { id: 'live', label: t('orders.modeLive'), icon: 'zap' },
-              { id: 'test', label: t('orders.modeTest'), icon: 'terminal' },
-            ] as const"
-            :key="m.id"
-            type="button"
-            @click="modeFilter = m.id"
-            :class="
-              modeFilter === m.id
-                ? 'bg-amber-400 font-extrabold text-slate-950'
-                : 'font-semibold text-slate-600 hover:text-slate-950'
-            "
-            class="inline-flex min-h-[36px] items-center gap-1.5 px-2.5 font-mono text-[11px] uppercase transition-colors sm:min-h-[30px]"
-          >
-            <AppIcon :name="m.icon" :size="13" />
-            <span>{{ m.label }}</span>
-          </button>
+    <div
+      class="border-b-2 border-slate-950 bg-slate-100 lg:flex lg:items-stretch lg:justify-between"
+    >
+      <div class="flex min-w-0 flex-1 items-stretch overflow-x-auto bg-slate-100">
+        <div
+          class="flex shrink-0 items-center gap-2.5 border-r border-slate-300 px-4 py-2 whitespace-nowrap lg:px-5"
+        >
+          <span class="font-mono text-xs font-extrabold text-slate-950">
+            {{ licenses.length }} {{ t("orders.licensesCount") }}
+          </span>
+          <AppBadge tone="success" class="shrink-0">
+            {{ licenses.filter((l) => l.status === "ACTIVE").length }} {{ t("orders.activeCount") }}
+          </AppBadge>
         </div>
+        <ProductSubTabBar
+          inline
+          :tabs="[
+            { id: 'all', label: t('orders.modeAll'), icon: 'layers' },
+            { id: 'live', label: t('orders.modeLive'), icon: 'zap' },
+            { id: 'test', label: t('orders.modeTest'), icon: 'terminal' },
+          ]"
+          :activeId="modeFilter"
+          @select="(id) => (modeFilter = id as 'all' | 'live' | 'test')"
+        />
       </div>
 
       <div

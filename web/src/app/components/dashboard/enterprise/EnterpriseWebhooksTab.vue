@@ -86,13 +86,17 @@ async function deleteWebhook(id: string) {
 
 <template>
   <div class="divide-y-2 divide-slate-950 bg-surface">
-    <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-50 px-4 py-2.5 lg:px-5">
-      <div class="flex items-center gap-2.5">
-        <h3 class="font-mono text-xs font-extrabold uppercase text-slate-950">
+    <div
+      class="flex flex-nowrap items-center justify-between gap-2 overflow-x-auto whitespace-nowrap bg-slate-50 px-4 py-2 lg:px-5"
+    >
+      <div class="flex min-w-0 items-center gap-2.5">
+        <h3 class="truncate font-mono text-xs font-extrabold uppercase text-slate-950">
           Endpoints Terdaftar ({{ webhooks.length }})
         </h3>
       </div>
-      <AppButton size="sm" variant="accent" @click="showModal = true">+ Tambah Kait Web</AppButton>
+      <AppButton size="sm" variant="accent" class="shrink-0" @click="showModal = true"
+        >+ Tambah Kait Web</AppButton
+      >
     </div>
 
     <div v-if="createdWhSecret" class="bg-amber-50 px-4 py-3 font-mono text-xs lg:px-6">

@@ -67,12 +67,12 @@ const emit = defineEmits<{
     <!-- Full-Width Toolbar + Tables -->
     <div class="bg-surface">
       <div
-        class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-950 bg-slate-50 px-4 py-2.5 lg:px-6"
+        class="flex flex-nowrap items-center justify-between gap-2 overflow-x-auto whitespace-nowrap border-b border-slate-950 bg-slate-50 px-4 py-2 lg:px-6"
       >
-        <span class="font-mono text-xs font-extrabold uppercase text-slate-950">
+        <span class="truncate font-mono text-xs font-extrabold uppercase text-slate-950">
           {{ t("payout.ledgerTitle") }} ({{ (ledgerEntries || []).length }})
         </span>
-        <AppButton size="sm" variant="accent" @click="showModal = true"
+        <AppButton size="sm" variant="accent" class="shrink-0" @click="showModal = true"
           >+ {{ t("payout.requestBtn") }}</AppButton
         >
       </div>

@@ -74,17 +74,17 @@ function formatGb(bytes?: number): string {
   <div class="divide-y-2 divide-slate-950 bg-slate-100/60">
     <!-- Account Status Strip -->
     <div
-      class="flex flex-wrap items-center justify-between gap-3 bg-slate-950 px-4 py-3 text-white lg:px-6"
+      class="flex flex-nowrap items-center justify-between gap-3 overflow-x-auto whitespace-nowrap bg-slate-950 px-4 py-2.5 text-white lg:px-6"
     >
-      <div class="flex flex-wrap items-center gap-2.5 text-xs">
+      <div class="flex shrink-0 items-center gap-2.5 text-xs">
         <span class="font-mono font-bold text-amber-300">
           {{ userEmail || "Vendor Workspace" }}
         </span>
-        <AppBadge :tone="emailVerified ? 'success' : 'warning'">
+        <AppBadge :tone="emailVerified ? 'success' : 'warning'" class="shrink-0">
           {{ emailVerified ? t("billing.verified") : t("billing.unverified") }}
         </AppBadge>
       </div>
-      <AppBadge v-if="props.accountPlan?.sandboxMode" tone="info"
+      <AppBadge v-if="props.accountPlan?.sandboxMode" tone="info" class="shrink-0"
         >SANDBOX PLAN SWITCH AKTIF</AppBadge
       >
     </div>
