@@ -72,7 +72,7 @@ const {
           ? 'lg:grid lg:grid-cols-[1.6fr_1fr]'
           : 'lg:flex lg:items-stretch lg:justify-between'
       "
-      class="border-b border-slate-950 bg-slate-50"
+      class="border-b-2 border-slate-950 bg-slate-100"
     >
       <div :class="selectedLicense ? 'lg:border-r-2 lg:border-slate-950' : ''">
         <slot name="tabs" />
@@ -157,7 +157,7 @@ const {
                       type="button"
                       aria-label="Salin kunci"
                       @click.stop="copyText(l.licenseKey, `Kunci ${l.licenseKey} disalin`)"
-                      class="inline-flex min-h-[28px] min-w-[28px] items-center justify-center rounded-none text-slate-500 hover:bg-slate-200 hover:text-slate-950"
+                      class="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-none text-slate-500 hover:bg-slate-200 hover:text-slate-950 sm:min-h-[28px] sm:min-w-[28px]"
                     >
                       <AppIcon name="copy" :size="12" />
                     </button>

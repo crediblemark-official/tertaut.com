@@ -30,9 +30,14 @@ export async function executeCheckout(
     );
   }
 
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (executor.apiKey && executor.apiKey !== "tt_test_client") {
+    headers["x-tertaut-api-key"] = executor.apiKey;
+  }
+
   const data = await executor.requestJson<CheckoutResult>("/v1/checkout/session", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers,
     body: JSON.stringify({
       appId: executor.appId || options.appSlug || options.slug,
       customerEmail: options.customerEmail || options.buyerEmail,
@@ -43,6 +48,7 @@ export async function executeCheckout(
       couponCode: options.couponCode,
       paymentMethod: options.preferredPaymentChannel || options.paymentGateway,
       overrideAmountCents: (options as any).overrideAmountCents,
+      testMode: options.testMode,
     }),
   });
 
@@ -55,12 +61,16 @@ export async function executeCheckout(
 }
 
 export async function getPaymentStatus(
-  _executor: RequestExecutor,
-  _transactionId: string,
-  _ticket?: string
+  executor: RequestExecutor,
+  transactionId: string,
+  ticket?: string
 ): Promise<CheckoutStatusResult> {
-  throw new Error(
-    "[Tertaut SDK] getPaymentStatus (/api/v1/checkout/status) is not available in Tertaut v3. Use hosted checkout redirect or webhooks."
+  if (!transactionId || !transactionId.trim()) {
+    throw new Error("[Tertaut SDK] transactionId is required for getPaymentStatus.");
+  }
+  const qs = ticket && ticket.trim() ? `?ticket=${encodeURIComponent(ticket.trim())}` : "";
+  return executor.requestJson<CheckoutStatusResult>(
+    `/v1/checkout/status/${encodeURIComponent(transactionId.trim())}${qs}`
   );
 }
 

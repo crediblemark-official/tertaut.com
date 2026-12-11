@@ -118,14 +118,14 @@ function onCancelRotate() {
             {{ viewMode === "test" ? "TERTAUT_API_KEY · TEST" : "TERTAUT_API_KEY · LIVE" }}
           </AppBadge>
         </div>
-        <div class="flex flex-wrap items-center gap-2">
+        <div class="min-w-0 flex-wrap items-center gap-2 sm:flex">
           <code
             :class="
               activeRevealedKey
                 ? 'border-amber-300 bg-amber-50 font-bold'
                 : 'border-slate-950 bg-slate-100'
             "
-            class="border px-2.5 py-1 font-mono text-xs text-slate-900"
+            class="min-w-0 max-w-full break-all border px-2.5 py-1 font-mono text-xs text-slate-900"
           >
             {{ displayApiKey }}
           </code>

@@ -10,6 +10,7 @@ use sqlx::Row;
 
 use super::ownership::{
     assert_license_owner, assert_product_owner, resolve_builder_id, resolve_builder_id_from_user,
+    resolve_workspace_access,
 };
 use crate::{
     auth::AppAuthSchema,
@@ -58,7 +59,13 @@ pub async fn handle_issue_license(
     State(state): State<AppState>,
     Json(req): Json<IssueLicenseRequest>,
 ) -> Result<Json<Value>, AppError> {
-    let builder_id = resolve_builder_id(&state.db, &session).await?;
+    let access = resolve_workspace_access(&state.db, &session).await?;
+    if !access.role.can_manage_dev() {
+        return Err(AppError::Forbidden(
+            "penerbitan lisensi memerlukan peran owner, admin, atau developer".into(),
+        ));
+    }
+    let builder_id = access.builder_id;
     assert_product_owner(&state.db, builder_id, &req.app_id).await?;
     let app_id = req.app_id.clone();
     let license = issue_license(&state.db, req).await?;
@@ -187,7 +194,13 @@ pub async fn handle_update_license(
     Path(license_id): Path<String>,
     Json(req): Json<UpdateLicenseRequest>,
 ) -> Result<Json<Value>, AppError> {
-    let builder_id = resolve_builder_id(&state.db, &session).await?;
+    let access = resolve_workspace_access(&state.db, &session).await?;
+    if !access.role.can_manage_dev() {
+        return Err(AppError::Forbidden(
+            "pembaruan lisensi memerlukan peran owner, admin, atau developer".into(),
+        ));
+    }
+    let builder_id = access.builder_id;
     assert_license_owner(&state.db, builder_id, &license_id).await?;
     let updated = update_license(&state.db, &license_id, req).await?;
     Ok(Json(updated))
@@ -198,7 +211,13 @@ pub async fn handle_revoke_license(
     State(state): State<AppState>,
     Path(license_id): Path<String>,
 ) -> Result<Json<Value>, AppError> {
-    let builder_id = resolve_builder_id(&state.db, &session).await?;
+    let access = resolve_workspace_access(&state.db, &session).await?;
+    if !access.role.can_manage_dev() {
+        return Err(AppError::Forbidden(
+            "pencabutan lisensi memerlukan peran owner, admin, atau developer".into(),
+        ));
+    }
+    let builder_id = access.builder_id;
     assert_license_owner(&state.db, builder_id, &license_id).await?;
     let app_id = revoke_license(&state.db, &license_id).await?;
     dispatch_outbound_event(
@@ -227,7 +246,13 @@ pub async fn handle_delete_license_activation(
     State(state): State<AppState>,
     Path((license_id, activation_id)): Path<(String, String)>,
 ) -> Result<Json<Value>, AppError> {
-    let builder_id = resolve_builder_id(&state.db, &session).await?;
+    let access = resolve_workspace_access(&state.db, &session).await?;
+    if !access.role.can_manage_dev() {
+        return Err(AppError::Forbidden(
+            "pelepasan perangkat memerlukan peran owner, admin, atau developer".into(),
+        ));
+    }
+    let builder_id = access.builder_id;
     assert_license_owner(&state.db, builder_id, &license_id).await?;
     delete_license_activation(&state.db, &license_id, &activation_id).await?;
     Ok(Json(

@@ -134,7 +134,9 @@ const headerTitle = computed(() => {
           @backProducts="state.switchGlobal('products')"
         />
 
-        <main class="min-w-0 flex-1 divide-y-2 divide-slate-950 pb-4 lg:pb-6">
+        <main
+          class="min-w-0 flex-1 divide-y-2 divide-slate-950 pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-6"
+        >
           <WorkspaceStatusBar
             :engineHealth="state.engineHealth.value"
             :userEmail="state.session.value.data?.user?.email || ''"

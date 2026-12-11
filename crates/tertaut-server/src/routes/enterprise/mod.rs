@@ -85,6 +85,7 @@ pub fn enterprise_routes() -> Router<AppState> {
             post(handle_saml_acs_callback),
         )
         .route("/v1/enterprise/saml/metadata", get(handle_saml_metadata))
+        .route("/v1/enterprise/saml/login", get(handle_saml_login))
         .route(
             "/v1/enterprise/saml/config",
             get(handle_get_saml_config).post(handle_upsert_saml_config),

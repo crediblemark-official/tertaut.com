@@ -66,7 +66,7 @@ const tiers = [
     quota: "Aktivasi custom / unlimited",
     featured: false,
     features: [
-      "SAML SSO / SCIM (Lab)",
+      "SAML SSO & SCIM Directory",
       "Self-Hosted On-Premise (Docker / Helm)",
       "SLA 99,99% & Dedicated Support",
       "Kepatuhan khusus & custom ERP",
@@ -76,7 +76,7 @@ const tiers = [
 ---
 
 <PublicLayout title="Harga — Tertaut" description="Paket harga Tertaut berbasis aktivasi aktif tanpa jebakan kuota API.">
-  <section class="w-full border-b border-slate-200 px-0 sm:px-6 lg:px-8">
+  <section class="w-full border-b-2 border-slate-950 px-0 sm:px-6 lg:px-8">
     <div class="wa-rail px-4 py-12 sm:px-6 sm:py-16">
       <div class="max-w-2xl">
         <p class="font-mono text-xs font-semibold uppercase tracking-widest text-amber-700">
@@ -92,17 +92,21 @@ const tiers = [
     </div>
   </section>
 
-  <!-- Hairline-divided pricing rail -->
+  <!-- Hairline-divided pricing rail (horizontal snap on mobile, grid on md+) -->
   <section class="w-full border-b-2 border-slate-950 bg-surface px-0 sm:px-6 lg:px-8">
-    <div class="wa-rail grid divide-y-2 divide-slate-950 md:grid-cols-6 lg:grid-cols-5 lg:divide-x-2 lg:divide-y-0">
-      {tiers.map((tier, idx) => (
-        <div
-          class:list={[
-            "flex flex-col justify-between px-5 py-7",
-            idx < 3 ? "md:col-span-2 lg:col-span-1" : "md:col-span-3 lg:col-span-1",
-            tier.featured ? "border-t-4 border-t-amber-500 bg-amber-50/40" : "",
-          ]}
-        >
+    <div class="wa-rail">
+      <div class="border-b-2 border-slate-950 bg-slate-50 px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-wider text-slate-700 md:hidden">
+        Geser untuk bandingkan 5 paket &rarr;
+      </div>
+      <div class="flex snap-x snap-mandatory overflow-x-auto divide-x-2 divide-slate-950 md:grid md:grid-cols-6 md:divide-x-0 md:overflow-visible lg:grid-cols-5 lg:divide-x-2">
+        {tiers.map((tier, idx) => (
+          <div
+            class:list={[
+              "flex min-w-[82%] shrink-0 snap-center flex-col justify-between px-5 py-7 sm:min-w-[46%] md:min-w-0",
+              idx < 3 ? "md:col-span-2 md:border-b-2 md:border-slate-950 lg:col-span-1 lg:border-b-0" : "md:col-span-3 lg:col-span-1",
+              tier.featured ? "border-t-4 border-t-amber-500 bg-amber-50/40" : "",
+            ]}
+          >
           <div>
             <div class="flex items-center justify-between gap-2">
               <h2 class="text-base font-extrabold text-slate-950">{tier.name}</h2>
@@ -136,6 +140,7 @@ const tiers = [
           </a>
         </div>
       ))}
+      </div>
     </div>
   </section>
 

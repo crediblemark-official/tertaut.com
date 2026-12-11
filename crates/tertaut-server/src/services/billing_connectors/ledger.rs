@@ -5,7 +5,7 @@ use uuid::Uuid;
 use super::signatures::BillingProvider;
 use crate::{
     error::AppError,
-    services::tier_guard::{PlanTier, resolve_app_owner_tier},
+    services::tier_guard::{PlanTier, load_platform_settings, resolve_app_owner_tier},
 };
 
 /// Computes PSP pass-through fee and Tertaut platform margin (Free: 3%, Starter: 1.5%, Indie Pro+: 0%).
@@ -64,8 +64,16 @@ pub async fn record_ledger_entry(
     let tier = resolve_app_owner_tier(db, app_id)
         .await
         .unwrap_or(PlanTier::Free);
+    let platform_fee_bps = if tier == PlanTier::Free {
+        load_platform_settings(db)
+            .await
+            .map(|s| s.mor_fee_bps)
+            .unwrap_or_else(|_| tier.mor_platform_fee_bps())
+    } else {
+        tier.mor_platform_fee_bps()
+    };
     let (psp_fee_abs, platform_fee_abs, fee_abs) =
-        compute_mor_fee_breakdown(gross_abs, &currency, tier.mor_platform_fee_bps());
+        compute_mor_fee_breakdown(gross_abs, &currency, platform_fee_bps);
     let net_abs = (gross_abs - fee_abs).max(0);
 
     sqlx::query(

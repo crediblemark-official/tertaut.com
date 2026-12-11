@@ -2,11 +2,11 @@
  * @tertaut/sdk Types & Interfaces
  */
 
-/** Diturunkan dari prefiks `apiKey`: `tt_live_` → production, `tt_test_` → sandbox, `tt_secret_` → server. */
+/** Diturunkan dari prefiks `apiKey`: `tt_live_` → production, `tt_test_` → sandbox. */
 export type TertautEnvironment = "production" | "sandbox" | "server";
 
 export interface TertautConfig {
-  /** Publishable API key (`tt_live_...` / `tt_test_...`) atau Secret key (`tt_secret_...`). */
+  /** Project API key (`tt_live_...` / `tt_test_...`). */
   apiKey: string;
   /** Base URL server tertaut, mis. `https://tertaut.com` atau `http://localhost:8081`. Wajib diisi. */
   baseUrl: string;
@@ -74,6 +74,8 @@ export interface CheckoutOptions {
    * Jika di-set `false`, SDK tidak akan otomatis mengalihkan browser via `window.location.href`.
    * Berguna untuk integrasi in-app headless, modal, extension, atau SPA. (Default: true).
    */
+  /** Paksa mode sandbox/test pada live checkout jika memakai `test_api_key`. */
+  testMode?: boolean;
   autoRedirect?: boolean;
 }
 

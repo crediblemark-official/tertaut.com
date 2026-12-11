@@ -96,9 +96,13 @@ function formatGb(bytes?: number): string {
     />
 
     <template v-if="activeSubTab === 'plan'">
-      <!-- 3-Axis Monetization Bento Cards -->
-      <div class="grid grid-cols-1 gap-4 p-4 text-xs md:grid-cols-3 lg:p-6">
-        <div class="border-2 border-slate-950 bg-surface p-4 wa-cta-offset">
+      <!-- 3-Axis Monetization Bento Cards (horizontal rail on mobile) -->
+      <div
+        class="flex snap-x snap-mandatory scroll-pl-4 gap-3.5 overflow-x-auto p-4 text-xs md:grid md:grid-cols-3 md:overflow-visible lg:p-6"
+      >
+        <div
+          class="w-[82%] shrink-0 snap-start border-2 border-slate-950 bg-surface p-4 wa-cta-offset md:w-auto"
+        >
           <p class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
             1. Managed MoR Fee
           </p>
@@ -110,7 +114,9 @@ function formatGb(bytes?: number): string {
             Di atas biaya riil PSP (QRIS/VA/Stripe). 0% mulai Indie Pro.
           </p>
         </div>
-        <div class="border-2 border-slate-950 bg-surface p-4 wa-cta-offset">
+        <div
+          class="w-[82%] shrink-0 snap-start border-2 border-slate-950 bg-surface p-4 wa-cta-offset md:w-auto"
+        >
           <p class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
             2. Aktivasi &amp; Customers
           </p>
@@ -123,7 +129,9 @@ function formatGb(bytes?: number): string {
             {{ props.accountPlan?.usage?.maxActiveActivations ?? "Unlimited" }}
           </p>
         </div>
-        <div class="border-2 border-slate-950 bg-surface p-4 wa-cta-offset">
+        <div
+          class="w-[82%] shrink-0 snap-start border-2 border-slate-950 bg-surface p-4 wa-cta-offset md:w-auto"
+        >
           <p class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
             3. Distribution Bandwidth
           </p>
@@ -140,12 +148,14 @@ function formatGb(bytes?: number): string {
         </div>
       </div>
 
-      <!-- 5-Column Neo-Brutalist Plan Grid (no orphan card on tablet) -->
-      <div class="grid grid-cols-1 gap-4 p-4 sm:grid-cols-6 lg:grid-cols-5 lg:p-6">
+      <!-- 5-Column Neo-Brutalist Plan Grid (horizontal rail on mobile, no orphan card on tablet) -->
+      <div
+        class="flex snap-x snap-mandatory scroll-pl-4 gap-3.5 overflow-x-auto p-4 sm:grid sm:grid-cols-6 sm:overflow-visible lg:grid-cols-5 lg:p-6"
+      >
         <div
           v-for="(p, idx) in plans"
           :key="p.id"
-          class="flex flex-col justify-between border-2 border-slate-950 p-4 text-xs wa-cta-offset transition"
+          class="flex w-[80%] shrink-0 snap-start flex-col justify-between border-2 border-slate-950 p-4 text-xs wa-cta-offset transition sm:w-auto"
           :class="[
             idx < 3 ? 'sm:col-span-2 lg:col-span-1' : 'sm:col-span-3 lg:col-span-1',
             props.accountPlan?.planTier === p.id ? 'bg-amber-300' : 'bg-surface',

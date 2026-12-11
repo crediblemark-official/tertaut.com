@@ -90,7 +90,7 @@ const {
       <section class="space-y-4 p-4 lg:p-6">
         <div
           v-if="createdResellerKey"
-          class="rounded-none border border-amber-200 bg-amber-50 p-3 text-xs text-slate-900"
+          class="rounded-none border-2 border-slate-950 bg-amber-100 p-3 text-xs text-slate-950"
         >
           <div class="flex flex-wrap items-center justify-between gap-2">
             <span class="font-bold">Reseller API Key (tampil 1x):</span>
@@ -123,7 +123,7 @@ const {
                 </div>
                 <p class="mt-0.5 text-xs text-slate-600">{{ r.contactEmail }}</p>
               </div>
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2">
                 <span class="font-mono font-bold tabular-nums text-slate-800"
                   >{{ r.usedSeats }} / {{ r.allocatedSeats }}</span
                 >
@@ -165,7 +165,7 @@ const {
                 type="email"
                 required
                 placeholder="Email klien akhir"
-                class="min-h-[44px] flex-1 rounded-none border border-[1.5px] border-slate-950 bg-surface px-3 text-sm focus:border-amber-600 focus:outline-none"
+                class="min-h-[44px] min-w-0 flex-1 rounded-none border-2 border-slate-950 bg-surface px-3 text-sm focus:border-amber-600 focus:outline-none"
               />
               <AppButton type="submit" variant="accent" :loading="issuingReseller">Kirim</AppButton>
             </form>
@@ -184,7 +184,7 @@ const {
         <p
           v-if="issueResellerStatus"
           role="status"
-          class="rounded-none border border-amber-200 bg-amber-50 px-3 py-2 font-mono text-xs text-amber-900"
+          class="rounded-none border-2 border-slate-950 bg-amber-50 px-3 py-2 font-mono text-xs text-slate-950"
         >
           {{ issueResellerStatus }}
         </p>

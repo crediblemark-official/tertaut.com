@@ -12,8 +12,11 @@ use uuid::Uuid;
 use crate::{
     auth::AppAuthSchema,
     error::AppError,
-    routes::products::resolve_builder_id,
-    services::{audit::record_audit_log, billing_connectors::constant_time_eq},
+    routes::products::resolve_workspace_access,
+    services::{
+        audit::record_audit_log, billing_connectors::constant_time_eq,
+        tier_guard::check_builder_payout_allowed,
+    },
     state::AppState,
 };
 
@@ -21,7 +24,13 @@ pub async fn handle_list_billing_ledger(
     session: CurrentSession<AppAuthSchema>,
     State(state): State<AppState>,
 ) -> Result<Json<Value>, AppError> {
-    let builder_id = resolve_builder_id(&state.db, &session).await?;
+    let access = resolve_workspace_access(&state.db, &session).await?;
+    if !access.role.can_manage_finance() {
+        return Err(AppError::Forbidden(
+            "akses ledger memerlukan peran owner, admin, atau finance".into(),
+        ));
+    }
+    let builder_id = access.builder_id;
     let rows = sqlx::query(
         r#"
         SELECT ble.id, ble.app_id, p.name AS product_name, ble.provider, ble.track, ble.event_type,
@@ -67,7 +76,13 @@ pub async fn handle_get_payouts(
     session: CurrentSession<AppAuthSchema>,
     State(state): State<AppState>,
 ) -> Result<Json<Value>, AppError> {
-    let builder_id = resolve_builder_id(&state.db, &session).await?;
+    let access = resolve_workspace_access(&state.db, &session).await?;
+    if !access.role.can_manage_finance() {
+        return Err(AppError::Forbidden(
+            "akses payout memerlukan peran owner, admin, atau finance".into(),
+        ));
+    }
+    let builder_id = access.builder_id;
     let user_id = builder_id.to_string();
 
     let settled_cents: i64 = sqlx::query_scalar(
@@ -151,14 +166,37 @@ pub async fn handle_request_payout(
         ));
     }
     let dtype = match req.destination_type.trim().to_ascii_lowercase().as_str() {
-        "bank_local" | "usdc" => req.destination_type.trim().to_ascii_lowercase(),
+        "bank_local" => "bank_local".to_string(),
+        "usdc" => {
+            return Err(AppError::BadRequest(
+                "pencairan melalui USDC belum tersedia saat ini; gunakan Transfer Bank Lokal (IDR)"
+                    .into(),
+            ));
+        }
         other => {
             return Err(AppError::BadRequest(format!(
                 "unsupported destinationType: {other}"
             )));
         }
     };
-    let builder_id = resolve_builder_id(&state.db, &session).await?;
+    let access = resolve_workspace_access(&state.db, &session).await?;
+    if !access.role.can_manage_finance() {
+        return Err(AppError::Forbidden(
+            "hanya owner, admin, atau finance yang dapat mengajukan pencairan".into(),
+        ));
+    }
+    let builder_id = access.builder_id;
+    let settings = check_builder_payout_allowed(&state.db, builder_id).await?;
+    let currency_preview =
+        req.currency
+            .as_deref()
+            .unwrap_or(if dtype == "usdc" { "USDC" } else { "IDR" });
+    if currency_preview.eq_ignore_ascii_case("IDR") && req.amount_cents < settings.min_payout_idr {
+        return Err(AppError::BadRequest(format!(
+            "nominal penarikan minimal Rp {} (diminta Rp {})",
+            settings.min_payout_idr, req.amount_cents
+        )));
+    }
     let user_id = builder_id.to_string();
 
     let mut tx = state.db.begin().await?;

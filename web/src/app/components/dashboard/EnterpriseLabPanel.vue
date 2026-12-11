@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { apiJson, extractApiError, formatCurrency } from "../../lib/api";
-import AppBadge from "../common/AppBadge.vue";
 import TelemetryStrip, { type TelemetryCell } from "../common/TelemetryStrip.vue";
 import AppButton from "../common/AppButton.vue";
 import EnterpriseReleasesTab from "./enterprise/EnterpriseReleasesTab.vue";
@@ -72,19 +71,19 @@ onMounted(loadAll);
       <div>
         <div class="flex items-center gap-2">
           <h2 class="text-base font-bold text-slate-950">Enterprise &amp; Automation Suite</h2>
-          <AppBadge tone="warning">BETA</AppBadge>
-          <AppBadge tone="studio">LAB</AppBadge>
         </div>
-        <p class="mt-0.5 text-xs text-slate-600">Fitur pengembangan aktif siap diuji langsung.</p>
+        <p class="mt-0.5 text-xs text-slate-600">
+          Rilis OTA, webhook keluar, credit wallets, analitik, dan SAML/SCIM.
+        </p>
       </div>
       <div class="flex snap-x snap-mandatory gap-1.5 overflow-x-auto pb-1">
         <AppButton
           v-for="t in [
-            { id: 'releases', label: 'Releases', badge: 'BETA' },
-            { id: 'webhooks', label: 'Outbound Webhooks', badge: 'BETA' },
-            { id: 'wallets', label: 'Credit Wallets', badge: 'BETA' },
-            { id: 'analytics', label: 'Analytics', badge: 'BETA' },
-            { id: 'sso', label: 'SAML & SCIM', badge: 'LAB' },
+            { id: 'releases', label: 'Releases' },
+            { id: 'webhooks', label: 'Outbound Webhooks' },
+            { id: 'wallets', label: 'Credit Wallets' },
+            { id: 'analytics', label: 'Analytics' },
+            { id: 'sso', label: 'SAML & SCIM' },
           ]"
           :key="t.id"
           :variant="activeSub === t.id ? 'accent' : 'secondary'"
@@ -93,7 +92,6 @@ onMounted(loadAll);
           @click="activeSub = t.id as any"
         >
           <span>{{ t.label }}</span>
-          <AppBadge :tone="t.badge === 'LAB' ? 'studio' : 'warning'">{{ t.badge }}</AppBadge>
         </AppButton>
       </div>
     </div>
@@ -126,7 +124,6 @@ onMounted(loadAll);
     <div v-else-if="effectiveSub === 'analytics'" class="space-y-4 p-4 lg:p-6">
       <div class="flex items-center justify-between">
         <h3 class="text-sm font-bold text-slate-950">Ringkasan Metrik 30 Hari Terakhir</h3>
-        <AppBadge tone="warning">BETA</AppBadge>
       </div>
       <TelemetryStrip
         bordered

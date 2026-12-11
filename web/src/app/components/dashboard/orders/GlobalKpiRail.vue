@@ -19,9 +19,11 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <div class="grid grid-cols-2 gap-3.5 bg-slate-100/80 p-4 lg:grid-cols-4 lg:p-6">
+  <div
+    class="flex snap-x snap-mandatory scroll-pl-4 gap-3.5 overflow-x-auto bg-slate-100/80 p-4 sm:grid sm:grid-cols-2 sm:overflow-visible lg:grid-cols-4 lg:p-6"
+  >
     <div
-      class="flex flex-col justify-between border-2 border-slate-950 bg-surface p-4 wa-cta-offset"
+      class="flex min-w-[76%] shrink-0 snap-start flex-col justify-between border-2 border-slate-950 bg-surface p-4 wa-cta-offset sm:min-w-0"
     >
       <div class="flex items-center justify-between gap-2">
         <span class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
@@ -38,7 +40,7 @@ const emit = defineEmits<{
     </div>
 
     <div
-      class="flex flex-col justify-between border-2 border-slate-950 bg-surface p-4 wa-cta-offset"
+      class="flex min-w-[76%] shrink-0 snap-start flex-col justify-between border-2 border-slate-950 bg-surface p-4 wa-cta-offset sm:min-w-0"
     >
       <div class="flex items-center justify-between gap-2">
         <span class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
@@ -57,7 +59,7 @@ const emit = defineEmits<{
     </div>
 
     <div
-      class="flex flex-col justify-between border-2 border-slate-950 bg-surface p-4 wa-cta-offset"
+      class="flex min-w-[76%] shrink-0 snap-start flex-col justify-between border-2 border-slate-950 bg-surface p-4 wa-cta-offset sm:min-w-0"
     >
       <div class="flex items-center justify-between gap-2">
         <span class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
@@ -78,7 +80,7 @@ const emit = defineEmits<{
     <button
       type="button"
       @click="emit('goPayout')"
-      class="group flex flex-col justify-between border-2 border-slate-950 bg-amber-300 p-4 text-left wa-cta-offset transition hover:-translate-y-0.5 hover:bg-amber-200"
+      class="group flex min-w-[76%] shrink-0 snap-start flex-col justify-between border-2 border-slate-950 bg-amber-300 p-4 text-left wa-cta-offset transition hover:-translate-y-0.5 hover:bg-amber-200 sm:min-w-0"
     >
       <div class="flex w-full items-center justify-between gap-2">
         <span class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-950">

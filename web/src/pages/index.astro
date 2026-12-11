@@ -16,16 +16,16 @@ import PublicLayout from "../layouts/PublicLayout.astro";
         <p class="mt-5 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base">
           10 menit pasang, jalan offline tanpa server dengan kriptografi Ed25519 (&lt;1 ms), HWID fingerprinting tahan pembaruan OS, License-Gated Package Proxy, checkout langsung Stripe/Xendit/Mayar.id, serta verifikasi webhook otomatis untuk Polar.sh, Paddle, Creem, dan Midtrans.
         </p>
-        <div class="mt-8 flex flex-wrap gap-3">
+        <div class="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
           <a
             href="/dashboard/"
-            class="inline-flex min-h-[44px] items-center justify-center rounded-none border-2 border-slate-950 bg-slate-950 px-5 py-2.5 text-sm font-bold text-white wa-btn-neo-dark transition hover:bg-slate-900"
+            class="inline-flex min-h-[44px] w-full items-center justify-center rounded-none border-2 border-slate-950 bg-slate-950 px-5 py-2.5 text-sm font-bold text-white wa-btn-neo-dark transition hover:bg-slate-900 sm:w-auto"
           >
             Mulai Gratis (250 Aktivasi)
           </a>
           <a
             href="/docs/"
-            class="inline-flex min-h-[44px] items-center justify-center rounded-none border-2 border-slate-950 bg-surface px-5 py-2.5 text-sm font-bold text-slate-950 wa-btn-neo transition hover:bg-slate-50"
+            class="inline-flex min-h-[44px] w-full items-center justify-center rounded-none border-2 border-slate-950 bg-surface px-5 py-2.5 text-sm font-bold text-slate-950 wa-btn-neo transition hover:bg-slate-50 sm:w-auto"
           >
             Baca Dokumentasi
           </a>
@@ -125,30 +125,30 @@ if (!res.valid) throw new Error(res.reason);</code></pre>
       <h2 class="mt-2 text-2xl font-extrabold tracking-tight text-slate-950">
         Dibangun untuk Setiap Software di Luar Cloud Vendor
       </h2>
-      <div class="mt-8 grid divide-y divide-slate-200 border-y border-slate-200 sm:grid-cols-2 sm:gap-6 sm:divide-y-0 sm:border-y-0 lg:grid-cols-3">
-        <div class="py-4 sm:py-0">
+      <div class="mt-8 -mx-4 flex snap-x snap-mandatory overflow-x-auto divide-x-2 divide-slate-950 border-y-2 border-slate-950 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-6 sm:divide-x-0 sm:border-y-0 sm:overflow-visible lg:grid-cols-3">
+        <div class="min-w-[78%] shrink-0 snap-start px-4 py-5 sm:min-w-0 sm:p-0">
           <h3 class="text-sm font-bold text-slate-950">1. Aplikasi Desktop Modern</h3>
-          <p class="mt-1 text-xs leading-relaxed text-slate-600">Tauri, Rust, Electron, Swift, C#/.NET dengan node-locked 2–3 device &amp; perpetual fallback.</p>
+          <p class="mt-1.5 text-sm leading-relaxed text-slate-600">Tauri, Rust, Electron, Swift, C#/.NET dengan node-locked 2–3 device &amp; perpetual fallback.</p>
         </div>
-        <div class="py-4 sm:py-0">
+        <div class="min-w-[78%] shrink-0 snap-start px-4 py-5 sm:min-w-0 sm:p-0">
           <h3 class="text-sm font-bold text-slate-950">2. Plugin Audio, Video &amp; CAD/3D</h3>
-          <p class="mt-1 text-xs leading-relaxed text-slate-600">VST3/AU/CLAP, Blender, Adobe, &amp; add-in CAD dengan validasi offline ketat &amp; floating seats.</p>
+          <p class="mt-1.5 text-sm leading-relaxed text-slate-600">VST3/AU/CLAP, Blender, Adobe, &amp; add-in CAD dengan validasi offline ketat &amp; floating seats.</p>
         </div>
-        <div class="py-4 sm:py-0">
+        <div class="min-w-[78%] shrink-0 snap-start px-4 py-5 sm:min-w-0 sm:p-0">
           <h3 class="text-sm font-bold text-slate-950">3. AI Lokal &amp; Agen On-Premise</h3>
-          <p class="mt-1 text-xs leading-relaxed text-slate-600">Local-first usage metering untuk token inference, durasi GPU, dan feature gating.</p>
+          <p class="mt-1.5 text-sm leading-relaxed text-slate-600">Local-first usage metering untuk token inference, durasi GPU, dan feature gating.</p>
         </div>
-        <div class="py-4 sm:py-0">
+        <div class="min-w-[78%] shrink-0 snap-start px-4 py-5 sm:min-w-0 sm:p-0">
           <h3 class="text-sm font-bold text-slate-950">4. Enterprise &amp; Air-Gapped</h3>
-          <p class="mt-1 text-xs leading-relaxed text-slate-600">Challenge-response file/token tanpa internet, reseller API, SAML SSO (Lab), &amp; Docker/Helm self-hosted.</p>
+          <p class="mt-1.5 text-sm leading-relaxed text-slate-600">Challenge-response file/token tanpa internet, reseller API, SAML SSO &amp; SCIM, &amp; Docker/Helm self-hosted.</p>
         </div>
-        <div class="py-4 sm:py-0">
+        <div class="min-w-[78%] shrink-0 snap-start px-4 py-5 sm:min-w-0 sm:p-0">
           <h3 class="text-sm font-bold text-slate-950">5. CLI, SDK &amp; UI Kit Komersial</h3>
-          <p class="mt-1 text-xs leading-relaxed text-slate-600">License-Gated Package Proxy (npm, Cargo, Composer, Docker, GitHub) dengan auto-revoke saat refund.</p>
+          <p class="mt-1.5 text-sm leading-relaxed text-slate-600">License-Gated Package Proxy (npm, Cargo, Composer, Docker, GitHub) dengan auto-revoke saat refund.</p>
         </div>
-        <div class="py-4 sm:py-0">
+        <div class="min-w-[78%] shrink-0 snap-start px-4 py-5 sm:min-w-0 sm:p-0">
           <h3 class="text-sm font-bold text-slate-950">6. Android B2B/POS &amp; Embedded IoT</h3>
-          <p class="mt-1 text-xs leading-relaxed text-slate-600">Aktivasi offline untuk kiosk/POS &amp; feature-on-demand pada perangkat keras ARM/Linux embedded.</p>
+          <p class="mt-1.5 text-sm leading-relaxed text-slate-600">Aktivasi offline untuk kiosk/POS &amp; feature-on-demand pada perangkat keras ARM/Linux embedded.</p>
         </div>
       </div>
     </div>

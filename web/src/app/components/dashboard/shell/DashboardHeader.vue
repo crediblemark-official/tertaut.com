@@ -69,11 +69,11 @@ const emit = defineEmits<{
       </span>
     </div>
 
-    <div class="flex shrink-0 items-center gap-2">
+    <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
       <div
         role="group"
         :aria-label="t('header.langAria')"
-        class="inline-flex border-2 border-slate-950 bg-surface"
+        class="hidden border-2 border-slate-950 bg-surface sm:inline-flex"
       >
         <button
           type="button"
@@ -108,46 +108,46 @@ const emit = defineEmits<{
         type="button"
         :disabled="simulating"
         @click="emit('simulate')"
-        class="inline-flex min-h-[44px] items-center gap-1.5 rounded-none border-2 border-slate-950 bg-amber-400 px-3 text-xs font-extrabold text-slate-950 wa-btn-neo transition hover:bg-amber-300 disabled:opacity-50 sm:min-h-[34px]"
+        class="inline-flex min-h-[32px] items-center gap-1 rounded-none border-2 border-slate-950 bg-amber-400 px-2 text-[11px] font-extrabold text-slate-950 transition hover:bg-amber-300 disabled:opacity-50 sm:min-h-[34px] sm:gap-1.5 sm:px-3 sm:text-xs sm:wa-btn-neo"
       >
-        <AppIcon name="zap" :size="14" />
-        <span>{{ simulating ? "Memproses..." : "Simulasi" }}</span>
+        <AppIcon name="zap" :size="13" />
+        <span>{{ simulating ? "..." : "Simulasi" }}</span>
       </button>
       <button
         v-if="showIssueLicenseAction"
         type="button"
         @click="emit('issueLicense')"
-        class="inline-flex min-h-[44px] items-center gap-1.5 rounded-none border-2 border-slate-950 bg-amber-400 px-3 text-xs font-extrabold text-slate-950 wa-btn-neo transition hover:bg-amber-300 sm:min-h-[34px]"
+        class="inline-flex min-h-[32px] items-center gap-1 rounded-none border-2 border-slate-950 bg-amber-400 px-2 text-[11px] font-extrabold text-slate-950 transition hover:bg-amber-300 sm:min-h-[34px] sm:gap-1.5 sm:px-3 sm:text-xs sm:wa-btn-neo"
       >
-        <AppIcon name="key" :size="14" />
+        <AppIcon name="key" :size="13" />
         <span>{{ t("header.issueLicense") }}</span>
       </button>
       <button
         v-if="showAddCustomerAction"
         type="button"
         @click="emit('addCustomer')"
-        class="inline-flex min-h-[44px] items-center gap-1.5 rounded-none border-2 border-slate-950 bg-amber-400 px-3 text-xs font-extrabold text-slate-950 wa-btn-neo transition hover:bg-amber-300 sm:min-h-[34px]"
+        class="inline-flex min-h-[32px] items-center gap-1 rounded-none border-2 border-slate-950 bg-amber-400 px-2 text-[11px] font-extrabold text-slate-950 transition hover:bg-amber-300 sm:min-h-[34px] sm:gap-1.5 sm:px-3 sm:text-xs sm:wa-btn-neo"
       >
-        <AppIcon name="plus" :size="14" />
+        <AppIcon name="plus" :size="13" />
         <span>{{ t("header.addCustomer") }}</span>
       </button>
       <button
         v-if="showNewProductAction"
         type="button"
         @click="emit('newProduct')"
-        class="inline-flex min-h-[44px] items-center gap-1.5 rounded-none border-2 border-slate-950 bg-amber-400 px-3 text-xs font-extrabold text-slate-950 wa-btn-neo transition hover:bg-amber-300 sm:min-h-[34px]"
+        class="inline-flex min-h-[32px] items-center gap-1 rounded-none border-2 border-slate-950 bg-amber-400 px-2 text-[11px] font-extrabold text-slate-950 transition hover:bg-amber-300 sm:min-h-[34px] sm:gap-1.5 sm:px-3 sm:text-xs sm:wa-btn-neo"
       >
-        <AppIcon name="plus" :size="14" />
+        <AppIcon name="plus" :size="13" />
         <span>{{ t("header.newProduct") }}</span>
       </button>
       <button
         type="button"
         :aria-label="t('header.quickJump')"
         @click="emit('openCmd')"
-        class="inline-flex min-h-[44px] items-center gap-1.5 rounded-none border-2 border-slate-950 bg-surface px-2.5 text-xs font-bold text-slate-950 wa-btn-neo transition hover:bg-slate-50 sm:min-h-[34px]"
+        class="hidden min-h-[34px] items-center gap-1.5 rounded-none border-2 border-slate-950 bg-surface px-2.5 text-xs font-bold text-slate-950 wa-btn-neo transition hover:bg-slate-50 sm:inline-flex"
       >
         <AppIcon name="terminal" :size="14" />
-        <span class="hidden font-mono sm:inline">⌘K</span>
+        <span class="font-mono">⌘K</span>
       </button>
     </div>
   </header>

@@ -13,7 +13,7 @@ use super::releases::AppFilterQuery;
 use crate::{
     auth::AppAuthSchema,
     error::AppError,
-    routes::products::{assert_product_owner, resolve_builder_id},
+    routes::products::{assert_product_owner, resolve_builder_id, resolve_workspace_access},
     services::{
         outbound_webhooks::deliver_single_webhook_test, package_proxy::validate_safe_external_url,
     },
@@ -80,7 +80,13 @@ pub async fn handle_create_outbound_webhook(
     State(state): State<AppState>,
     Json(req): Json<OutboundWebhookReq>,
 ) -> Result<Json<Value>, AppError> {
-    let builder_id = resolve_builder_id(&state.db, &session).await?;
+    let access = resolve_workspace_access(&state.db, &session).await?;
+    if !access.role.can_manage_dev() {
+        return Err(AppError::Forbidden(
+            "pengaturan webhook memerlukan peran owner, admin, atau developer".into(),
+        ));
+    }
+    let builder_id = access.builder_id;
     assert_product_owner(&state.db, builder_id, &req.app_id).await?;
     let safe_url = validate_safe_external_url(&req.target_url).await?;
 
@@ -114,7 +120,13 @@ pub async fn handle_delete_outbound_webhook(
     State(state): State<AppState>,
     Path(webhook_id): Path<Uuid>,
 ) -> Result<Json<Value>, AppError> {
-    let builder_id = resolve_builder_id(&state.db, &session).await?;
+    let access = resolve_workspace_access(&state.db, &session).await?;
+    if !access.role.can_manage_dev() {
+        return Err(AppError::Forbidden(
+            "penghapusan webhook memerlukan peran owner, admin, atau developer".into(),
+        ));
+    }
+    let builder_id = access.builder_id;
     let res = sqlx::query(
         r#"
         DELETE FROM outbound_webhooks ow
@@ -188,7 +200,13 @@ pub async fn handle_test_outbound_webhook(
     State(state): State<AppState>,
     Path(webhook_id): Path<Uuid>,
 ) -> Result<Json<Value>, AppError> {
-    let builder_id = resolve_builder_id(&state.db, &session).await?;
+    let access = resolve_workspace_access(&state.db, &session).await?;
+    if !access.role.can_manage_dev() {
+        return Err(AppError::Forbidden(
+            "pengujian webhook memerlukan peran owner, admin, atau developer".into(),
+        ));
+    }
+    let builder_id = access.builder_id;
     let app_id: String = sqlx::query_scalar(
         "SELECT ow.app_id FROM outbound_webhooks ow JOIN projects p ON p.id = ow.app_id WHERE ow.id = $1 AND p.builder_id = $2 LIMIT 1",
     )

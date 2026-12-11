@@ -5,7 +5,7 @@ import PublicLayout from "../layouts/PublicLayout.astro";
 <PublicLayout title="404 — Halaman Tidak Ditemukan | Tertaut">
   <section class="w-full px-0 sm:px-6 lg:px-8">
     <div class="wa-rail flex flex-col items-center px-4 py-20 text-center sm:py-28">
-      <span class="rounded border border-amber-200 bg-amber-50 px-2.5 py-0.5 font-mono text-xs font-bold uppercase tracking-wider text-amber-800">
+      <span class="rounded-none border-2 border-slate-950 bg-amber-300 px-2.5 py-0.5 font-mono text-xs font-extrabold uppercase tracking-wider text-slate-950">
         HTTP 404
       </span>
       <h1 class="mt-4 text-3xl font-extrabold tracking-tight text-slate-950">
@@ -17,13 +17,13 @@ import PublicLayout from "../layouts/PublicLayout.astro";
       <div class="mt-6 flex flex-wrap justify-center gap-3">
         <a
           href="/"
-          class="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-slate-950 px-5 text-sm font-semibold text-white transition hover:bg-slate-800"
+          class="inline-flex min-h-[44px] items-center justify-center rounded-none border-2 border-slate-950 bg-slate-950 px-5 text-sm font-bold text-white wa-btn-neo-dark transition hover:bg-slate-900"
         >
           Beranda
         </a>
         <a
           href="/dashboard/products"
-          class="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-slate-300 bg-surface px-5 text-sm font-semibold text-slate-900 transition hover:bg-slate-50"
+          class="inline-flex min-h-[44px] items-center justify-center rounded-none border-2 border-slate-950 bg-surface px-5 text-sm font-bold text-slate-950 wa-btn-neo transition hover:bg-slate-50"
         >
           Dashboard
         </a>

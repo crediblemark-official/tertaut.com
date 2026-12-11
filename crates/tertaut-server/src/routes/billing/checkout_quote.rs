@@ -2,17 +2,22 @@ use axum::{
     Json,
     extract::{Path, State},
 };
+use better_auth::integrations::axum::OptionalSession;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::Row;
 use uuid::Uuid;
 
 use super::product_prices_coupons::serialize_price_row;
-use crate::{error::AppError, state::AppState};
+use crate::{
+    auth::AppAuthSchema, error::AppError, routes::products::is_session_product_member,
+    services::tier_guard::check_product_and_account_active, state::AppState,
+};
 
 pub(crate) struct CheckoutQuote {
     pub builder_id: Uuid,
     pub product_name: String,
+    pub product_mode: String,
     pub project_api_key: String,
     pub project_test_api_key: String,
     pub price_id: Option<String>,
@@ -42,15 +47,18 @@ pub(crate) async fn resolve_checkout_quote(
     coupon_code: Option<&str>,
 ) -> Result<CheckoutQuote, AppError> {
     let proj = sqlx::query(
-        "SELECT id, builder_id, api_key, test_api_key, name, price_cents, currency FROM projects WHERE id = $1 LIMIT 1",
+        "SELECT id, builder_id, api_key, test_api_key, name, COALESCE(mode, 'live') AS mode, price_cents, currency FROM projects WHERE id = $1 LIMIT 1",
     )
     .bind(app_id)
     .fetch_optional(db)
     .await?
     .ok_or_else(|| AppError::NotFound(format!("produk '{app_id}' tidak ditemukan")))?;
 
+    check_product_and_account_active(db, app_id).await?;
+
     let builder_id: Uuid = proj.get("builder_id");
     let product_name: String = proj.get("name");
+    let product_mode: String = proj.get("mode");
     let project_api_key: String = proj.get("api_key");
     let project_test_api_key: String = proj.get("test_api_key");
     let default_price_cents: i64 = proj.get("price_cents");
@@ -220,6 +228,7 @@ pub(crate) async fn resolve_checkout_quote(
     Ok(CheckoutQuote {
         builder_id,
         product_name: resolved_name,
+        product_mode,
         project_api_key,
         project_test_api_key,
         price_id: resolved_price_id,
@@ -241,18 +250,26 @@ pub(crate) async fn resolve_checkout_quote(
 }
 
 pub async fn handle_get_checkout_product(
+    session: OptionalSession<AppAuthSchema>,
     State(state): State<AppState>,
     Path(app_id): Path<String>,
 ) -> Result<Json<Value>, AppError> {
     let row = sqlx::query(
-        "SELECT id, builder_id, name, slug, price_cents, currency FROM projects WHERE id = $1 LIMIT 1",
+        "SELECT id, builder_id, name, slug, COALESCE(mode, 'live') AS mode, price_cents, currency FROM projects WHERE id = $1 LIMIT 1",
     )
     .bind(app_id.trim())
     .fetch_optional(&state.db)
     .await?
     .ok_or_else(|| AppError::NotFound(format!("produk '{app_id}' tidak ditemukan")))?;
 
+    check_product_and_account_active(&state.db, app_id.trim()).await?;
+
     let builder_id: Uuid = row.get("builder_id");
+    let product_mode: String = row.get("mode");
+    let product_is_test = product_mode.eq_ignore_ascii_case("test");
+    let effective_test_mode = state.config.sandbox_mode || product_is_test;
+    let viewer_is_member = is_session_product_member(&state.db, &session, app_id.trim()).await;
+    let can_test_checkout = effective_test_mode || viewer_is_member;
     let providers: Vec<String> = sqlx::query_scalar(
         "SELECT provider FROM billing_connectors WHERE builder_id = $1 AND enabled = TRUE AND api_key <> ''",
     )
@@ -298,9 +315,12 @@ pub async fn handle_get_checkout_product(
         "appId": row.get::<String, _>("id"),
         "name": row.get::<String, _>("name"),
         "slug": row.get::<String, _>("slug"),
+        "productMode": product_mode,
         "priceCents": row.get::<i64, _>("price_cents"),
         "currency": row.get::<String, _>("currency"),
         "sandboxMode": state.config.sandbox_mode,
+        "effectiveTestMode": effective_test_mode,
+        "canTestCheckout": can_test_checkout,
         "enabledProviders": providers,
         "prices": prices,
         "vendorBranding": vendor_branding,

@@ -5,13 +5,13 @@ defineProps<{
 </script>
 
 <template>
-  <div v-if="commissionLedger" class="space-y-3 border-t border-slate-200 px-4 py-6 sm:px-6">
+  <div v-if="commissionLedger" class="space-y-3 border-t-2 border-slate-950 px-4 py-6 sm:px-6">
     <h2 class="text-sm font-bold text-slate-950">Saldo &amp; Ledger Komisi</h2>
     <div class="flex flex-wrap gap-3 text-xs">
       <div
         v-for="(bal, cur) in commissionLedger.balancesByCurrency || {}"
         :key="String(cur)"
-        class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono"
+        class="rounded-none border-2 border-slate-950 bg-slate-50 px-3 py-2 font-mono"
       >
         <span class="font-bold">{{ cur }}</span
         >: Tersedia
@@ -21,10 +21,10 @@ defineProps<{
     </div>
     <div
       v-if="commissionLedger.entries?.length"
-      class="max-h-48 overflow-y-auto rounded-lg border border-slate-200"
+      class="-mx-4 max-h-48 overflow-x-auto overflow-y-auto border-y-2 border-slate-950 sm:mx-0 sm:border-2"
     >
       <table class="w-full text-left font-mono text-[11px]">
-        <thead class="bg-slate-50 text-slate-600">
+        <thead class="border-b-2 border-slate-950 bg-slate-50 text-slate-950">
           <tr>
             <th class="px-2.5 py-1.5">Tipe</th>
             <th class="px-2.5 py-1.5">Pelanggan</th>

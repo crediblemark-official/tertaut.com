@@ -15,10 +15,12 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <div class="mt-6 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-950">
+  <div
+    class="mt-6 rounded-none border-2 border-slate-950 bg-emerald-50 p-4 text-xs text-emerald-950 wa-cta-offset"
+  >
     <div class="font-bold">Pembayaran Sukses &amp; Lisensi Terbit</div>
     <div
-      class="mt-2.5 flex items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-surface px-3 py-2 font-mono text-sm font-bold text-slate-950"
+      class="mt-2.5 flex items-center justify-between gap-2 rounded-none border-2 border-slate-950 bg-surface px-3 py-2 font-mono text-sm font-bold text-slate-950"
     >
       <span class="truncate">{{ issuedKey }}</span>
       <AppButton variant="secondary" size="sm" @click="emit('copy')">

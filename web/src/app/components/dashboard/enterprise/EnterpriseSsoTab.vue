@@ -18,6 +18,7 @@ const emit = defineEmits<{
 const idpEntityId = ref(props.samlInfo?.config?.idpEntityId || "");
 const idpSsoUrl = ref(props.samlInfo?.config?.idpSsoUrl || "");
 const idpCert = ref(props.samlInfo?.config?.idpCertificatePem || "");
+const allowedDomainsText = ref((props.samlInfo?.config?.allowedDomains || []).join(", "));
 const samlEnabled = ref(Boolean(props.samlInfo?.config?.enabled));
 const samlBusy = ref(false);
 
@@ -28,6 +29,7 @@ watch(
       idpEntityId.value = sm.config.idpEntityId || "";
       idpSsoUrl.value = sm.config.idpSsoUrl || "";
       idpCert.value = sm.config.idpCertificatePem || "";
+      allowedDomainsText.value = (sm.config.allowedDomains || []).join(", ");
       samlEnabled.value = Boolean(sm.config.enabled);
     }
   }
@@ -42,6 +44,10 @@ const scimBusy = ref(false);
 async function saveSamlConfig() {
   samlBusy.value = true;
   try {
+    const allowedDomains = allowedDomainsText.value
+      .split(",")
+      .map((s: string) => s.trim().replace(/^@/, "").toLowerCase())
+      .filter(Boolean);
     await apiJson("/v1/enterprise/saml/config", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -49,6 +55,7 @@ async function saveSamlConfig() {
         idpEntityId: idpEntityId.value.trim(),
         idpSsoUrl: idpSsoUrl.value.trim(),
         idpCertificatePem: idpCert.value.trim(),
+        allowedDomains,
         enabled: samlEnabled.value,
       }),
     });
@@ -132,13 +139,18 @@ async function copyStr(val: string, label: string) {
 
 <template>
   <div class="grid grid-cols-1 gap-6 bg-slate-100/60 p-4 lg:grid-cols-2 lg:p-6">
-    <form @submit.prevent="saveSamlConfig" class="space-y-3.5 p-4 lg:p-6">
-      <div class="flex items-center justify-between">
+    <form
+      @submit.prevent="saveSamlConfig"
+      class="min-w-0 space-y-3.5 border-2 border-slate-950 bg-surface p-4 wa-cta-offset lg:p-6"
+    >
+      <div class="flex flex-wrap items-center justify-between gap-2">
         <h3 class="text-sm font-bold text-slate-950">SAML 2.0 Identity Provider</h3>
-        <AppBadge tone="studio">LAB</AppBadge>
+        <AppBadge :tone="samlInfo?.status === 'ACTIVE' ? 'success' : 'neutral'">{{
+          samlInfo?.status || "DRAFT"
+        }}</AppBadge>
       </div>
       <div
-        class="space-y-1 rounded-none border-2 border-slate-950 bg-slate-50 p-3 font-mono text-[11px] text-slate-800"
+        class="space-y-1 break-all rounded-none border-2 border-slate-950 bg-slate-50 p-3 font-mono text-[11px] text-slate-800"
       >
         <div>SP Entity ID: {{ samlInfo?.spEntityId }}</div>
         <div>ACS URL: {{ samlInfo?.acsUrl }}</div>
@@ -160,6 +172,11 @@ async function copyStr(val: string, label: string) {
         placeholder="IdP SSO URL (https://...)"
         class="min-h-[44px] w-full rounded-none border border-[1.5px] border-slate-950 bg-surface px-3 font-mono text-xs"
       />
+      <input
+        v-model="allowedDomainsText"
+        placeholder="Domain email kantor (mis. perusahaan.com, studio.id)"
+        class="min-h-[44px] w-full rounded-none border border-[1.5px] border-slate-950 bg-surface px-3 font-mono text-xs"
+      />
       <textarea
         v-model="idpCert"
         rows="3"
@@ -173,30 +190,30 @@ async function copyStr(val: string, label: string) {
       <AppButton type="submit" :loading="samlBusy">Simpan SAML</AppButton>
     </form>
 
-    <div class="space-y-4 p-4 lg:p-6">
+    <div class="min-w-0 space-y-4 border-2 border-slate-950 bg-surface p-4 wa-cta-offset lg:p-6">
       <div class="flex items-center justify-between">
         <h3 class="text-sm font-bold text-slate-950">SCIM v2 Directory &amp; Tokens</h3>
-        <AppBadge tone="studio">LAB</AppBadge>
       </div>
       <form @submit.prevent="createScimToken" class="flex gap-2">
         <input
           v-model="scimTokenLabel"
           required
           placeholder="Label token (mis. Okta Prod)"
-          class="min-h-[44px] flex-1 rounded-none border border-[1.5px] border-slate-950 bg-surface px-3 text-sm"
+          class="min-h-[44px] min-w-0 flex-1 rounded-none border-2 border-slate-950 bg-surface px-3 text-sm"
         />
-        <AppButton type="submit" :loading="scimBusy">Buat</AppButton>
+        <AppButton type="submit" class="shrink-0" :loading="scimBusy">Buat</AppButton>
       </form>
       <div
         v-if="newScimTokenPlain"
-        class="rounded-none border border-amber-200 bg-amber-50 p-3 font-mono text-xs"
+        class="rounded-none border-2 border-slate-950 bg-amber-50 p-3 font-mono text-xs"
       >
         <div class="font-bold">SCIM Bearer Token (tampil sekali):</div>
         <div class="mt-1 flex items-center justify-between gap-2">
-          <span class="truncate font-semibold">{{ newScimTokenPlain }}</span>
+          <span class="min-w-0 truncate font-semibold">{{ newScimTokenPlain }}</span>
           <AppButton
             variant="secondary"
             size="sm"
+            class="shrink-0"
             @click="copyStr(newScimTokenPlain, 'SCIM token disalin')"
             >Salin</AppButton
           >
@@ -206,9 +223,13 @@ async function copyStr(val: string, label: string) {
         v-if="scimTokens.length"
         class="divide-y divide-slate-200 border-y-2 border-slate-950 text-xs"
       >
-        <li v-for="t in scimTokens" :key="t.id" class="flex items-center justify-between py-2.5">
-          <span class="font-semibold">{{ t.label }}</span>
-          <AppButton variant="ghost" size="sm" @click="deleteScimToken(t.id)"
+        <li
+          v-for="t in scimTokens"
+          :key="t.id"
+          class="flex items-center justify-between gap-2 py-2.5"
+        >
+          <span class="min-w-0 truncate font-semibold">{{ t.label }}</span>
+          <AppButton variant="ghost" size="sm" class="shrink-0" @click="deleteScimToken(t.id)"
             ><span class="text-rose-700">Cabut</span></AppButton
           >
         </li>
@@ -222,12 +243,12 @@ async function copyStr(val: string, label: string) {
           type="email"
           required
           placeholder="user@company.com"
-          class="min-h-[44px] flex-1 rounded-none border border-[1.5px] border-slate-950 bg-surface px-3 text-sm"
+          class="min-h-[44px] min-w-[160px] flex-1 rounded-none border-2 border-slate-950 bg-surface px-3 text-sm"
         />
         <input
           v-model="scimUserName"
           placeholder="Nama"
-          class="min-h-[44px] w-36 rounded-none border border-[1.5px] border-slate-950 bg-surface px-3 text-sm"
+          class="min-h-[44px] min-w-0 flex-1 rounded-none border-2 border-slate-950 bg-surface px-3 text-sm sm:w-36 sm:flex-none"
         />
         <AppButton type="submit" variant="secondary" :loading="scimBusy">+ User</AppButton>
       </form>
@@ -235,12 +256,16 @@ async function copyStr(val: string, label: string) {
         v-if="scimUsers.length"
         class="divide-y divide-slate-200 border-y-2 border-slate-950 text-xs"
       >
-        <li v-for="u in scimUsers" :key="u.id" class="flex items-center justify-between py-2.5">
-          <div>
+        <li
+          v-for="u in scimUsers"
+          :key="u.id"
+          class="flex items-center justify-between gap-2 py-2.5"
+        >
+          <div class="min-w-0 truncate">
             <span class="font-semibold">{{ u.displayName }}</span>
             <span class="ml-2 font-mono text-slate-600">{{ u.userName }}</span>
           </div>
-          <AppButton variant="ghost" size="sm" @click="deleteScimUser(u.id)"
+          <AppButton variant="ghost" size="sm" class="shrink-0" @click="deleteScimUser(u.id)"
             ><span class="text-rose-700">Hapus</span></AppButton
           >
         </li>

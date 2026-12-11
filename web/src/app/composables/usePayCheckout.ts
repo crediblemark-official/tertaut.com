@@ -11,6 +11,7 @@ import {
 import {
   fetchCheckoutProductMeta,
   processCheckoutSession,
+  resolveCustomDomainAppId,
   validateCheckoutCoupon,
 } from "../lib/payCheckoutApi";
 export type { CheckoutProductMeta, ProductPriceItem };
@@ -65,13 +66,14 @@ export function usePayCheckout() {
   onMounted(async () => {
     const q = parsePayQueryParams(window.location.search);
     isTestMode.value = q.isTestMode;
-    appId.value = q.appId;
-    if (!q.appId) {
+    const resolvedAppId = q.appId || (await resolveCustomDomainAppId());
+    appId.value = resolvedAppId;
+    if (!resolvedAppId) {
       loadingProduct.value = false;
       loadError.value = "Parameter produk (?app=...) tidak ditemukan pada tautan checkout.";
       return;
     }
-    await fetchProductMeta(q.appId, q.priceId);
+    await fetchProductMeta(resolvedAppId, q.priceId);
   });
 
   const selectedPlan = computed<ProductPriceItem | null>(() => {
@@ -134,6 +136,16 @@ export function usePayCheckout() {
     couponError.value = "";
   }
 
+  const activeTestMode = computed(() => {
+    if (!product.value) return isTestMode.value;
+    return Boolean(
+      product.value.effectiveTestMode || (isTestMode.value && product.value.canTestCheckout)
+    );
+  });
+  const ignoredTestParam = computed(() =>
+    Boolean(isTestMode.value && product.value && !product.value.canTestCheckout)
+  );
+
   async function submitCheckout() {
     if (!email.value.trim() || !appId.value) return;
     busy.value = true;
@@ -148,7 +160,7 @@ export function usePayCheckout() {
         quantity: quantity.value,
         customAmount: selectedPlan.value?.pricingModel === "pwyw" ? customAmount.value : undefined,
         couponCode: appliedCoupon.value?.code || undefined,
-        testMode: isTestMode.value || undefined,
+        testMode: activeTestMode.value || undefined,
       });
       if (result.redirectUrl) {
         window.location.href = result.redirectUrl;
@@ -172,6 +184,8 @@ export function usePayCheckout() {
 
   return {
     isTestMode,
+    activeTestMode,
+    ignoredTestParam,
     product,
     selectedPriceId,
     selectedPlan,

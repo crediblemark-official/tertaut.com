@@ -17,7 +17,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 </script>
 
 <template>
-  <header class="sticky top-0 z-30 border-b border-slate-200 bg-canvas/95 backdrop-blur-md">
+  <header class="sticky top-0 z-30 border-b-2 border-slate-950 bg-canvas/95 backdrop-blur-md">
     <div class="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
       <a href="/" class="flex items-center transition-opacity hover:opacity-85">
         <BrandLogo :size="28" badge="v3" />
@@ -83,7 +83,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
         @click="mobileOpen = !mobileOpen"
         :aria-expanded="mobileOpen"
         aria-label="Toggle menu navigasi"
-        class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-slate-200 bg-surface text-slate-950 transition hover:bg-slate-50 md:hidden"
+        class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-none border-2 border-slate-950 bg-surface text-slate-950 transition hover:bg-slate-50 md:hidden"
       >
         <AppIcon :name="mobileOpen ? 'close' : 'menu'" :size="20" />
       </button>
@@ -92,7 +92,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
     <nav
       v-if="mobileOpen"
       aria-label="Navigasi Mobile"
-      class="divide-y divide-slate-200 border-t border-slate-200 bg-surface md:hidden"
+      class="divide-y-2 divide-slate-950 border-t-2 border-slate-950 bg-surface md:hidden"
     >
       <a
         href="/pricing/"
@@ -132,7 +132,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
             type="button"
             @click="setLocale('id')"
             :class="locale === 'id' ? 'bg-amber-400 text-slate-950' : 'text-slate-600'"
-            class="px-2.5 py-1 font-mono text-xs font-extrabold"
+            class="min-h-[44px] px-3.5 font-mono text-xs font-extrabold"
           >
             ID
           </button>
@@ -140,7 +140,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
             type="button"
             @click="setLocale('en')"
             :class="locale === 'en' ? 'bg-amber-400 text-slate-950' : 'text-slate-600'"
-            class="border-l-2 border-slate-950 px-2.5 py-1 font-mono text-xs font-extrabold"
+            class="min-h-[44px] border-l-2 border-slate-950 px-3.5 font-mono text-xs font-extrabold"
           >
             EN
           </button>

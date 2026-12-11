@@ -9,7 +9,9 @@ use crate::{
     error::AppError,
     services::{
         audit::record_audit_log,
-        tier_guard::{check_activation_quota, resolve_app_owner_tier},
+        tier_guard::{
+            check_activation_quota, check_product_and_account_active, resolve_app_owner_tier,
+        },
     },
 };
 
@@ -57,6 +59,7 @@ pub async fn activate_license(
 
     let license_id: String = row.get("id");
     let app_id: String = row.get("app_id");
+    check_product_and_account_active(db, &app_id).await?;
     let status: String = row.get("status");
     if status != "ACTIVE" {
         return Err(AppError::Forbidden(format!("license status is {status}")));

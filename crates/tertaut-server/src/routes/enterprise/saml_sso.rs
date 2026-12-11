@@ -1,8 +1,8 @@
 use axum::{
     Json,
-    extract::State,
+    extract::{Query, State},
     http::{HeaderValue, StatusCode, header},
-    response::{IntoResponse, Redirect, Response},
+    response::{Html, IntoResponse, Redirect, Response},
 };
 use base64::{Engine as _, engine::general_purpose::STANDARD as B64_STD};
 use better_auth::__private_core::utils::cookie_utils::create_session_cookie;
@@ -19,7 +19,7 @@ use super::scim::sync_scim_user_to_auth;
 use crate::{
     auth::AppAuthSchema,
     error::AppError,
-    routes::products::resolve_builder_id,
+    routes::products::{resolve_builder_id, resolve_workspace_access},
     services::{
         package_proxy::validate_safe_external_url,
         saml_sso::{parse_and_extract_saml_metadata, verify_saml_assertion},
@@ -69,23 +69,135 @@ pub async fn handle_get_saml_config(
     .await?;
 
     let base = state.config.better_auth_url.trim_end_matches('/');
+    let mut ready = false;
     let config = row.map(|r| {
+        let idp_entity: String = r.get("idp_entity_id");
+        let idp_sso: String = r.get("idp_sso_url");
+        let idp_cert: String = r.get("idp_certificate_pem");
+        let enabled: bool = r.get("enabled");
+        let domains: Vec<String> = r.get("allowed_domains");
+        ready = enabled && !idp_sso.trim().is_empty() && !idp_cert.trim().is_empty();
         json!({
-            "idpEntityId": r.get::<String, _>("idp_entity_id"),
-            "idpSsoUrl": r.get::<String, _>("idp_sso_url"),
-            "idpCertificatePem": r.get::<String, _>("idp_certificate_pem"),
-            "enabled": r.get::<bool, _>("enabled"),
-            "allowedDomains": r.get::<Vec<String>, _>("allowed_domains"),
+            "idpEntityId": idp_entity,
+            "idpSsoUrl": idp_sso,
+            "idpCertificatePem": idp_cert,
+            "enabled": enabled,
+            "allowedDomains": domains,
             "updatedAt": r.get::<DateTime<Utc>, _>("updated_at"),
         })
     });
+    let status = if ready {
+        "ACTIVE"
+    } else if config.is_some() {
+        "DRAFT"
+    } else {
+        "UNCONFIGURED"
+    };
 
     Ok(Json(json!({
-        "status": "BETA",
+        "status": status,
         "spEntityId": format!("{base}/v1/enterprise/saml/metadata"),
         "acsUrl": format!("{base}/api/auth/sso/saml2/callback"),
+        "loginUrl": format!("{base}/v1/enterprise/saml/login"),
         "config": config,
     })))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SamlLoginQuery {
+    email: Option<String>,
+    domain: Option<String>,
+    redirect: Option<String>,
+    format: Option<String>,
+}
+
+fn escape_html_attr(s: &str) -> String {
+    s.replace('&', "&amp;")
+        .replace('"', "&quot;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+}
+
+pub async fn handle_saml_login(
+    State(state): State<AppState>,
+    Query(q): Query<SamlLoginQuery>,
+) -> Result<Response, AppError> {
+    let domain = q
+        .domain
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_ascii_lowercase)
+        .or_else(|| {
+            q.email.as_deref().and_then(|e| {
+                e.trim()
+                    .split_once('@')
+                    .map(|(_, d)| d.to_ascii_lowercase())
+            })
+        })
+        .map(|d| d.trim_start_matches('@').to_string())
+        .filter(|d| !d.is_empty())
+        .ok_or_else(|| AppError::BadRequest("email atau domain perusahaan wajib diisi".into()))?;
+
+    let row = sqlx::query(
+        r#"
+        SELECT idp_sso_url
+        FROM saml_configs
+        WHERE enabled = TRUE
+          AND idp_sso_url <> ''
+          AND $1 = ANY(allowed_domains)
+        ORDER BY updated_at DESC
+        LIMIT 1
+        "#,
+    )
+    .bind(&domain)
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or_else(|| {
+        AppError::NotFound(format!(
+            "konfigurasi SAML SSO aktif untuk domain '{domain}' belum tersedia"
+        ))
+    })?;
+
+    let idp_sso_url: String = row.get("idp_sso_url");
+    let base = state.config.better_auth_url.trim_end_matches('/');
+    let req_id = format!("_tt_{}", Uuid::new_v4().simple());
+    let issue_instant = Utc::now().format("%Y-%m-%dT%H:%M:%SZ").to_string();
+    let sp_entity_id = format!("{base}/v1/enterprise/saml/metadata");
+    let acs_url = format!("{base}/api/auth/sso/saml2/callback");
+
+    let authn_xml = format!(
+        r#"<samlp:AuthnRequest xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" ID="{req_id}" Version="2.0" IssueInstant="{issue_instant}" Destination="{}" AssertionConsumerServiceURL="{acs_url}" ProtocolBinding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST"><saml:Issuer>{sp_entity_id}</saml:Issuer><samlp:NameIDPolicy Format="urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress" AllowCreate="true"/></samlp:AuthnRequest>"#,
+        escape_html_attr(&idp_sso_url)
+    );
+    let saml_request = B64_STD.encode(authn_xml.as_bytes());
+    let relay_state = q
+        .redirect
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| {
+            s.starts_with('/') && !s.starts_with("//") && !s.contains('\r') && !s.contains('\n')
+        })
+        .unwrap_or("/dashboard")
+        .to_string();
+
+    if q.format.as_deref() == Some("json") {
+        return Ok(Json(json!({
+            "mode": "post",
+            "idpSsoUrl": idp_sso_url,
+            "samlRequest": saml_request,
+            "relayState": relay_state,
+        }))
+        .into_response());
+    }
+
+    let html = format!(
+        r#"<!doctype html><html><body style="font-family:sans-serif;padding:2rem"><p>Mengarahkan ke penyedia identitas SSO...</p><form id="saml-form" method="POST" action="{}"><input type="hidden" name="SAMLRequest" value="{saml_request}"/><input type="hidden" name="RelayState" value="{}"/><noscript><button type="submit">Lanjutkan ke SSO</button></noscript></form><script>document.getElementById('saml-form').submit();</script></body></html>"#,
+        escape_html_attr(&idp_sso_url),
+        escape_html_attr(&relay_state)
+    );
+    Ok(Html(html).into_response())
 }
 
 #[derive(Deserialize)]
@@ -287,7 +399,13 @@ pub async fn handle_upsert_saml_config(
     State(state): State<AppState>,
     Json(req): Json<UpsertSamlConfigReq>,
 ) -> Result<Json<Value>, AppError> {
-    let builder_id = resolve_builder_id(&state.db, &session).await?;
+    let access = resolve_workspace_access(&state.db, &session).await?;
+    if !access.role.can_manage_team() {
+        return Err(AppError::Forbidden(
+            "konfigurasi SAML SSO hanya diizinkan untuk owner atau admin".into(),
+        ));
+    }
+    let builder_id = access.builder_id;
     if !req.idp_sso_url.trim().is_empty() {
         let _ = validate_safe_external_url(&req.idp_sso_url).await?;
     }

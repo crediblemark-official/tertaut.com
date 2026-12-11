@@ -1,20 +1,24 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
-import { apiJson, extractApiError } from "../../../lib/api";
+import { computed, onMounted, ref } from "vue";
+import { apiJson, copyText, extractApiError } from "../../../lib/api";
 import AppBadge from "../../common/AppBadge.vue";
 import AppButton from "../../common/AppButton.vue";
 import AppInput from "../../common/AppInput.vue";
 
 const members = ref<any[]>([]);
+const myRole = ref<string>("owner");
+const canManageTeam = computed(() => myRole.value === "owner" || myRole.value === "admin");
 const inviteEmail = ref("");
 const inviteRole = ref("developer");
 const inviting = ref(false);
 const removingId = ref<string | null>(null);
+const sandboxInviteUrl = ref("");
 const feedback = ref<{ msg: string; err?: boolean } | null>(null);
 
 async function loadTeam() {
   try {
-    const res = await apiJson<{ members: any[] }>("/v1/account/team");
+    const res = await apiJson<{ myRole?: string; members: any[] }>("/v1/account/team");
+    if (res.myRole) myRole.value = res.myRole;
     members.value = res.members || [];
   } catch {
     // ignore initial load error
@@ -25,14 +29,22 @@ async function inviteMember() {
   if (!inviteEmail.value.trim()) return;
   inviting.value = true;
   feedback.value = null;
+  sandboxInviteUrl.value = "";
   try {
-    await apiJson("/v1/account/team", {
+    const res = await apiJson<{ emailSent?: boolean; inviteToken?: string }>("/v1/account/team", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email: inviteEmail.value.trim(), role: inviteRole.value }),
     });
     inviteEmail.value = "";
-    feedback.value = { msg: "Kolaborator ditambahkan ke workspace." };
+    if (res.inviteToken) {
+      sandboxInviteUrl.value = `${window.location.origin}/dashboard?team_invite=${encodeURIComponent(res.inviteToken)}`;
+    }
+    feedback.value = {
+      msg: res.emailSent
+        ? "Email undangan tim dikirim. Menunggu penerima menyetujui tautan."
+        : "Undangan dibuat. Bagikan tautan konfirmasi kepada kolaborator.",
+    };
     await loadTeam();
   } catch (e: any) {
     feedback.value = { msg: extractApiError(e?.message, "Gagal mengundang anggota"), err: true };
@@ -58,16 +70,30 @@ onMounted(loadTeam);
 
 <template>
   <div class="space-y-4 border-2 border-slate-950 bg-surface p-4 text-xs wa-cta-offset lg:p-6">
-    <div class="border-b-2 border-slate-950 pb-3">
-      <h3 class="font-mono text-xs font-extrabold uppercase tracking-wider text-slate-950">
-        Anggota Tim &amp; Peran Workspace
-      </h3>
-      <p class="mt-0.5 text-slate-600">
-        Undang tim dengan peran khusus (Admin penuh, Developer untuk API/Webhook, atau Finance).
-      </p>
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-slate-950 pb-3">
+      <div>
+        <h3 class="font-mono text-xs font-extrabold uppercase tracking-wider text-slate-950">
+          Anggota Tim &amp; Peran Workspace
+        </h3>
+        <p class="mt-0.5 text-slate-600">
+          Undang tim dengan peran khusus (Admin penuh, Developer untuk API/Webhook, atau Finance).
+        </p>
+      </div>
+      <AppBadge tone="info">Peran Anda: {{ myRole.toUpperCase() }}</AppBadge>
     </div>
 
-    <form @submit.prevent="inviteMember" class="grid grid-cols-1 items-end gap-3 sm:grid-cols-4">
+    <div
+      v-if="!canManageTeam"
+      class="border border-amber-400 bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-900"
+    >
+      Hanya Owner atau Admin yang dapat mengundang atau menghapus anggota tim.
+    </div>
+
+    <form
+      v-else
+      @submit.prevent="inviteMember"
+      class="grid grid-cols-1 items-end gap-3 sm:grid-cols-4"
+    >
       <div class="sm:col-span-2">
         <AppInput
           id="team-email"
@@ -106,6 +132,20 @@ onMounted(loadTeam);
       {{ feedback.msg }}
     </div>
 
+    <div
+      v-if="sandboxInviteUrl"
+      class="flex flex-wrap items-center justify-between gap-2 border border-slate-950 bg-slate-50 px-3 py-2"
+    >
+      <span class="truncate font-mono text-[11px] text-slate-800">{{ sandboxInviteUrl }}</span>
+      <button
+        type="button"
+        @click="copyText(sandboxInviteUrl)"
+        class="border border-slate-950 bg-white px-2 py-1 font-mono text-[10px] font-bold uppercase"
+      >
+        Salin Link Undangan
+      </button>
+    </div>
+
     <div class="divide-y divide-slate-200 border-2 border-slate-950">
       <div v-if="members.length === 0" class="px-4 py-4 text-slate-500">
         Belum ada anggota tim tambahan. Hanya pemilik akun yang memiliki akses.
@@ -122,6 +162,7 @@ onMounted(loadTeam);
         <div class="flex items-center gap-2">
           <AppBadge tone="info">{{ m.status }}</AppBadge>
           <button
+            v-if="canManageTeam"
             type="button"
             :disabled="removingId === m.id"
             @click="removeMember(m.id)"

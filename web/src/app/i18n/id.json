@@ -181,7 +181,7 @@
     "formDesc": "Cairkan saldo bersih ke rekening bank lokal atau dompet USDC.",
     "channelLabel": "Jalur Pencairan",
     "bankLocalOpt": "Bank Lokal (IDR)",
-    "usdcOpt": "Dompet USDC",
+    "usdcOpt": "Dompet USDC (Belum Tersedia)",
     "walletLabel": "Alamat Dompet USDC",
     "invalidForm": "Nominal dan detail rekening wajib diisi",
     "exceedsBalance": "Nominal melebihi saldo siap cair",

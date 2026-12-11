@@ -18,7 +18,7 @@ const emit = defineEmits<{
   signOut: [];
 }>();
 
-const { t } = useI18n();
+const { locale, setLocale, t } = useI18n();
 </script>
 
 <template>
@@ -79,6 +79,33 @@ const { t } = useI18n();
             width: `${maxActivations ? Math.min(100, Math.round((activations / maxActivations) * 100)) : 0}%`,
           }"
         ></div>
+      </div>
+    </div>
+
+    <div
+      v-if="!collapsed"
+      class="flex items-center justify-between border-2 border-slate-950 bg-surface px-2.5 py-1.5 sm:hidden"
+    >
+      <span class="font-mono text-[10px] font-bold uppercase text-slate-600">{{
+        t("header.langAria")
+      }}</span>
+      <div class="inline-flex border-2 border-slate-950">
+        <button
+          type="button"
+          @click="setLocale('id')"
+          :class="locale === 'id' ? 'bg-amber-400 text-slate-950' : 'text-slate-600'"
+          class="px-2 py-0.5 font-mono text-[11px] font-extrabold"
+        >
+          ID
+        </button>
+        <button
+          type="button"
+          @click="setLocale('en')"
+          :class="locale === 'en' ? 'bg-amber-400 text-slate-950' : 'text-slate-600'"
+          class="border-l-2 border-slate-950 px-2 py-0.5 font-mono text-[11px] font-extrabold"
+        >
+          EN
+        </button>
       </div>
     </div>
 

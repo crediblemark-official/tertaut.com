@@ -181,7 +181,7 @@
     "formDesc": "Withdraw net balance to a local bank account or USDC wallet.",
     "channelLabel": "Payout Channel",
     "bankLocalOpt": "Local Bank (IDR)",
-    "usdcOpt": "USDC Wallet",
+    "usdcOpt": "USDC Wallet (Not Yet Available)",
     "walletLabel": "USDC Wallet Address",
     "invalidForm": "Amount and destination details are required",
     "exceedsBalance": "Amount exceeds available balance",

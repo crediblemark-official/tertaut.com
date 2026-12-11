@@ -14,7 +14,7 @@ use uuid::Uuid;
 use crate::{
     auth::AppAuthSchema,
     error::AppError,
-    routes::products::{assert_product_owner, resolve_builder_id},
+    routes::products::{assert_product_owner, resolve_builder_id, resolve_workspace_access},
     services::{licensing::ensure_product_signing_key, package_proxy::validate_safe_external_url},
     state::AppState,
 };
@@ -111,7 +111,13 @@ pub async fn handle_create_release(
     State(state): State<AppState>,
     Json(req): Json<CreateReleaseReq>,
 ) -> Result<Json<Value>, AppError> {
-    let builder_id = resolve_builder_id(&state.db, &session).await?;
+    let access = resolve_workspace_access(&state.db, &session).await?;
+    if !access.role.can_manage_dev() {
+        return Err(AppError::Forbidden(
+            "publikasi rilis memerlukan peran owner, admin, atau developer".into(),
+        ));
+    }
+    let builder_id = access.builder_id;
     assert_product_owner(&state.db, builder_id, &req.app_id).await?;
     let _ = validate_safe_external_url(&req.artifact_url).await?;
 
@@ -138,7 +144,13 @@ pub async fn handle_delete_release(
     State(state): State<AppState>,
     Path(release_id): Path<Uuid>,
 ) -> Result<Json<Value>, AppError> {
-    let builder_id = resolve_builder_id(&state.db, &session).await?;
+    let access = resolve_workspace_access(&state.db, &session).await?;
+    if !access.role.can_manage_dev() {
+        return Err(AppError::Forbidden(
+            "penghapusan rilis memerlukan peran owner, admin, atau developer".into(),
+        ));
+    }
+    let builder_id = access.builder_id;
     let res = sqlx::query(
         r#"
         DELETE FROM product_releases pr

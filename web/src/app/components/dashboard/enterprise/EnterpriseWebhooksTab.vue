@@ -91,7 +91,6 @@ async function deleteWebhook(id: string) {
         <h3 class="font-mono text-xs font-extrabold uppercase text-slate-950">
           Endpoints Terdaftar ({{ webhooks.length }})
         </h3>
-        <AppBadge tone="warning">BETA</AppBadge>
       </div>
       <AppButton size="sm" variant="accent" @click="showModal = true">+ Tambah Kait Web</AppButton>
     </div>

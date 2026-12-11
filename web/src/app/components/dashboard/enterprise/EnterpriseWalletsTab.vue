@@ -47,7 +47,6 @@ async function adjustWallet(op: "topup" | "debit") {
     <div class="space-y-4 border-2 border-slate-950 bg-surface p-5 wa-cta-offset lg:col-span-5">
       <div class="flex items-center justify-between gap-2">
         <h3 class="text-sm font-bold text-slate-950">Top-up / Debit Kredit</h3>
-        <AppBadge tone="warning">BETA</AppBadge>
       </div>
       <AppInput
         id="wallet-email"

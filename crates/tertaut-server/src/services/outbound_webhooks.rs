@@ -7,7 +7,9 @@ use sha2::Sha256;
 use sqlx::{PgPool, Row};
 use uuid::Uuid;
 
-use crate::services::package_proxy::validate_safe_external_url;
+use crate::services::{
+    email::send_vendor_webhook_fail_email, package_proxy::validate_safe_external_url,
+};
 
 type HmacSha256 = Hmac<Sha256>;
 
@@ -49,6 +51,8 @@ pub async fn retry_pending_deliveries(db: PgPool, http: reqwest::Client) {
 
     for r in rows {
         let delivery_id: Uuid = r.get("id");
+        let webhook_id: Uuid = r.get("webhook_id");
+        let app_id: String = r.get("app_id");
         let target_url: String = r.get("target_url");
         let event_type: String = r.get("event_type");
         let payload: Value = r.get("payload");
@@ -56,25 +60,92 @@ pub async fn retry_pending_deliveries(db: PgPool, http: reqwest::Client) {
         attempt_delivery(
             &db,
             &http,
-            delivery_id,
-            &target_url,
-            &event_type,
-            &payload,
-            secret.as_deref(),
+            DeliveryAttemptCtx {
+                delivery_id,
+                webhook_id,
+                app_id: &app_id,
+                target_url: &target_url,
+                event_type: &event_type,
+                body_json: &payload,
+                secret: secret.as_deref(),
+            },
         )
         .await;
     }
 }
 
+async fn maybe_notify_vendor_webhook_failure(
+    db: &PgPool,
+    http: &reqwest::Client,
+    webhook_id: Uuid,
+    app_id: &str,
+    target_url: &str,
+    event_type: &str,
+    error_msg: &str,
+) {
+    let row = sqlx::query(
+        r#"
+        SELECT b.email
+        FROM outbound_webhooks ow
+        JOIN projects p ON p.id = ow.app_id
+        JOIN builders b ON b.id = p.builder_id
+        WHERE ow.id = $1
+          AND b.notify_on_webhook_fail = TRUE
+          AND (ow.last_failure_notified_at IS NULL OR ow.last_failure_notified_at < NOW() - INTERVAL '1 hour')
+        LIMIT 1
+        "#,
+    )
+    .bind(webhook_id)
+    .fetch_optional(db)
+    .await;
+
+    let Ok(Some(r)) = row else {
+        return;
+    };
+    let vendor_email: String = r.get("email");
+    let _ =
+        sqlx::query("UPDATE outbound_webhooks SET last_failure_notified_at = NOW() WHERE id = $1")
+            .bind(webhook_id)
+            .execute(db)
+            .await;
+    if let Err(err) = send_vendor_webhook_fail_email(
+        http,
+        &vendor_email,
+        app_id,
+        target_url,
+        event_type,
+        error_msg,
+    )
+    .await
+    {
+        tracing::warn!(%err, app_id, "gagal mengirim email peringatan kegagalan webhook");
+    }
+}
+
+struct DeliveryAttemptCtx<'a> {
+    delivery_id: Uuid,
+    webhook_id: Uuid,
+    app_id: &'a str,
+    target_url: &'a str,
+    event_type: &'a str,
+    body_json: &'a Value,
+    secret: Option<&'a str>,
+}
+
 async fn attempt_delivery(
     db: &PgPool,
     http: &reqwest::Client,
-    delivery_id: Uuid,
-    target_url: &str,
-    event_type: &str,
-    body_json: &Value,
-    secret: Option<&str>,
+    ctx: DeliveryAttemptCtx<'_>,
 ) -> (String, Option<i32>, Option<String>) {
+    let DeliveryAttemptCtx {
+        delivery_id,
+        webhook_id,
+        app_id,
+        target_url,
+        event_type,
+        body_json,
+        secret,
+    } = ctx;
     if let Err(err) = validate_safe_external_url(target_url).await {
         let err_str = err.to_string();
         update_delivery(db, delivery_id, "BLOCKED", 1, None, Some(&err_str)).await;
@@ -142,6 +213,13 @@ async fn attempt_delivery(
         last_err.as_deref(),
     )
     .await;
+    if status_str != "DELIVERED" {
+        let err_detail = last_err.as_deref().unwrap_or(&status_str);
+        maybe_notify_vendor_webhook_failure(
+            db, http, webhook_id, app_id, target_url, event_type, err_detail,
+        )
+        .await;
+    }
     (status_str, resp_code, last_err)
 }
 
@@ -228,11 +306,15 @@ async fn deliver_matching_webhooks(
         last_result = attempt_delivery(
             db,
             http,
-            delivery_id,
-            &target_url,
-            event_type,
-            &body_json,
-            secret.as_deref(),
+            DeliveryAttemptCtx {
+                delivery_id,
+                webhook_id,
+                app_id,
+                target_url: &target_url,
+                event_type,
+                body_json: &body_json,
+                secret: secret.as_deref(),
+            },
         )
         .await;
     }

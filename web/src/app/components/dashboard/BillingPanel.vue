@@ -188,8 +188,8 @@ async function deleteConnector(provider: string) {
           id="bill-apikey"
           v-model="connApiKey"
           type="password"
-          label="API Key (Opsional — Hosted Checkout Live)"
-          placeholder="sk_live_... / xnd_..."
+          label="API Key / Server Key (Opsional — Hosted Checkout Live)"
+          placeholder="sk_live_... / xnd_... / Mid-server-... / polar_oat_..."
           mono
         />
         <p

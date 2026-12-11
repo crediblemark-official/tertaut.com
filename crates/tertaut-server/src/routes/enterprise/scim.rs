@@ -14,7 +14,9 @@ use uuid::Uuid;
 use crate::{
     auth::AppAuthSchema,
     error::AppError,
-    routes::products::{resolve_builder_id, resolve_builder_id_from_user},
+    routes::products::{
+        resolve_builder_id, resolve_builder_id_from_user, resolve_workspace_access,
+    },
     state::AppState,
 };
 
@@ -145,7 +147,13 @@ pub async fn handle_create_scim_token(
     State(state): State<AppState>,
     Json(req): Json<CreateScimTokenReq>,
 ) -> Result<Json<Value>, AppError> {
-    let builder_id = resolve_builder_id(&state.db, &session).await?;
+    let access = resolve_workspace_access(&state.db, &session).await?;
+    if !access.role.can_manage_team() {
+        return Err(AppError::Forbidden(
+            "pengaturan token SCIM hanya diizinkan untuk owner atau admin".into(),
+        ));
+    }
+    let builder_id = access.builder_id;
     let id = Uuid::now_v7();
     let raw_token = format!(
         "scim_{}{}",
@@ -176,7 +184,13 @@ pub async fn handle_delete_scim_token(
     State(state): State<AppState>,
     Path(token_id): Path<Uuid>,
 ) -> Result<Json<Value>, AppError> {
-    let builder_id = resolve_builder_id(&state.db, &session).await?;
+    let access = resolve_workspace_access(&state.db, &session).await?;
+    if !access.role.can_manage_team() {
+        return Err(AppError::Forbidden(
+            "penghapusan token SCIM hanya diizinkan untuk owner atau admin".into(),
+        ));
+    }
+    let builder_id = access.builder_id;
     let res = sqlx::query("DELETE FROM scim_tokens WHERE id = $1 AND builder_id = $2")
         .bind(token_id)
         .bind(builder_id)

@@ -24,9 +24,11 @@ const {
 </script>
 
 <template>
-  <div class="flex min-h-screen flex-col items-center justify-center bg-canvas sm:px-4 sm:py-10">
+  <div
+    class="flex min-h-screen flex-col items-center justify-start bg-surface sm:justify-center sm:bg-canvas sm:px-4 sm:py-10"
+  >
     <div
-      class="w-full max-w-md border-y-2 border-slate-950 bg-surface p-6 sm:border-2 sm:p-7 sm:wa-dialog-offset"
+      class="w-full max-w-md border-b-2 border-slate-950 bg-surface p-5 sm:border-2 sm:p-7 sm:wa-dialog-offset"
     >
       <div class="mb-5 flex items-center justify-between border-b-2 border-slate-950 pb-4">
         <a href="/" class="flex items-center transition-opacity hover:opacity-85">
@@ -71,7 +73,9 @@ const {
                 ? "Buat Akun Vendor"
                 : mode === "forgot"
                   ? "Reset Password"
-                  : "Atur Password Baru"
+                  : mode === "sso"
+                    ? "Masuk via Enterprise SSO"
+                    : "Atur Password Baru"
           }}
         </h1>
         <p class="mt-1 text-xs text-slate-600">
@@ -82,7 +86,9 @@ const {
                 ? "Mulai gratis hingga 250 aktivasi aktif — tanpa kartu kredit."
                 : mode === "forgot"
                   ? "Masukkan email akun Anda untuk menerima tautan reset password."
-                  : "Masukkan password baru minimal 8 karakter."
+                  : mode === "sso"
+                    ? "Masukkan email kantor Anda untuk diarahkan ke IdP SAML 2.0 perusahaan."
+                    : "Masukkan password baru minimal 8 karakter."
           }}
         </p>
       </div>
@@ -90,13 +96,13 @@ const {
       <div role="alert" aria-live="polite">
         <div
           v-if="error"
-          class="mt-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-700"
+          class="mt-4 rounded-none border-2 border-slate-950 bg-rose-50 p-3 text-xs font-medium text-rose-700"
         >
           {{ error }}
         </div>
         <div
           v-if="successMsg"
-          class="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium text-emerald-700"
+          class="mt-4 rounded-none border-2 border-slate-950 bg-emerald-50 p-3 text-xs font-medium text-emerald-700"
         >
           {{ successMsg }}
         </div>
@@ -160,7 +166,7 @@ const {
           autocomplete="email"
           required
         />
-        <div v-if="mode !== 'forgot'" class="space-y-1.5">
+        <div v-if="mode !== 'forgot' && mode !== 'sso'" class="space-y-1.5">
           <div class="flex items-center justify-between">
             <label for="login-password" class="block text-xs font-semibold text-slate-700">
               {{ mode === "reset" ? "Password Baru" : "Password" }}
@@ -169,7 +175,7 @@ const {
               v-if="mode === 'signin'"
               type="button"
               @click="switchMode('forgot')"
-              class="text-xs font-semibold text-amber-700 hover:underline"
+              class="inline-flex min-h-[44px] items-center text-xs font-semibold text-amber-700 hover:underline sm:min-h-0"
             >
               Lupa password?
             </button>
@@ -183,7 +189,7 @@ const {
               placeholder="••••••••"
               :minlength="mode === 'signup' || mode === 'reset' ? 8 : undefined"
               :autocomplete="mode === 'signin' ? 'current-password' : 'new-password'"
-              class="min-h-[44px] w-full rounded-lg border border-slate-300 bg-surface px-3.5 py-2 pr-16 text-sm text-slate-950 placeholder:text-slate-400 focus:border-amber-600 focus:outline-none focus-visible:outline-2 focus-visible:outline-amber-600"
+              class="min-h-[44px] w-full rounded-none border-2 border-slate-950 bg-surface px-3.5 py-2 pr-16 text-sm text-slate-950 placeholder:text-slate-400 focus:border-amber-600 focus:outline-none focus-visible:outline-2 focus-visible:outline-amber-600"
             />
             <button
               type="button"
@@ -212,12 +218,23 @@ const {
                 ? "Daftar"
                 : mode === "forgot"
                   ? "Kirim"
-                  : "Simpan"
+                  : mode === "sso"
+                    ? "Lanjutkan via SAML SSO"
+                    : "Simpan"
           }}
         </AppButton>
 
         <AppButton
-          v-if="mode === 'forgot' || mode === 'reset'"
+          v-if="mode === 'signin'"
+          variant="ghost"
+          size="sm"
+          block
+          @click="switchMode('sso')"
+        >
+          Masuk dengan SAML SSO Perusahaan
+        </AppButton>
+        <AppButton
+          v-if="mode === 'forgot' || mode === 'reset' || mode === 'sso'"
           variant="ghost"
           size="sm"
           block
@@ -228,7 +245,7 @@ const {
       </form>
 
       <div
-        class="mt-6 flex items-center justify-between border-t border-slate-200 pt-4 text-xs font-medium text-slate-600"
+        class="mt-6 flex items-center justify-between border-t-2 border-slate-950 pt-4 text-xs font-medium text-slate-600"
       >
         <a
           href="/"

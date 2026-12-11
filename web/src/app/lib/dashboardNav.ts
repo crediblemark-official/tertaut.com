@@ -45,7 +45,6 @@ export const WS_NAV_ITEMS: NavItem<WsTab>[] = [
     label: "Distribusi & Kait Web",
     labelKey: "nav.distribution",
     icon: "plug",
-    badge: "BETA",
   },
   { id: "settings", label: "Pengaturan", labelKey: "nav.settings", icon: "settings" },
 ];
@@ -67,7 +66,6 @@ export const CUSTOMERS_SUB_TABS: NavItem<CustomersSubTab>[] = [
     label: "Meteran & Kredit",
     labelKey: "nav.metering",
     icon: "activity",
-    badge: "BETA",
   },
   { id: "resellers", label: "Penyalur & Kursi", labelKey: "nav.resellers", icon: "layers" },
 ];
@@ -85,14 +83,12 @@ export const DIST_SUB_TABS: NavItem<DistSubTab>[] = [
     label: "Rilis & Pembaru",
     labelKey: "nav.releasesUpdater",
     icon: "terminal",
-    badge: "BETA",
   },
   {
     id: "outbound",
     label: "Kait Web Keluar",
     labelKey: "nav.outboundWebhook",
     icon: "zap",
-    badge: "BETA",
   },
 ];
 

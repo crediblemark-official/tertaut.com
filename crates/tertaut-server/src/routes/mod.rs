@@ -211,6 +211,7 @@ fn portal_routes() -> Router<AppState> {
             "/v1/domains",
             get(portal::handle_list_domains).post(portal::handle_register_domain),
         )
+        .route("/v1/domains/tls-verify", get(portal::handle_tls_verify_ask))
         .route(
             "/v1/domains/{domain_id}",
             delete(portal::handle_delete_domain),

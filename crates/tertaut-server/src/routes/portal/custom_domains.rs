@@ -1,6 +1,7 @@
 use axum::{
     Json,
-    extract::{Path, State},
+    extract::{Path, Query, State},
+    http::StatusCode,
 };
 use better_auth::integrations::axum::CurrentSession;
 use serde::Deserialize;
@@ -11,10 +12,97 @@ use uuid::Uuid;
 use crate::{
     auth::AppAuthSchema,
     error::AppError,
-    routes::products::{assert_product_owner, resolve_builder_id},
+    routes::products::{assert_product_owner, resolve_builder_id, resolve_workspace_access},
     services::tier_guard::{enforce_feature_tier, resolve_vendor_tier},
     state::AppState,
 };
+
+fn platform_cname_target(state: &AppState) -> String {
+    let base = state.config.better_auth_url.trim();
+    let without_scheme = base
+        .strip_prefix("https://")
+        .or_else(|| base.strip_prefix("http://"))
+        .unwrap_or(base);
+    without_scheme
+        .split('/')
+        .next()
+        .unwrap_or("tertaut.com")
+        .split(':')
+        .next()
+        .unwrap_or("tertaut.com")
+        .to_ascii_lowercase()
+}
+
+fn build_dns_records(domain: &str, cname_target: &str, token: &str) -> Value {
+    json!({
+        "cname": {
+            "type": "CNAME",
+            "host": domain,
+            "value": cname_target,
+        },
+        "txt": {
+            "type": "TXT",
+            "host": format!("_tertaut.{domain}"),
+            "fallbackHost": domain,
+            "value": token,
+        }
+    })
+}
+
+async fn doh_has_txt(http: &reqwest::Client, host: &str, token: &str) -> bool {
+    let url = format!("https://cloudflare-dns.com/dns-query?name={host}&type=TXT");
+    let Ok(resp) = http
+        .get(&url)
+        .header("accept", "application/dns-json")
+        .send()
+        .await
+    else {
+        return false;
+    };
+    let Ok(json_val) = resp.json::<Value>().await else {
+        return false;
+    };
+    json_val
+        .get("Answer")
+        .and_then(|v| v.as_array())
+        .map(|arr| {
+            arr.iter().any(|ans| {
+                ans.get("data")
+                    .and_then(|d| d.as_str())
+                    .map(|s| s.contains(token))
+                    .unwrap_or(false)
+            })
+        })
+        .unwrap_or(false)
+}
+
+async fn doh_check_cname(http: &reqwest::Client, domain: &str, expected_target: &str) -> bool {
+    let url = format!("https://cloudflare-dns.com/dns-query?name={domain}&type=CNAME");
+    let Ok(resp) = http
+        .get(&url)
+        .header("accept", "application/dns-json")
+        .send()
+        .await
+    else {
+        return false;
+    };
+    let Ok(json_val) = resp.json::<Value>().await else {
+        return false;
+    };
+    let exp = expected_target.trim_end_matches('.').to_ascii_lowercase();
+    json_val
+        .get("Answer")
+        .and_then(|v| v.as_array())
+        .map(|arr| {
+            arr.iter().any(|ans| {
+                ans.get("data")
+                    .and_then(|d| d.as_str())
+                    .map(|s| s.trim_end_matches('.').eq_ignore_ascii_case(&exp))
+                    .unwrap_or(false)
+            })
+        })
+        .unwrap_or(false)
+}
 
 fn validate_domain_hostname(raw: &str) -> Result<String, AppError> {
     let domain = raw.trim().to_ascii_lowercase();
@@ -54,6 +142,7 @@ pub async fn handle_list_domains(
     State(state): State<AppState>,
 ) -> Result<Json<Value>, AppError> {
     let builder_id = resolve_builder_id(&state.db, &session).await?;
+    let cname_target = platform_cname_target(&state);
     let rows = sqlx::query(
         "SELECT id, app_id, domain, verification_token, verified FROM custom_domains WHERE builder_id = $1 ORDER BY created_at DESC LIMIT 100",
     )
@@ -63,16 +152,22 @@ pub async fn handle_list_domains(
     let list: Vec<Value> = rows
         .into_iter()
         .map(|r| {
+            let dom: String = r.get("domain");
+            let tok: String = r.get("verification_token");
             json!({
                 "id": r.get::<String, _>("id"),
                 "appId": r.get::<Option<String>, _>("app_id"),
-                "domain": r.get::<String, _>("domain"),
-                "verificationToken": r.get::<String, _>("verification_token"),
+                "domain": dom,
+                "verificationToken": tok,
+                "cnameTarget": cname_target,
+                "dnsRecords": build_dns_records(&dom, &cname_target, &tok),
                 "verified": r.get::<bool, _>("verified"),
             })
         })
         .collect();
-    Ok(Json(json!({ "domains": list })))
+    Ok(Json(
+        json!({ "cnameTarget": cname_target, "domains": list }),
+    ))
 }
 
 pub async fn handle_register_domain(
@@ -80,7 +175,13 @@ pub async fn handle_register_domain(
     State(state): State<AppState>,
     Json(req): Json<RegisterDomainReq>,
 ) -> Result<Json<Value>, AppError> {
-    let builder_id = resolve_builder_id(&state.db, &session).await?;
+    let access = resolve_workspace_access(&state.db, &session).await?;
+    if !access.role.can_manage_dev() {
+        return Err(AppError::Forbidden(
+            "pendaftaran custom domain memerlukan peran owner, admin, atau developer".into(),
+        ));
+    }
+    let builder_id = access.builder_id;
     let tier = resolve_vendor_tier(&state.db, builder_id).await?;
     enforce_feature_tier(tier, "custom_domain")?;
 
@@ -88,6 +189,7 @@ pub async fn handle_register_domain(
         assert_product_owner(&state.db, builder_id, aid).await?;
     }
     let clean_domain = validate_domain_hostname(&req.domain)?;
+    let cname_target = platform_cname_target(&state);
 
     let id = format!("dom_{}", Uuid::now_v7());
     let token = format!("tertaut-verify={}", Uuid::new_v4().simple());
@@ -101,9 +203,13 @@ pub async fn handle_register_domain(
     .bind(&token)
     .execute(&state.db)
     .await?;
-    Ok(Json(
-        json!({ "id": id, "domain": clean_domain, "txtRecord": token }),
-    ))
+    Ok(Json(json!({
+        "id": id,
+        "domain": clean_domain,
+        "txtRecord": token,
+        "cnameTarget": cname_target,
+        "dnsRecords": build_dns_records(&clean_domain, &cname_target, &token),
+    })))
 }
 
 pub async fn handle_delete_domain(
@@ -111,7 +217,13 @@ pub async fn handle_delete_domain(
     State(state): State<AppState>,
     Path(domain_id): Path<String>,
 ) -> Result<Json<Value>, AppError> {
-    let builder_id = resolve_builder_id(&state.db, &session).await?;
+    let access = resolve_workspace_access(&state.db, &session).await?;
+    if !access.role.can_manage_dev() {
+        return Err(AppError::Forbidden(
+            "penghapusan custom domain memerlukan peran owner, admin, atau developer".into(),
+        ));
+    }
+    let builder_id = access.builder_id;
     let res = sqlx::query("DELETE FROM custom_domains WHERE id = $1 AND builder_id = $2")
         .bind(&domain_id)
         .bind(builder_id)
@@ -128,7 +240,13 @@ pub async fn handle_verify_domain(
     State(state): State<AppState>,
     Path(domain_id): Path<String>,
 ) -> Result<Json<Value>, AppError> {
-    let builder_id = resolve_builder_id(&state.db, &session).await?;
+    let access = resolve_workspace_access(&state.db, &session).await?;
+    if !access.role.can_manage_dev() {
+        return Err(AppError::Forbidden(
+            "verifikasi custom domain memerlukan peran owner, admin, atau developer".into(),
+        ));
+    }
+    let builder_id = access.builder_id;
     let row = sqlx::query(
         "SELECT domain, verification_token, verified FROM custom_domains WHERE id = $1 AND builder_id = $2 LIMIT 1",
     )
@@ -141,39 +259,34 @@ pub async fn handle_verify_domain(
     let raw_domain: String = row.get("domain");
     let domain = validate_domain_hostname(&raw_domain)?;
     let expected_token: String = row.get("verification_token");
+    let cname_target = platform_cname_target(&state);
     if row.get::<bool, _>("verified") {
-        return Ok(Json(json!({ "verified": true, "domain": domain })));
+        let cname_ok = doh_check_cname(&state.http, &domain, &cname_target).await;
+        return Ok(Json(json!({
+            "verified": true,
+            "domain": domain,
+            "cnameTarget": cname_target,
+            "cnameOk": cname_ok,
+        })));
     }
 
-    let doh_url = format!("https://cloudflare-dns.com/dns-query?name={domain}&type=TXT");
-    let dns_json: Value = state
-        .http
-        .get(&doh_url)
-        .header("accept", "application/dns-json")
-        .send()
-        .await
-        .map_err(|e| AppError::Internal(anyhow::anyhow!("DNS lookup failed: {e}")))?
-        .json()
-        .await
-        .map_err(|e| AppError::Internal(anyhow::anyhow!("DNS JSON parse failed: {e}")))?;
-
-    let matched = dns_json
-        .get("Answer")
-        .and_then(|v| v.as_array())
-        .map(|arr| {
-            arr.iter().any(|ans| {
-                ans.get("data")
-                    .and_then(|d| d.as_str())
-                    .map(|s| s.contains(&expected_token))
-                    .unwrap_or(false)
-            })
-        })
-        .unwrap_or(false);
+    let txt_sub = format!("_tertaut.{domain}");
+    let (txt_sub_ok, txt_root_ok, cname_ok) = tokio::join!(
+        doh_has_txt(&state.http, &txt_sub, &expected_token),
+        doh_has_txt(&state.http, &domain, &expected_token),
+        doh_check_cname(&state.http, &domain, &cname_target),
+    );
+    let matched = txt_sub_ok || txt_root_ok;
 
     if !matched {
-        return Ok(Json(
-            json!({ "verified": false, "domain": domain, "expectedTxt": expected_token }),
-        ));
+        return Ok(Json(json!({
+            "verified": false,
+            "domain": domain,
+            "cnameTarget": cname_target,
+            "cnameOk": cname_ok,
+            "expectedTxt": expected_token,
+            "dnsRecords": build_dns_records(&domain, &cname_target, &expected_token),
+        })));
     }
 
     async fn provision_custom_domain_tls(
@@ -258,7 +371,7 @@ pub async fn handle_verify_domain(
             }
         }
 
-        (false, "manual_reverse_proxy", None)
+        (false, "dokploy_traefik_tls_ask", None)
     }
 
     sqlx::query("UPDATE custom_domains SET verified = TRUE WHERE id = $1")
@@ -273,10 +386,67 @@ pub async fn handle_verify_domain(
     Ok(Json(json!({
         "verified": true,
         "domain": domain,
+        "cnameTarget": cname_target,
+        "cnameOk": cname_ok,
         "tlsProvisioned": tls_provisioned,
         "provisioningMode": provisioning_provider,
         "provisioningError": provisioning_error,
     })))
+}
+
+#[derive(Deserialize)]
+pub struct TlsVerifyQuery {
+    domain: Option<String>,
+}
+
+/// On-demand TLS / edge ask endpoint (mirrors Dokploy/Caddy TLS verification):
+/// returns 200 OK only for verified custom domains or the primary platform host.
+pub async fn handle_tls_verify_ask(
+    State(state): State<AppState>,
+    Query(q): Query<TlsVerifyQuery>,
+) -> (StatusCode, Json<Value>) {
+    let raw = q.domain.as_deref().unwrap_or("");
+    let normalized = raw
+        .split(':')
+        .next()
+        .unwrap_or(raw)
+        .trim()
+        .trim_end_matches('.')
+        .to_ascii_lowercase();
+    if normalized.is_empty() {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "allowed": false, "reason": "domain required" })),
+        );
+    }
+
+    if normalized == platform_cname_target(&state) {
+        return (
+            StatusCode::OK,
+            Json(json!({ "allowed": true, "domain": normalized, "kind": "platform" })),
+        );
+    }
+
+    let found: Option<String> = sqlx::query_scalar(
+        "SELECT domain FROM custom_domains WHERE LOWER(domain) = $1 AND verified = TRUE LIMIT 1",
+    )
+    .bind(&normalized)
+    .fetch_optional(&state.db)
+    .await
+    .ok()
+    .flatten();
+
+    if found.is_some() {
+        (
+            StatusCode::OK,
+            Json(json!({ "allowed": true, "domain": normalized, "kind": "custom_domain" })),
+        )
+    } else {
+        (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "allowed": false, "domain": normalized })),
+        )
+    }
 }
 
 pub async fn handle_domain_proxy_config(
@@ -303,18 +473,20 @@ pub async fn handle_domain_proxy_config(
     let domain: String = row.get("domain");
     let verified: bool = row.get("verified");
     let upstream = state.config.better_auth_url.trim_end_matches('/');
+    let cname_target = platform_cname_target(&state);
 
     let caddyfile = format!(
-        "{domain} {{\n  reverse_proxy {upstream} {{\n    header_up Host {{host}}\n  }}\n}}"
+        "https://{domain} {{\n  tls {{\n    on_demand\n  }}\n  reverse_proxy {upstream} {{\n    header_up Host {{host}}\n  }}\n}}"
     );
     let nginx = format!(
         "server {{\n  listen 443 ssl http2;\n  server_name {domain};\n  location / {{\n    proxy_pass {upstream};\n    proxy_set_header Host $host;\n    proxy_set_header X-Forwarded-Proto $scheme;\n  }}\n}}"
     );
 
     Ok(Json(json!({
-        "status": "BETA",
-        "provisioningMode": "manual_reverse_proxy",
-        "tlsNote": "Konfigurasi reverse proxy (Caddy/Nginx) dan terminasi TLS dikelola oleh operator pada edge atau load-balancer Anda.",
+        "status": if verified { "ACTIVE" } else { "PENDING_DNS" },
+        "provisioningMode": "dokploy_traefik_tls_ask",
+        "tlsAskEndpoint": format!("{upstream}/v1/domains/tls-verify"),
+        "cnameTarget": cname_target,
         "domain": domain,
         "verified": verified,
         "caddyfile": caddyfile,

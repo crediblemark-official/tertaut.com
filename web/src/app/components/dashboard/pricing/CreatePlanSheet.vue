@@ -28,6 +28,7 @@ const licenseType = ref("node_locked");
 const maxSeats = ref(3);
 const maintenanceDays = ref(365);
 const creditsGrant = ref(1000);
+const externalPriceId = ref("");
 const savingPlan = ref(false);
 
 async function createPlan() {
@@ -50,9 +51,11 @@ async function createPlan() {
         maintenanceDays:
           pricingModel.value === "perpetual_maintenance" ? maintenanceDays.value : undefined,
         creditsGrant: pricingModel.value === "credit_pack" ? creditsGrant.value : undefined,
+        externalPriceId: externalPriceId.value.trim() || undefined,
       }),
     });
     name.value = "";
+    externalPriceId.value = "";
     emit("toast", "Paket harga ditambahkan");
     emit("created");
     emit("close");
@@ -165,6 +168,13 @@ async function createPlan() {
           mono
         />
       </div>
+      <AppInput
+        id="prc-ext-id"
+        v-model="externalPriceId"
+        label="External Product / Price ID (Opsional — Polar, Creem, Paddle)"
+        placeholder="prod_... atau pri_..."
+        mono
+      />
       <div class="flex justify-end gap-2 pt-2">
         <AppButton variant="secondary" @click="emit('close')">Batal</AppButton>
         <AppButton type="submit" :loading="savingPlan">Simpan</AppButton>

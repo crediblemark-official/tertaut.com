@@ -1,6 +1,6 @@
 /**
  * Modul Server-to-Server (S2S) Admin API.
- * Digunakan oleh backend pengembang dengan Secret Key (`tt_secret_...`).
+ * Digunakan oleh backend pengembang dengan Project API Key (`tt_live_...` / `tt_test_...`).
  */
 
 import { verifyWebhookSignature } from "../utils/crypto";
@@ -48,6 +48,22 @@ export class S2SModule {
   public async info(): Promise<any> {
     this.unsupported("info");
   }
+
+  /** Verifikasi & sinkronisasi konfigurasi produk S2S. */
+  public products = {
+    verify: async (appId?: string): Promise<any> =>
+      this.ctx.requestJson(`/v1/products/${enc(appId || this.ctx.appId)}/verify`, {
+        method: "GET",
+        headers: this.authHeaders(),
+      }),
+    sync: async (payload: Record<string, any>, appId?: string): Promise<any> =>
+      this.post(`/v1/products/${enc(appId || this.ctx.appId)}/sync`, payload),
+    getPublicKey: async (appId?: string): Promise<any> =>
+      this.ctx.requestJson(`/v1/products/${enc(appId || this.ctx.appId)}/public-key`, {
+        method: "GET",
+        headers: this.authHeaders(),
+      }),
+  };
 
   /** Manajemen Aplikasi di bawah builder. */
   public apps = {

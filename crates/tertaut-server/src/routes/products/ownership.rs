@@ -2,7 +2,7 @@ use axum::{
     extract::FromRequestParts,
     http::{HeaderMap, request::Parts},
 };
-use better_auth::integrations::axum::CurrentSession;
+use better_auth::integrations::axum::{CurrentSession, OptionalSession};
 use sqlx::{PgPool, Row};
 use uuid::Uuid;
 
@@ -16,6 +16,7 @@ pub struct ProductAuthContext {
     pub builder_id: Uuid,
     pub is_test_mode: bool,
     pub via_api_key: bool,
+    pub role: WorkspaceRole,
 }
 
 pub enum ProductAuth {
@@ -72,12 +73,13 @@ impl ProductAuth {
         let clean_app_id = app_id.trim();
         match self {
             Self::Session(session) => {
-                let builder_id = resolve_builder_id(db, session).await?;
-                assert_product_owner(db, builder_id, clean_app_id).await?;
+                let access = resolve_workspace_access(db, session).await?;
+                assert_product_owner(db, access.builder_id, clean_app_id).await?;
                 Ok(ProductAuthContext {
-                    builder_id,
+                    builder_id: access.builder_id,
                     is_test_mode: false,
                     via_api_key: false,
+                    role: access.role,
                 })
             }
             Self::ApiKey(api_key) => {
@@ -113,21 +115,69 @@ impl ProductAuth {
                     builder_id,
                     is_test_mode: matches_test && !matches_live,
                     via_api_key: true,
+                    role: WorkspaceRole::Developer,
                 })
             }
         }
     }
 }
 
-pub async fn resolve_builder_id_from_user(
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WorkspaceRole {
+    Owner,
+    Admin,
+    Developer,
+    Finance,
+}
+
+impl WorkspaceRole {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Owner => "owner",
+            Self::Admin => "admin",
+            Self::Developer => "developer",
+            Self::Finance => "finance",
+        }
+    }
+
+    pub fn from_db(raw: &str) -> Self {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "admin" => Self::Admin,
+            "finance" => Self::Finance,
+            _ => Self::Developer,
+        }
+    }
+
+    pub fn can_manage_team(self) -> bool {
+        matches!(self, Self::Owner | Self::Admin)
+    }
+
+    pub fn can_manage_dev(self) -> bool {
+        matches!(self, Self::Owner | Self::Admin | Self::Developer)
+    }
+
+    pub fn can_manage_finance(self) -> bool {
+        matches!(self, Self::Owner | Self::Admin | Self::Finance)
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct WorkspaceAccess {
+    pub builder_id: Uuid,
+    pub role: WorkspaceRole,
+}
+
+pub async fn resolve_workspace_access_from_user(
     db: &PgPool,
     uid: &str,
     email: Option<&str>,
-) -> Result<Uuid, AppError> {
+) -> Result<WorkspaceAccess, AppError> {
     let clean_uid = uid.trim();
     if clean_uid.is_empty() {
         return Err(AppError::Unauthorized("sesi pengguna tidak valid".into()));
     }
+    let clean_email = email.map(str::trim).filter(|s| !s.is_empty());
+
     let existing: Option<Uuid> = sqlx::query_scalar(
         r#"
         SELECT id FROM builders
@@ -138,22 +188,53 @@ pub async fn resolve_builder_id_from_user(
         "#,
     )
     .bind(clean_uid)
-    .bind(email.map(str::trim).filter(|s| !s.is_empty()))
+    .bind(clean_email)
     .fetch_optional(db)
     .await?;
 
     if let Some(id) = existing {
-        return Ok(id);
+        return Ok(WorkspaceAccess {
+            builder_id: id,
+            role: WorkspaceRole::Owner,
+        });
     }
 
-    Ok(Uuid::parse_str(clean_uid)
-        .unwrap_or_else(|_| Uuid::new_v5(&Uuid::NAMESPACE_OID, clean_uid.as_bytes())))
+    let member_row = sqlx::query(
+        r#"
+        SELECT builder_id, role
+        FROM builder_team_members
+        WHERE status = 'ACTIVE'
+          AND (member_user_id = $1 OR ($2::TEXT IS NOT NULL AND LOWER(member_email) = LOWER($2)))
+        ORDER BY accepted_at DESC NULLS LAST, created_at DESC
+        LIMIT 1
+        "#,
+    )
+    .bind(clean_uid)
+    .bind(clean_email)
+    .fetch_optional(db)
+    .await?;
+
+    if let Some(r) = member_row {
+        let builder_id: Uuid = r.get("builder_id");
+        let role_str: String = r.get("role");
+        return Ok(WorkspaceAccess {
+            builder_id,
+            role: WorkspaceRole::from_db(&role_str),
+        });
+    }
+
+    let fallback_id = Uuid::parse_str(clean_uid)
+        .unwrap_or_else(|_| Uuid::new_v5(&Uuid::NAMESPACE_OID, clean_uid.as_bytes()));
+    Ok(WorkspaceAccess {
+        builder_id: fallback_id,
+        role: WorkspaceRole::Owner,
+    })
 }
 
-pub async fn resolve_builder_id(
+pub async fn resolve_workspace_access(
     db: &PgPool,
     session: &CurrentSession<AppAuthSchema>,
-) -> Result<Uuid, AppError> {
+) -> Result<WorkspaceAccess, AppError> {
     let uid = session
         .user
         .id
@@ -173,7 +254,61 @@ pub async fn resolve_builder_id(
     } else {
         None
     };
-    resolve_builder_id_from_user(db, uid, email.as_deref()).await
+    resolve_workspace_access_from_user(db, uid, email.as_deref()).await
+}
+
+pub async fn resolve_builder_id_from_user(
+    db: &PgPool,
+    uid: &str,
+    email: Option<&str>,
+) -> Result<Uuid, AppError> {
+    Ok(resolve_workspace_access_from_user(db, uid, email)
+        .await?
+        .builder_id)
+}
+
+pub async fn resolve_builder_id(
+    db: &PgPool,
+    session: &CurrentSession<AppAuthSchema>,
+) -> Result<Uuid, AppError> {
+    Ok(resolve_workspace_access(db, session).await?.builder_id)
+}
+
+pub async fn is_session_product_member(
+    db: &PgPool,
+    session: &OptionalSession<AppAuthSchema>,
+    app_id: &str,
+) -> bool {
+    let Some(sess) = &session.0 else {
+        return false;
+    };
+    let Some(uid) = sess
+        .user
+        .id
+        .as_str()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    else {
+        return false;
+    };
+    let email_verified = sess
+        .user
+        .email_verified
+        .typed()
+        .ok()
+        .copied()
+        .unwrap_or(false);
+    let email = if email_verified {
+        sess.user.email.typed().ok().and_then(|o| o.clone())
+    } else {
+        None
+    };
+    let Ok(access) = resolve_workspace_access_from_user(db, uid, email.as_deref()).await else {
+        return false;
+    };
+    assert_product_owner(db, access.builder_id, app_id)
+        .await
+        .is_ok()
 }
 
 pub async fn assert_product_owner(

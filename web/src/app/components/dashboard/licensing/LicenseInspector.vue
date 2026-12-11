@@ -49,7 +49,7 @@ const inspectorPayload = computed(() => {
   <div class="min-w-0">
     <div v-if="license" class="divide-y-2 divide-slate-950">
       <div
-        class="flex h-10 items-center justify-between gap-2 border-b border-slate-950 bg-slate-50 px-5"
+        class="flex min-h-[44px] flex-wrap items-center justify-between gap-2 border-b border-slate-950 bg-slate-50 px-4 py-2 lg:px-5"
       >
         <div class="min-w-0 truncate font-mono text-xs font-extrabold text-slate-950">
           {{ license.licenseKey }}
@@ -144,7 +144,7 @@ const inspectorPayload = computed(() => {
             <AppButton
               variant="ghost"
               size="sm"
-              class="min-h-[28px] sm:min-h-[28px] px-2"
+              class="!min-h-[36px] !px-2.5 !py-0 sm:!min-h-0 sm:!h-[26px]"
               :disabled="unlinkingActId === act.id"
               @click="emit('unlink', license.id, act.id)"
             >

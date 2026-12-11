@@ -28,8 +28,8 @@ const emit = defineEmits<{
   <div
     :class="
       inline
-        ? 'flex shrink-0 snap-x snap-mandatory items-center gap-2 overflow-x-auto px-4 py-2 lg:px-6'
-        : 'flex snap-x snap-mandatory items-center gap-2 overflow-x-auto border-b-2 border-slate-950 bg-slate-100 px-4 py-2 lg:px-6'
+        ? 'flex h-full shrink-0 snap-x snap-mandatory items-stretch overflow-x-auto bg-slate-100'
+        : 'flex snap-x snap-mandatory items-stretch overflow-x-auto border-b-2 border-slate-950 bg-slate-100'
     "
   >
     <button
@@ -39,10 +39,10 @@ const emit = defineEmits<{
       :aria-current="activeId === sub.id ? 'page' : undefined"
       :class="
         activeId === sub.id
-          ? 'border-2 border-slate-950 bg-amber-400 font-extrabold text-slate-950 wa-btn-neo'
-          : 'border-2 border-transparent font-semibold text-slate-700 hover:border-slate-950 hover:bg-surface hover:text-slate-950'
+          ? 'border-b-2 border-b-amber-500 bg-surface font-extrabold text-slate-950'
+          : 'border-b-2 border-b-transparent font-semibold text-slate-600 hover:bg-surface/60 hover:text-slate-950'
       "
-      class="inline-flex min-h-[38px] shrink-0 snap-start items-center gap-1.5 px-3 text-xs transition sm:min-h-[34px]"
+      class="inline-flex min-h-[42px] shrink-0 snap-start items-center gap-1.5 border-r border-slate-300 px-4 py-2.5 text-xs whitespace-nowrap transition"
       @click="emit('select', sub.id)"
     >
       <AppIcon v-if="sub.icon" :name="sub.icon as AppIconName" :size="13" />

@@ -184,13 +184,15 @@ async function copyOrderKey(key: string) {
                   type="button"
                   @click="copyOrderKey(l.licenseKey)"
                   aria-label="Salin kunci lisensi"
-                  class="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-none text-slate-500 hover:bg-slate-200 hover:text-slate-950"
+                  class="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-none text-slate-500 hover:bg-slate-200 hover:text-slate-950 sm:min-h-[32px] sm:min-w-[32px]"
                 >
                   <AppIcon name="copy" :size="13" />
                 </button>
               </div>
             </td>
-            <td class="px-4 text-slate-700 lg:px-5">{{ l.customerEmail }}</td>
+            <td class="max-w-[180px] truncate px-4 text-slate-700 lg:px-5">
+              {{ l.customerEmail }}
+            </td>
             <td class="px-4 font-medium text-slate-900 lg:px-5">
               {{ productNameById[l.appId] || l.appId }}
             </td>

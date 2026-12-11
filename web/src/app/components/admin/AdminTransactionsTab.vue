@@ -111,7 +111,7 @@ function submitRefund(id: string) {
           @input="emit('update:search', ($event.target as HTMLInputElement).value)"
           type="text"
           placeholder="Cari email, lisensi, appId..."
-          class="h-9 w-56 border-2 border-slate-950 bg-surface px-3 font-mono text-xs text-slate-950 placeholder:text-slate-400"
+          class="h-10 w-full border-2 border-slate-950 bg-surface px-3 font-mono text-xs text-slate-950 placeholder:text-slate-400 sm:h-9 sm:w-56"
         />
       </div>
       <div class="flex items-center gap-2">
@@ -180,20 +180,20 @@ function submitRefund(id: string) {
                   <input
                     v-model="refundReason"
                     type="text"
-                    class="h-7 w-40 border border-slate-950 bg-surface px-2 font-mono text-[11px]"
+                    class="h-9 w-32 border-2 border-slate-950 bg-surface px-2 font-mono text-[11px] sm:w-40"
                   />
                   <button
                     type="button"
                     :disabled="busyId === tx.id"
                     @click="submitRefund(tx.id)"
-                    class="border-2 border-slate-950 bg-rose-600 px-2 py-1 text-[11px] font-bold text-white"
+                    class="inline-flex min-h-[36px] items-center whitespace-nowrap border-2 border-slate-950 bg-rose-600 px-2.5 py-1 text-[11px] font-bold text-white"
                   >
                     Konfirmasi
                   </button>
                   <button
                     type="button"
                     @click="confirmingId = null"
-                    class="border border-slate-950 bg-surface px-2 py-1 text-[11px] font-bold"
+                    class="inline-flex min-h-[36px] items-center whitespace-nowrap border-2 border-slate-950 bg-surface px-2.5 py-1 text-[11px] font-bold"
                   >
                     Batal
                   </button>
@@ -202,7 +202,7 @@ function submitRefund(id: string) {
                   v-else
                   type="button"
                   @click="startRefund(tx.id)"
-                  class="border-2 border-slate-950 bg-rose-50 px-2.5 py-1 text-[11px] font-extrabold text-rose-800 hover:bg-rose-100"
+                  class="inline-flex min-h-[36px] items-center whitespace-nowrap border-2 border-slate-950 bg-rose-50 px-2.5 py-1 text-[11px] font-extrabold text-rose-800 hover:bg-rose-100"
                 >
                   Refund &amp; Cabut
                 </button>

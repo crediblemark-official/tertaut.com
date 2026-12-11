@@ -6,7 +6,9 @@ use better_auth::integrations::axum::CurrentSession;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::ownership::{ProductAuth, assert_product_owner, resolve_builder_id};
+use super::ownership::{
+    ProductAuth, assert_product_owner, resolve_builder_id, resolve_workspace_access,
+};
 use crate::{
     auth::AppAuthSchema,
     error::AppError,
@@ -38,7 +40,13 @@ pub async fn handle_create_product(
     State(state): State<AppState>,
     Json(mut req): Json<CreateProductRequest>,
 ) -> Result<Json<Value>, AppError> {
-    let builder_id = resolve_builder_id(&state.db, &session).await?;
+    let access = resolve_workspace_access(&state.db, &session).await?;
+    if !access.role.can_manage_dev() {
+        return Err(AppError::Forbidden(
+            "pembuatan produk memerlukan peran owner, admin, atau developer".into(),
+        ));
+    }
+    let builder_id = access.builder_id;
     req.builder_id = Some(builder_id);
     if req.user_id.is_none() {
         req.user_id = session.user.id.as_str().map(str::to_string);
@@ -59,7 +67,12 @@ pub async fn handle_update_product(
     Path(app_id): Path<String>,
     Json(req): Json<UpdateProductRequest>,
 ) -> Result<Json<Value>, AppError> {
-    auth.authorize_product(&state.db, &app_id).await?;
+    let ctx = auth.authorize_product(&state.db, &app_id).await?;
+    if !ctx.role.can_manage_dev() {
+        return Err(AppError::Forbidden(
+            "pembaruan produk memerlukan peran owner, admin, atau developer".into(),
+        ));
+    }
     let updated = update_product(&state.db, &app_id, req).await?;
     Ok(Json(updated))
 }
@@ -69,7 +82,13 @@ pub async fn handle_delete_product(
     State(state): State<AppState>,
     Path(app_id): Path<String>,
 ) -> Result<Json<Value>, AppError> {
-    let builder_id = resolve_builder_id(&state.db, &session).await?;
+    let access = resolve_workspace_access(&state.db, &session).await?;
+    if !access.role.can_manage_team() {
+        return Err(AppError::Forbidden(
+            "penghapusan produk hanya diizinkan untuk owner atau admin".into(),
+        ));
+    }
+    let builder_id = access.builder_id;
     assert_product_owner(&state.db, builder_id, &app_id).await?;
     delete_product(&state.db, &app_id).await?;
     Ok(Json(json!({ "deleted": true, "appId": app_id })))
@@ -80,7 +99,13 @@ pub async fn handle_rotate_signing_key(
     State(state): State<AppState>,
     Path(app_id): Path<String>,
 ) -> Result<Json<Value>, AppError> {
-    let builder_id = resolve_builder_id(&state.db, &session).await?;
+    let access = resolve_workspace_access(&state.db, &session).await?;
+    if !access.role.can_manage_dev() {
+        return Err(AppError::Forbidden(
+            "rotasi kunci memerlukan peran owner, admin, atau developer".into(),
+        ));
+    }
+    let builder_id = access.builder_id;
     assert_product_owner(&state.db, builder_id, &app_id).await?;
     let (key_version, public_key_b64) = rotate_product_signing_key(&state.db, &app_id).await?;
     Ok(Json(json!({
@@ -102,7 +127,13 @@ pub async fn handle_rotate_api_key(
     Path(app_id): Path<String>,
     Query(q): Query<RotateApiKeyQuery>,
 ) -> Result<Json<Value>, AppError> {
-    let builder_id = resolve_builder_id(&state.db, &session).await?;
+    let access = resolve_workspace_access(&state.db, &session).await?;
+    if !access.role.can_manage_dev() {
+        return Err(AppError::Forbidden(
+            "rotasi API key memerlukan peran owner, admin, atau developer".into(),
+        ));
+    }
+    let builder_id = access.builder_id;
     assert_product_owner(&state.db, builder_id, &app_id).await?;
     let mode = q
         .mode
@@ -124,7 +155,13 @@ pub async fn handle_migrator_import(
     State(state): State<AppState>,
     Json(req): Json<ImportLicensesRequest>,
 ) -> Result<Json<Value>, AppError> {
-    let builder_id = resolve_builder_id(&state.db, &session).await?;
+    let access = resolve_workspace_access(&state.db, &session).await?;
+    if !access.role.can_manage_dev() {
+        return Err(AppError::Forbidden(
+            "impor lisensi memerlukan peran owner, admin, atau developer".into(),
+        ));
+    }
+    let builder_id = access.builder_id;
     assert_product_owner(&state.db, builder_id, &req.app_id).await?;
     let result = import_legacy_licenses(&state.db, req).await?;
     Ok(Json(
@@ -137,7 +174,13 @@ pub async fn handle_migrator_pull(
     State(state): State<AppState>,
     Json(req): Json<PullMigrateRequest>,
 ) -> Result<Json<Value>, AppError> {
-    let builder_id = resolve_builder_id(&state.db, &session).await?;
+    let access = resolve_workspace_access(&state.db, &session).await?;
+    if !access.role.can_manage_dev() {
+        return Err(AppError::Forbidden(
+            "impor lisensi memerlukan peran owner, admin, atau developer".into(),
+        ));
+    }
+    let builder_id = access.builder_id;
     assert_product_owner(&state.db, builder_id, &req.app_id).await?;
     let result = pull_and_import_legacy_licenses(&state.db, &state.http, req).await?;
     Ok(Json(

@@ -30,9 +30,9 @@ const emit = defineEmits<{
   <div
     :class="[
       bordered ? 'border-b-2 border-slate-950' : '',
-      cols === 3 ? 'sm:grid-cols-3' : 'grid-cols-2 lg:grid-cols-4',
+      cols === 3 ? 'sm:grid sm:grid-cols-3' : 'sm:grid sm:grid-cols-2 lg:grid-cols-4',
     ]"
-    class="grid gap-3.5 bg-slate-100/80 p-4 lg:p-6"
+    class="flex snap-x snap-mandatory scroll-pl-4 gap-3.5 overflow-x-auto bg-slate-100/80 p-4 sm:overflow-visible lg:p-6"
   >
     <component
       :is="item.clickable ? 'button' : 'div'"
@@ -44,7 +44,7 @@ const emit = defineEmits<{
           ? 'bg-amber-300 text-left transition hover:-translate-y-0.5 hover:bg-amber-200'
           : 'bg-surface'
       "
-      class="flex min-w-0 flex-col justify-between border-2 border-slate-950 p-4 wa-cta-offset"
+      class="flex min-w-[74%] shrink-0 snap-start flex-col justify-between border-2 border-slate-950 p-4 wa-cta-offset sm:min-w-0"
       @click="item.clickable && emit('select', item.id)"
     >
       <div class="flex items-center justify-between gap-2">

@@ -24,8 +24,12 @@ const emit = defineEmits<{
 <template>
   <section class="divide-y-2 divide-slate-950 bg-slate-100/60">
     <!-- 3-Card Neo-Brutalist KPI Grid -->
-    <div class="grid grid-cols-1 gap-4 p-4 sm:grid-cols-3 lg:p-6">
-      <div class="border-2 border-slate-950 bg-amber-300 p-4 wa-cta-offset">
+    <div
+      class="flex snap-x snap-mandatory scroll-pl-4 gap-3.5 overflow-x-auto p-4 sm:grid sm:grid-cols-3 sm:overflow-visible lg:p-6"
+    >
+      <div
+        class="min-w-[78%] shrink-0 snap-start border-2 border-slate-950 bg-amber-300 p-4 wa-cta-offset sm:min-w-0"
+      >
         <div class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-950">
           {{ t("payout.availableSaldo") }}
         </div>
@@ -36,7 +40,9 @@ const emit = defineEmits<{
           {{ t("payout.readySub") }}
         </div>
       </div>
-      <div class="border-2 border-slate-950 bg-surface p-4 wa-cta-offset">
+      <div
+        class="min-w-[78%] shrink-0 snap-start border-2 border-slate-950 bg-surface p-4 wa-cta-offset sm:min-w-0"
+      >
         <div class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
           {{ t("payout.heldSaldo") }} (24h)
         </div>
@@ -45,7 +51,9 @@ const emit = defineEmits<{
         </div>
         <div class="mt-1.5 font-mono text-[11px] text-slate-600">{{ t("payout.clearingSub") }}</div>
       </div>
-      <div class="border-2 border-slate-950 bg-surface p-4 wa-cta-offset">
+      <div
+        class="min-w-[78%] shrink-0 snap-start border-2 border-slate-950 bg-surface p-4 wa-cta-offset sm:min-w-0"
+      >
         <div class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
           {{ t("gateways.title") }}
         </div>

@@ -1,9 +1,9 @@
 import { onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { authClient } from "../lib/auth";
-import { mapAuthError, sanitizeRedirect } from "../lib/authFormHelpers";
+import { mapAuthError, sanitizeRedirect, startSamlSsoLogin } from "../lib/authFormHelpers";
 
-export type AuthMode = "signin" | "signup" | "forgot" | "reset";
+export type AuthMode = "signin" | "signup" | "forgot" | "reset" | "sso";
 
 export function useAuthForm() {
   const router = useRouter();
@@ -126,6 +126,17 @@ export function useAuthForm() {
     const cleanEmail = email.value.trim();
     if (!cleanEmail || !cleanEmail.includes("@")) {
       error.value = "Masukkan alamat email yang valid.";
+      return;
+    }
+
+    if (mode.value === "sso") {
+      loading.value = true;
+      try {
+        await startSamlSsoLogin(cleanEmail, sanitizeRedirect(route.query.redirect));
+      } catch (e: any) {
+        error.value = mapAuthError(e?.message, "Gagal memulai login SAML SSO.");
+        loading.value = false;
+      }
       return;
     }
     if (mode.value === "signup") {

@@ -10,7 +10,10 @@ use uuid::Uuid;
 
 use crate::{
     error::AppError,
-    services::{audit::record_audit_log, billing_connectors::constant_time_eq},
+    services::{
+        audit::record_audit_log, billing_connectors::constant_time_eq,
+        tier_guard::check_builder_payout_allowed,
+    },
     state::AppState,
 };
 
@@ -94,6 +97,18 @@ pub async fn execute_payout_disbursement(
     let amount_cents: i64 = row.get("amount_cents");
     let currency: String = row.get("currency");
 
+    if let Ok(builder_uuid) = Uuid::parse_str(user_id.trim())
+        && let Err(hold_err) = check_builder_payout_allowed(&state.db, builder_uuid).await
+    {
+        let _ = sqlx::query(
+            "UPDATE payout_requests SET status = 'PENDING', updated_at = NOW() WHERE id = $1",
+        )
+        .bind(payout_id)
+        .execute(&state.db)
+        .await;
+        return Err(hold_err);
+    }
+
     let external_disbursement_id: Option<String>;
     let mut sandbox_simulated = false;
     let mut final_status = "PROCESSING";
@@ -102,6 +117,16 @@ pub async fn execute_payout_disbursement(
         sandbox_simulated = true;
         final_status = "PAID";
         external_disbursement_id = Some(format!("disb_sandbox_{}", Uuid::now_v7()));
+    } else if dtype == "usdc" {
+        let _ = sqlx::query(
+            "UPDATE payout_requests SET status = 'PENDING', updated_at = NOW() WHERE id = $1",
+        )
+        .bind(payout_id)
+        .execute(&state.db)
+        .await;
+        return Err(AppError::BadRequest(
+            "pencairan USDC belum tersedia; tolak permintaan dan arahkan ke Bank Lokal".into(),
+        ));
     } else if let Some(xendit_key) = state
         .config
         .platform_xendit_secret_key
@@ -215,12 +240,9 @@ pub async fn execute_payout_disbursement(
         .bind(payout_id)
         .execute(&state.db)
         .await;
-        let msg = if dtype == "usdc" {
-            "pencairan USDC tidak didukung oleh Xendit; proses secara manual atau gunakan penolakan"
-        } else {
-            "PLATFORM_XENDIT_SECRET_KEY diperlukan untuk disbursement bank produksi"
-        };
-        return Err(AppError::Forbidden(msg.into()));
+        return Err(AppError::Forbidden(
+            "PLATFORM_XENDIT_SECRET_KEY diperlukan untuk disbursement bank produksi".into(),
+        ));
     }
 
     sqlx::query(
@@ -231,6 +253,8 @@ pub async fn execute_payout_disbursement(
     .bind(external_disbursement_id.as_deref())
     .execute(&state.db)
     .await?;
+
+    sync_reseller_commission_for_payout(&state.db, payout_id, final_status).await;
 
     let _ = record_audit_log(
         &state.db,

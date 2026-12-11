@@ -60,7 +60,7 @@ function onSubmit() {
           id="adm-fee-bps"
           v-model="morFeeBps"
           type="number"
-          label="Fee MoR (Basis Points, 500 = 5%)"
+          label="Fee MoR Tier Free (Basis Points, 300 = 3%)"
           mono
         />
         <AppInput

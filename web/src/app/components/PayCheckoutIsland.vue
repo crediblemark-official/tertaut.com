@@ -10,7 +10,8 @@ import PayPlanSelector from "./PayPlanSelector.vue";
 import PaySuccessCard from "./PaySuccessCard.vue";
 
 const {
-  isTestMode,
+  activeTestMode,
+  ignoredTestParam,
   product,
   selectedPriceId,
   selectedPlan,
@@ -41,7 +42,7 @@ const brandMeta = useCheckoutBranding(product);
 
 <template>
   <div class="mx-auto max-w-lg sm:px-4 sm:py-10">
-    <div class="border-y-2 border-slate-950 bg-surface sm:border-2 sm:wa-dialog-offset">
+    <div class="border-b-2 border-slate-950 bg-surface sm:border-2 sm:wa-dialog-offset">
       <div
         v-if="brandMeta.brandColor"
         class="h-1.5 w-full border-b border-slate-950"
@@ -55,7 +56,7 @@ const brandMeta = useCheckoutBranding(product);
                 v-if="brandMeta.brandLogo"
                 :src="brandMeta.brandLogo"
                 :alt="brandMeta.brandName || product?.name || 'Logo'"
-                class="h-8 w-8 shrink-0 border border-slate-300 bg-white object-contain p-0.5"
+                class="h-8 w-8 shrink-0 border-2 border-slate-950 bg-white object-contain p-0.5"
               />
               <span
                 class="truncate font-mono text-[11px] font-bold uppercase tracking-wider text-slate-700"
@@ -63,7 +64,7 @@ const brandMeta = useCheckoutBranding(product);
                 {{ brandMeta.brandName || product?.name || "Checkout" }}
               </span>
             </div>
-            <AppBadge v-if="isTestMode || product?.sandboxMode" tone="info">MODE TEST</AppBadge>
+            <AppBadge v-if="activeTestMode" tone="info">MODE TEST</AppBadge>
           </div>
           <h1 class="mt-2 text-lg font-extrabold tracking-tight text-slate-950">
             {{ product ? product.name : "Beli Lisensi Produk" }}
@@ -98,13 +99,20 @@ const brandMeta = useCheckoutBranding(product);
           @copy="handleCopyKey"
         />
 
-        <form v-else @submit.prevent="submitCheckout" class="mt-5 space-y-4 text-xs">
+        <form v-else @submit.prevent="submitCheckout" class="mt-5 space-y-4 text-sm">
           <div
-            v-if="isTestMode || product?.sandboxMode"
+            v-if="activeTestMode"
             class="border-2 border-slate-950 bg-amber-300 px-3 py-2 text-xs font-semibold text-slate-950"
           >
             Mode <strong>Test</strong> aktif: pembayaran disimulasikan dan lisensi uji diterbitkan
             secara instan.
+          </div>
+          <div
+            v-else-if="ignoredTestParam"
+            class="border-2 border-slate-950 bg-slate-50 px-3 py-2 text-[11px] font-medium text-slate-800"
+          >
+            Parameter <code>?test=1</code> diabaikan karena produk ini berstatus
+            <strong>LIVE</strong> dan sesi bukan pemilik produk.
           </div>
 
           <PayPlanSelector
@@ -125,8 +133,8 @@ const brandMeta = useCheckoutBranding(product);
             mono
           />
 
-          <div class="grid grid-cols-3 gap-3">
-            <div class="col-span-2">
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div class="sm:col-span-2">
               <AppInput
                 id="chk-email"
                 v-model="email"
@@ -172,7 +180,7 @@ const brandMeta = useCheckoutBranding(product);
             </div>
           </div>
 
-          <div class="space-y-1 border-t border-slate-200 pt-3 font-mono text-xs text-slate-600">
+          <div class="space-y-1 border-t-2 border-slate-950 pt-3 font-mono text-xs text-slate-600">
             <div class="flex justify-between">
               <span>Subtotal</span>
               <span>{{ formatCurrency(subtotalAmount, currency) }}</span>
@@ -190,22 +198,22 @@ const brandMeta = useCheckoutBranding(product);
           <div
             v-if="error"
             role="alert"
-            class="rounded-lg border border-rose-200 bg-rose-50 p-3 text-rose-700"
+            class="rounded-none border-2 border-slate-950 bg-rose-50 p-3 text-rose-700"
           >
             {{ error }}
           </div>
 
-          <AppButton type="submit" block :loading="busy" :style="brandMeta.primaryBtnStyle">
-            {{
-              isTestMode || product?.sandboxMode
-                ? `Simulasi Bayar ${formattedTotal}`
-                : `Bayar ${formattedTotal}`
-            }}
-          </AppButton>
+          <div
+            class="max-sm:sticky max-sm:bottom-0 max-sm:z-20 max-sm:-mx-5 max-sm:border-t-2 max-sm:border-slate-950 max-sm:bg-surface/95 max-sm:px-5 max-sm:pt-3 max-sm:pb-[calc(0.75rem+env(safe-area-inset-bottom))] max-sm:backdrop-blur-md"
+          >
+            <AppButton type="submit" block :loading="busy" :style="brandMeta.primaryBtnStyle">
+              {{ activeTestMode ? `Simulasi Bayar ${formattedTotal}` : `Bayar ${formattedTotal}` }}
+            </AppButton>
+          </div>
         </form>
 
         <div
-          class="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3 text-[11px] text-slate-500"
+          class="mt-5 flex flex-wrap items-center justify-between gap-2 border-t-2 border-slate-950 pt-3 text-[11px] text-slate-600"
         >
           <span>Pembayaran diproses oleh Tertaut</span>
           <a

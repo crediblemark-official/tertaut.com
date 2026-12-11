@@ -9,7 +9,7 @@ use sqlx::Row;
 use uuid::Uuid;
 
 use crate::{
-    auth::AppAuthSchema, error::AppError, routes::products::resolve_builder_id,
+    auth::AppAuthSchema, error::AppError, routes::products::resolve_workspace_access,
     services::billing_connectors::BillingProvider, state::AppState,
 };
 
@@ -26,7 +26,13 @@ pub async fn handle_list_billing_connectors(
     session: CurrentSession<AppAuthSchema>,
     State(state): State<AppState>,
 ) -> Result<Json<Value>, AppError> {
-    let builder_id = resolve_builder_id(&state.db, &session).await?;
+    let access = resolve_workspace_access(&state.db, &session).await?;
+    if !access.role.can_manage_finance() {
+        return Err(AppError::Forbidden(
+            "akses konektor pembayaran memerlukan peran owner, admin, atau finance".into(),
+        ));
+    }
+    let builder_id = access.builder_id;
     let rows = sqlx::query(
         "SELECT id, provider, track, enabled, (api_key <> '') AS has_api_key, (webhook_secret <> '') AS has_webhook_secret, updated_at FROM billing_connectors WHERE builder_id = $1 ORDER BY provider ASC",
     )
@@ -56,7 +62,13 @@ pub async fn handle_upsert_billing_connector(
     Json(req): Json<UpsertBillingConnectorReq>,
 ) -> Result<Json<Value>, AppError> {
     let provider = BillingProvider::parse(&req.provider)?;
-    let builder_id = resolve_builder_id(&state.db, &session).await?;
+    let access = resolve_workspace_access(&state.db, &session).await?;
+    if !access.role.can_manage_finance() {
+        return Err(AppError::Forbidden(
+            "akses konektor pembayaran memerlukan peran owner, admin, atau finance".into(),
+        ));
+    }
+    let builder_id = access.builder_id;
     let existing_secret: Option<String> = sqlx::query_scalar(
         "SELECT webhook_secret FROM billing_connectors WHERE builder_id = $1 AND provider = $2 LIMIT 1",
     )
@@ -110,7 +122,13 @@ pub async fn handle_delete_billing_connector(
     Path(provider_str): Path<String>,
 ) -> Result<Json<Value>, AppError> {
     let provider = BillingProvider::parse(&provider_str)?;
-    let builder_id = resolve_builder_id(&state.db, &session).await?;
+    let access = resolve_workspace_access(&state.db, &session).await?;
+    if !access.role.can_manage_finance() {
+        return Err(AppError::Forbidden(
+            "akses konektor pembayaran memerlukan peran owner, admin, atau finance".into(),
+        ));
+    }
+    let builder_id = access.builder_id;
     let res = sqlx::query("DELETE FROM billing_connectors WHERE builder_id = $1 AND provider = $2")
         .bind(builder_id)
         .bind(provider.as_str())

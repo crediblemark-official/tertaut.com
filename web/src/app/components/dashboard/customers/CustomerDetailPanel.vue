@@ -47,7 +47,7 @@ const emit = defineEmits<{
             type="button"
             aria-label="Tutup detail"
             @click="emit('close')"
-            class="inline-flex h-8 w-8 items-center justify-center border-2 border-slate-950 bg-surface font-mono text-xs font-extrabold text-slate-950 hover:bg-slate-100"
+            class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center border-2 border-slate-950 bg-surface font-mono text-xs font-extrabold text-slate-950 hover:bg-slate-100 sm:min-h-[36px] sm:min-w-[36px]"
           >
             ✕
           </button>
@@ -62,14 +62,14 @@ const emit = defineEmits<{
           <form
             v-if="entitlements.length > 0"
             @submit.prevent="emit('grant')"
-            class="flex items-center gap-2"
+            class="flex w-full flex-wrap items-center gap-2 sm:w-auto"
           >
             <select
               :value="grantEntitlementId"
               @change="
                 emit('update:grantEntitlementId', ($event.target as HTMLSelectElement).value)
               "
-              class="rounded-none border-2 border-slate-950 bg-white px-2.5 py-1.5 text-xs text-slate-950"
+              class="min-h-[40px] min-w-0 flex-1 rounded-none border-2 border-slate-950 bg-white px-2.5 py-1.5 text-xs text-slate-950 sm:flex-none"
             >
               <option v-for="e in entitlements" :key="e.id" :value="e.id">
                 {{ e.key }} ({{ e.name }})
@@ -87,9 +87,9 @@ const emit = defineEmits<{
           <div
             v-for="ce in detail.entitlements"
             :key="ce.id"
-            class="flex items-center justify-between px-3.5 py-2.5 text-xs"
+            class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs"
           >
-            <div>
+            <div class="min-w-0">
               <span class="font-mono font-bold text-slate-950">{{ ce.key }}</span>
               <span class="ml-2 text-slate-500">{{ ce.name }}</span>
               <span class="ml-2 text-[11px] text-slate-400">via {{ ce.sourceType }}</span>

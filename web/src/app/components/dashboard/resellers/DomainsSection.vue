@@ -29,9 +29,9 @@ async function registerDomain() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ appId: props.appId, domain: domName.value.trim() }),
     });
-    domStatus.value = `TXT: ${data.txtRecord}`;
+    domStatus.value = `CNAME -> ${data.cnameTarget} | TXT: ${data.txtRecord}`;
     domName.value = "";
-    emit("toast", "Domain didaftarkan — tambahkan TXT record");
+    emit("toast", "Domain didaftarkan — tambahkan CNAME dan TXT record");
     emit("refresh");
   } catch (e: any) {
     const msg = extractApiError(e?.message, "Gagal mendaftarkan domain");
@@ -50,8 +50,8 @@ async function verifyDomain(domainId: string) {
       method: "POST",
     });
     domStatus.value = data.verified
-      ? `Terverifikasi: ${data.domain}`
-      : `Belum ditemukan TXT (${data.expectedTxt || "cek DNS"})`;
+      ? `Terverifikasi: ${data.domain}${data.cnameOk === false ? ` (Arahkan CNAME ke ${data.cnameTarget})` : ""}`
+      : `TXT belum ditemukan. Pastikan record CNAME (${data.cnameTarget}) dan TXT sudah aktif.`;
     emit("toast", domStatus.value, data.verified ? "success" : "error");
     emit("refresh");
   } catch (e: any) {
@@ -86,7 +86,8 @@ async function copyTxt(txt: string) {
     <div>
       <h2 class="text-sm font-bold text-slate-950">Custom Domains ({{ domains.length }})</h2>
       <p class="mt-0.5 text-xs text-slate-600">
-        Branding Customer Portal berbasis Host header &amp; verifikasi DNS TXT.
+        Portal pelanggan &amp; checkout white-label dengan verifikasi CNAME + DNS TXT dan on-demand
+        TLS.
       </p>
     </div>
 
@@ -146,12 +147,20 @@ async function copyTxt(txt: string) {
         </div>
         <div
           v-if="!d.verified && d.verificationToken"
-          class="flex items-center justify-between gap-2 rounded-none bg-slate-50 px-3 py-2 font-mono text-[11px] text-slate-700"
+          class="space-y-1.5 rounded-none bg-slate-50 px-3 py-2 font-mono text-[11px] text-slate-700"
         >
-          <span class="truncate">TXT: {{ d.verificationToken }}</span>
-          <AppButton variant="secondary" size="sm" @click="copyTxt(d.verificationToken)"
-            >Salin</AppButton
-          >
+          <div v-if="d.cnameTarget" class="flex items-center justify-between gap-2">
+            <span class="truncate">CNAME {{ d.domain }} &rarr; {{ d.cnameTarget }}</span>
+            <AppButton variant="secondary" size="sm" @click="copyTxt(d.cnameTarget)"
+              >Salin</AppButton
+            >
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            <span class="truncate">TXT (_tertaut / @): {{ d.verificationToken }}</span>
+            <AppButton variant="secondary" size="sm" @click="copyTxt(d.verificationToken)"
+              >Salin</AppButton
+            >
+          </div>
         </div>
       </li>
     </ul>

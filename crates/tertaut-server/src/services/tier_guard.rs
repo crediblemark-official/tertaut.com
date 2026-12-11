@@ -176,6 +176,144 @@ pub fn enforce_feature_tier(tier: PlanTier, feature: &str) -> Result<(), AppErro
     Ok(())
 }
 
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct PlatformSettings {
+    pub mor_fee_bps: i64,
+    pub min_payout_idr: i64,
+    pub auto_hold_flagged_payout: bool,
+}
+
+impl Default for PlatformSettings {
+    fn default() -> Self {
+        Self {
+            mor_fee_bps: 300,
+            min_payout_idr: 50_000,
+            auto_hold_flagged_payout: true,
+        }
+    }
+}
+
+pub async fn load_platform_settings(db: &PgPool) -> Result<PlatformSettings, AppError> {
+    let rows = sqlx::query("SELECT key, value::text AS val_text FROM platform_settings")
+        .fetch_all(db)
+        .await?;
+    let mut cfg = PlatformSettings::default();
+    for r in rows {
+        let key: String = r.get("key");
+        let raw_text: String = r.get("val_text");
+        let val: serde_json::Value =
+            serde_json::from_str(&raw_text).unwrap_or(serde_json::Value::String(raw_text));
+        match key.as_str() {
+            "mor_fee_bps" => {
+                if let Some(n) = val.as_i64() {
+                    cfg.mor_fee_bps = n.clamp(0, 5000);
+                }
+            }
+            "min_payout_idr" => {
+                if let Some(n) = val.as_i64() {
+                    cfg.min_payout_idr = n.max(0);
+                }
+            }
+            "auto_hold_flagged_payout" => {
+                if let Some(b) = val.as_bool() {
+                    cfg.auto_hold_flagged_payout = b;
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(cfg)
+}
+
+pub async fn check_product_and_account_active(db: &PgPool, app_id: &str) -> Result<(), AppError> {
+    let row = sqlx::query(
+        r#"
+        SELECT p.status AS product_status,
+               p.suspended_reason AS product_reason,
+               b.account_status AS account_status,
+               b.suspended_reason AS account_reason
+        FROM projects p
+        JOIN builders b ON b.id = p.builder_id
+        WHERE p.id = $1
+        LIMIT 1
+        "#,
+    )
+    .bind(app_id.trim())
+    .fetch_optional(db)
+    .await?;
+
+    let Some(r) = row else {
+        return Ok(());
+    };
+
+    let product_status: String = r.get("product_status");
+    if product_status.eq_ignore_ascii_case("SUSPENDED")
+        || product_status.eq_ignore_ascii_case("ARCHIVED")
+    {
+        let reason: Option<String> = r.get("product_reason");
+        let suffix = reason
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(|s| format!(": {s}"))
+            .unwrap_or_default();
+        let verb = if product_status.eq_ignore_ascii_case("ARCHIVED") {
+            "diarsipkan"
+        } else {
+            "ditangguhkan"
+        };
+        return Err(AppError::Forbidden(format!("produk sedang {verb}{suffix}")));
+    }
+
+    let account_status: String = r.get("account_status");
+    if account_status.eq_ignore_ascii_case("SUSPENDED") {
+        let reason: Option<String> = r.get("account_reason");
+        let suffix = reason
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(|s| format!(": {s}"))
+            .unwrap_or_default();
+        return Err(AppError::Forbidden(format!(
+            "akun vendor sedang ditangguhkan{suffix}"
+        )));
+    }
+
+    Ok(())
+}
+
+pub async fn check_builder_payout_allowed(
+    db: &PgPool,
+    builder_id: Uuid,
+) -> Result<PlatformSettings, AppError> {
+    let settings = load_platform_settings(db).await?;
+    let row =
+        sqlx::query("SELECT account_status, suspended_reason FROM builders WHERE id = $1 LIMIT 1")
+            .bind(builder_id)
+            .fetch_optional(db)
+            .await?;
+    if let Some(r) = row {
+        let status: String = r.get("account_status");
+        let is_suspended = status.eq_ignore_ascii_case("SUSPENDED");
+        let is_held_review =
+            settings.auto_hold_flagged_payout && status.eq_ignore_ascii_case("UNDER_REVIEW");
+        if is_suspended || is_held_review {
+            let reason: Option<String> = r.get("suspended_reason");
+            let suffix = reason
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(|s| format!(": {s}"))
+                .unwrap_or_default();
+            return Err(AppError::Forbidden(format!(
+                "pencairan dana ditahan karena akun berstatus {status}{suffix}"
+            )));
+        }
+    }
+    Ok(settings)
+}
+
 pub async fn check_product_quota(
     db: &PgPool,
     builder_id: Uuid,

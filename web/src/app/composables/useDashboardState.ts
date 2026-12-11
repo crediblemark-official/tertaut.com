@@ -1,5 +1,6 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import { apiJson, extractApiError } from "../lib/api";
 import { authClient } from "../lib/auth";
 import { PLAN_LABEL_MAP } from "../lib/dashboardNav";
 import {
@@ -74,11 +75,32 @@ export function useDashboardState() {
 
   const handleKeydown = (e: KeyboardEvent) => handleDashboardKeydown(e, r, cmdItems.value);
 
+  async function acceptPendingTeamInvite() {
+    const raw = typeof route.query.team_invite === "string" ? route.query.team_invite.trim() : "";
+    if (!raw) return;
+    try {
+      await apiJson("/v1/account/team/accept", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: raw }),
+      });
+      showToast("Undangan tim diterima. Akses workspace aktif.", "success");
+      await actions.loadOverview();
+    } catch (e: any) {
+      showToast(extractApiError(e?.message, "Gagal menerima undangan tim"), "error");
+    } finally {
+      const nextQuery = { ...route.query };
+      delete nextQuery.team_invite;
+      await router.replace({ query: nextQuery });
+    }
+  }
+
   onMounted(() => {
     try {
       r.sidebarCollapsed.value = localStorage.getItem("tertaut_sidebar_collapsed") === "1";
     } catch {}
     actions.loadOverview();
+    void acceptPendingTeamInvite();
     window.addEventListener("keydown", handleKeydown);
   });
   onBeforeUnmount(() => window.removeEventListener("keydown", handleKeydown));

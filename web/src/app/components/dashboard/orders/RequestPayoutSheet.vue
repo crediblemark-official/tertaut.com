@@ -83,7 +83,7 @@ async function submitPayout() {
           class="h-[44px] w-full rounded-none border-2 border-slate-950 bg-surface px-3 text-xs font-medium text-slate-950"
         >
           <option value="bank_local">{{ t("payout.bankLocalOpt") }}</option>
-          <option value="usdc">{{ t("payout.usdcOpt") }}</option>
+          <option value="usdc" disabled>{{ t("payout.usdcOpt") }}</option>
         </select>
       </div>
       <template v-if="payoutDestType === 'bank_local'">

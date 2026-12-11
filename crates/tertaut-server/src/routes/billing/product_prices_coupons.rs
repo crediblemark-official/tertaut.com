@@ -24,6 +24,7 @@ pub(crate) fn serialize_price_row(r: &sqlx::postgres::PgRow) -> Value {
         "maintenanceDays": r.get::<Option<i32>, _>("maintenance_days"),
         "creditsGrant": r.get::<Option<i64>, _>("credits_grant"),
         "features": r.get::<Value, _>("features"),
+        "externalPriceId": r.try_get::<Option<String>, _>("external_price_id").ok().flatten(),
         "active": r.get::<bool, _>("active"),
         "sortOrder": r.get::<i32, _>("sort_order"),
     })
@@ -43,6 +44,7 @@ pub struct CreateProductPriceReq {
     maintenance_days: Option<i32>,
     credits_grant: Option<i64>,
     features: Option<Value>,
+    external_price_id: Option<String>,
     sort_order: Option<i32>,
 }
 
@@ -51,12 +53,17 @@ pub async fn handle_list_product_prices(
     State(state): State<AppState>,
     Path(app_id): Path<String>,
 ) -> Result<Json<Value>, AppError> {
-    auth.authorize_product(&state.db, &app_id).await?;
+    let ctx = auth.authorize_product(&state.db, &app_id).await?;
+    if !ctx.role.can_manage_dev() {
+        return Err(AppError::Forbidden(
+            "pengaturan harga produk memerlukan peran owner, admin, atau developer".into(),
+        ));
+    }
     let rows = sqlx::query(
         r#"
         SELECT id, app_id, name, pricing_model, billing_interval, amount_idr, amount_usd_cents,
                min_amount_idr, license_type, max_seats, maintenance_days, credits_grant,
-               features, active, sort_order
+               features, external_price_id, active, sort_order
         FROM product_prices
         WHERE app_id = $1
         ORDER BY sort_order ASC, created_at ASC
@@ -76,7 +83,12 @@ pub async fn handle_create_product_price(
     Path(app_id): Path<String>,
     Json(req): Json<CreateProductPriceReq>,
 ) -> Result<Json<Value>, AppError> {
-    auth.authorize_product(&state.db, &app_id).await?;
+    let ctx = auth.authorize_product(&state.db, &app_id).await?;
+    if !ctx.role.can_manage_dev() {
+        return Err(AppError::Forbidden(
+            "pengaturan harga produk memerlukan peran owner, admin, atau developer".into(),
+        ));
+    }
     let name = req.name.trim();
     if name.is_empty() {
         return Err(AppError::BadRequest("nama paket harga wajib diisi".into()));
@@ -116,8 +128,8 @@ pub async fn handle_create_product_price(
         r#"
         INSERT INTO product_prices
             (id, app_id, name, pricing_model, billing_interval, amount_idr, amount_usd_cents,
-             min_amount_idr, license_type, max_seats, maintenance_days, credits_grant, features, sort_order)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+             min_amount_idr, license_type, max_seats, maintenance_days, credits_grant, features, external_price_id, sort_order)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
         "#,
     )
     .bind(&id)
@@ -133,6 +145,12 @@ pub async fn handle_create_product_price(
     .bind(req.maintenance_days.filter(|&d| d > 0))
     .bind(req.credits_grant.filter(|&c| c > 0))
     .bind(req.features.unwrap_or_else(|| json!({ "pro": true })))
+    .bind(
+        req.external_price_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty()),
+    )
     .bind(req.sort_order.unwrap_or(0))
     .execute(&state.db)
     .await?;
@@ -145,7 +163,12 @@ pub async fn handle_delete_product_price(
     State(state): State<AppState>,
     Path((app_id, price_id)): Path<(String, String)>,
 ) -> Result<Json<Value>, AppError> {
-    auth.authorize_product(&state.db, &app_id).await?;
+    let ctx = auth.authorize_product(&state.db, &app_id).await?;
+    if !ctx.role.can_manage_dev() {
+        return Err(AppError::Forbidden(
+            "pengaturan harga produk memerlukan peran owner, admin, atau developer".into(),
+        ));
+    }
     let res = sqlx::query("DELETE FROM product_prices WHERE id = $1 AND app_id = $2")
         .bind(price_id.trim())
         .bind(app_id.trim())
@@ -172,7 +195,12 @@ pub async fn handle_list_product_coupons(
     State(state): State<AppState>,
     Path(app_id): Path<String>,
 ) -> Result<Json<Value>, AppError> {
-    auth.authorize_product(&state.db, &app_id).await?;
+    let ctx = auth.authorize_product(&state.db, &app_id).await?;
+    if !ctx.role.can_manage_dev() {
+        return Err(AppError::Forbidden(
+            "pengaturan harga produk memerlukan peran owner, admin, atau developer".into(),
+        ));
+    }
     let rows = sqlx::query(
         r#"
         SELECT id, app_id, code, discount_type, discount_value, max_redemptions, redeemed_count, expires_at, active
@@ -210,7 +238,12 @@ pub async fn handle_create_product_coupon(
     Path(app_id): Path<String>,
     Json(req): Json<CreateProductCouponReq>,
 ) -> Result<Json<Value>, AppError> {
-    auth.authorize_product(&state.db, &app_id).await?;
+    let ctx = auth.authorize_product(&state.db, &app_id).await?;
+    if !ctx.role.can_manage_dev() {
+        return Err(AppError::Forbidden(
+            "pengaturan harga produk memerlukan peran owner, admin, atau developer".into(),
+        ));
+    }
     let code = req.code.trim().to_ascii_uppercase();
     if code.is_empty() || code.len() > 32 {
         return Err(AppError::BadRequest(
@@ -261,7 +294,12 @@ pub async fn handle_delete_product_coupon(
     State(state): State<AppState>,
     Path((app_id, coupon_id)): Path<(String, String)>,
 ) -> Result<Json<Value>, AppError> {
-    auth.authorize_product(&state.db, &app_id).await?;
+    let ctx = auth.authorize_product(&state.db, &app_id).await?;
+    if !ctx.role.can_manage_dev() {
+        return Err(AppError::Forbidden(
+            "pengaturan harga produk memerlukan peran owner, admin, atau developer".into(),
+        ));
+    }
     let res = sqlx::query("DELETE FROM product_coupons WHERE id = $1 AND app_id = $2")
         .bind(coupon_id.trim())
         .bind(app_id.trim())

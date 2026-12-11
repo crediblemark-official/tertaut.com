@@ -36,7 +36,7 @@ const emit = defineEmits<{
         <select
           :value="payoutCurrency"
           @change="emit('update:payoutCurrency', ($event.target as HTMLSelectElement).value)"
-          class="min-h-[38px] rounded-none border border-[1.5px] border-slate-950 bg-surface px-2 text-xs"
+          class="min-h-[40px] rounded-none border-2 border-slate-950 bg-surface px-2.5 text-xs font-bold"
         >
           <option value="IDR">IDR</option>
           <option value="USD">USD</option>
@@ -48,13 +48,16 @@ const emit = defineEmits<{
           min="1"
           required
           placeholder="Nominal payout"
-          class="min-h-[38px] w-40 rounded-none border border-[1.5px] border-slate-950 bg-surface px-2.5 text-xs"
+          class="min-h-[40px] min-w-0 flex-1 rounded-none border-2 border-slate-950 bg-surface px-2.5 text-xs sm:w-40 sm:flex-none"
         />
         <AppButton type="submit" size="sm" variant="accent" :loading="paying">
           Ajukan Payout
         </AppButton>
       </form>
-      <div v-if="ledger.entries?.length" class="max-h-40 overflow-y-auto border border-slate-200">
+      <div
+        v-if="ledger.entries?.length"
+        class="max-h-40 overflow-x-auto overflow-y-auto border-2 border-slate-950"
+      >
         <table class="w-full text-left font-mono text-[11px]">
           <thead class="bg-slate-50 text-slate-600">
             <tr>

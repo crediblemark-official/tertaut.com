@@ -38,7 +38,7 @@ function onSubmit() {
   <section class="space-y-4 bg-slate-100/60 p-4 lg:p-6">
     <form
       @submit.prevent="onSubmit"
-      class="grid grid-cols-1 items-end gap-3 border-2 border-slate-950 bg-surface p-4 sm:grid-cols-5 wa-cta-offset"
+      class="grid grid-cols-1 items-end gap-3 border-2 border-slate-950 bg-surface p-4 sm:grid-cols-2 lg:grid-cols-5 wa-cta-offset"
     >
       <AppInput
         id="pc-code"

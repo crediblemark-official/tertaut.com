@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import { apiJson, copyText, extractApiError } from "../lib/api";
-import AppBadge from "./common/AppBadge.vue";
 import AppButton from "./common/AppButton.vue";
 import AppInput from "./common/AppInput.vue";
 import ResellerCommissionLedger from "./reseller/ResellerCommissionLedger.vue";
@@ -97,17 +96,14 @@ function signOut() {
 
 <template>
   <section class="w-full px-0 sm:px-6 lg:px-8">
-    <div class="wa-rail border-b border-slate-200 bg-surface">
+    <div class="wa-rail border-b-2 border-slate-950 bg-surface">
       <div
-        class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-6 sm:px-6"
+        class="flex flex-wrap items-center justify-between gap-3 border-b-2 border-slate-950 px-4 py-6 sm:px-6"
       >
         <div>
-          <div class="flex items-center gap-2">
-            <h1 class="text-xl font-extrabold tracking-tight text-slate-950">
-              Reseller Partner Portal
-            </h1>
-            <AppBadge tone="warning">BETA</AppBadge>
-          </div>
+          <h1 class="text-xl font-extrabold tracking-tight text-slate-950">
+            Reseller Partner Portal
+          </h1>
           <p class="mt-1 text-xs text-slate-600">
             Pantau kuota seat, komisi, dan terbitkan lisensi pelanggan akhir.
           </p>
@@ -120,7 +116,7 @@ function signOut() {
       <div
         v-if="error"
         role="alert"
-        class="mx-4 mt-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-700 sm:mx-6"
+        class="mt-4 border-y-2 border-slate-950 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700 sm:mx-6 sm:border-2"
       >
         {{ error }}
       </div>
@@ -142,7 +138,7 @@ function signOut() {
       <div v-else>
         <!-- Horizontal Snap Rail on Mobile, Hairline Grid on Desktop -->
         <div
-          class="flex snap-x snap-mandatory overflow-x-auto divide-x divide-slate-200 border-b border-slate-200 sm:grid sm:grid-cols-3 sm:overflow-visible"
+          class="flex snap-x snap-mandatory overflow-x-auto divide-x-2 divide-slate-950 border-b-2 border-slate-950 sm:grid sm:grid-cols-3 sm:overflow-visible"
         >
           <div class="min-w-[65%] shrink-0 snap-start px-4 py-4 sm:min-w-0 sm:px-6">
             <p class="font-mono text-[10px] font-bold uppercase text-slate-600">Mitra</p>
@@ -178,7 +174,7 @@ function signOut() {
                 id="rsl-product"
                 v-model="selectedAppId"
                 required
-                class="min-h-[44px] w-full rounded-lg border border-slate-300 bg-surface px-3 text-sm text-slate-950 focus:border-amber-600 focus:outline-none focus-visible:outline-2 focus-visible:outline-amber-600"
+                class="min-h-[44px] w-full rounded-none border-2 border-slate-950 bg-surface px-3 text-sm text-slate-950 focus:border-amber-600 focus:outline-none focus-visible:outline-2 focus-visible:outline-amber-600"
               >
                 <option v-for="p in products" :key="p.id" :value="p.id">
                   {{ p.name }} ({{ p.id }})
@@ -201,14 +197,16 @@ function signOut() {
               required
             />
           </div>
-          <AppButton type="submit" :loading="issuing"> Terbitkan </AppButton>
+          <AppButton type="submit" class="w-full sm:w-auto" :loading="issuing">
+            Terbitkan
+          </AppButton>
         </form>
 
         <ResellerCommissionLedger :commissionLedger="commissionLedger" />
 
         <div
           v-if="issuedLicense"
-          class="mx-4 mb-6 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-900 sm:mx-6"
+          class="mb-6 border-y-2 border-slate-950 bg-emerald-50 p-4 text-xs text-emerald-900 sm:mx-6 sm:border-2 sm:wa-cta-offset"
         >
           <div class="flex items-center justify-between gap-2">
             <span class="font-bold">Lisensi berhasil diterbitkan!</span>

@@ -51,7 +51,7 @@ const emit = defineEmits<{
 
     <div class="bg-surface px-4 py-3.5 lg:px-6">
       <pre
-        class="overflow-x-auto whitespace-pre-wrap font-mono text-[11px] leading-relaxed text-slate-900"
+        class="overflow-x-auto whitespace-pre-wrap break-words font-mono text-[11px] leading-relaxed text-slate-900"
         >{{ aiPrompt }}</pre>
     </div>
 

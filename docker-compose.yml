@@ -9,6 +9,13 @@ services:
     networks:
       - default
       - dokploy-network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.tertaut-custom-domains.rule=HostRegexp(`^.+`)"
+      - "traefik.http.routers.tertaut-custom-domains.priority=1"
+      - "traefik.http.routers.tertaut-custom-domains.entrypoints=websecure"
+      - "traefik.http.routers.tertaut-custom-domains.tls.certresolver=letsencrypt"
+      - "traefik.http.services.tertaut-custom-domains.loadbalancer.server.port=3000"
     env_file:
       - path: .env
         required: false

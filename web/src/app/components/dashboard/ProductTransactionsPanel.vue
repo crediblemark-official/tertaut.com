@@ -40,8 +40,12 @@ onMounted(loadTransactions);
 
 <template>
   <section class="divide-y-2 divide-slate-950 bg-slate-100/60">
-    <div class="grid grid-cols-1 gap-4 p-4 sm:grid-cols-3 lg:p-6">
-      <div class="border-2 border-slate-950 bg-surface p-4 wa-cta-offset">
+    <div
+      class="flex snap-x snap-mandatory scroll-pl-4 gap-3.5 overflow-x-auto p-4 sm:grid sm:grid-cols-3 sm:overflow-visible lg:p-6"
+    >
+      <div
+        class="min-w-[76%] shrink-0 snap-start border-2 border-slate-950 bg-surface p-4 wa-cta-offset sm:min-w-0"
+      >
         <div class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
           Total Transaksi
         </div>
@@ -49,7 +53,9 @@ onMounted(loadTransactions);
           {{ summary.count }}
         </div>
       </div>
-      <div class="border-2 border-slate-950 bg-surface p-4 wa-cta-offset">
+      <div
+        class="min-w-[76%] shrink-0 snap-start border-2 border-slate-950 bg-surface p-4 wa-cta-offset sm:min-w-0"
+      >
         <div class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
           Total GMV
         </div>
@@ -57,7 +63,9 @@ onMounted(loadTransactions);
           {{ formatCurrency(summary.totalGrossCents, "IDR") }}
         </div>
       </div>
-      <div class="border-2 border-slate-950 bg-amber-300 p-4 wa-cta-offset">
+      <div
+        class="min-w-[76%] shrink-0 snap-start border-2 border-slate-950 bg-amber-300 p-4 wa-cta-offset sm:min-w-0"
+      >
         <div class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-950">
           Pendapatan Bersih
         </div>

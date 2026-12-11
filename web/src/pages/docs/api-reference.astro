@@ -59,37 +59,38 @@ import "../../styles/global.css";
   <body>
     <div class="api-shell">
       <header
-        class="flex h-14 shrink-0 items-center justify-between border-b-2 border-slate-950 bg-white px-4 sm:px-6"
+        class="flex h-14 shrink-0 items-center justify-between gap-2 border-b-2 border-slate-950 bg-white px-3 sm:px-6"
       >
-        <div class="flex items-center gap-3">
-          <a href="/docs/" class="flex items-center gap-2.5">
+        <div class="flex min-w-0 items-center gap-2.5">
+          <a href="/docs/" class="flex items-center gap-2">
             <img src="/logo-full.svg" alt="Tertaut" class="h-6 w-auto" />
             <span
-              class="border-2 border-slate-950 bg-amber-400 px-1.5 py-0.5 font-mono text-[10px] font-extrabold uppercase text-slate-950"
+              class="hidden border-2 border-slate-950 bg-amber-400 px-1.5 py-0.5 font-mono text-[10px] font-extrabold uppercase text-slate-950 sm:inline-block"
             >
               API REFERENCE
             </span>
           </a>
         </div>
 
-        <nav class="flex items-center gap-2 sm:gap-3">
+        <nav class="flex shrink-0 items-center gap-2 sm:gap-3">
           <a
             href="/docs/"
-            class="border-2 border-slate-950 bg-slate-50 px-3 py-1.5 font-mono text-xs font-bold text-slate-950 transition hover:bg-amber-100"
+            class="inline-flex min-h-[36px] items-center border-2 border-slate-950 bg-slate-50 px-2.5 py-1 font-mono text-xs font-bold text-slate-950 transition hover:bg-amber-100 sm:px-3"
           >
-            ← Panduan Docs
+            <span class="sm:hidden">← Docs</span>
+            <span class="hidden sm:inline">← Panduan Docs</span>
           </a>
           <a
             href="/openapi.json"
             target="_blank"
             rel="noopener"
-            class="hidden border-2 border-slate-950 bg-white px-3 py-1.5 font-mono text-xs font-bold text-slate-950 transition hover:bg-slate-100 sm:inline-block"
+            class="hidden min-h-[36px] items-center border-2 border-slate-950 bg-white px-3 py-1 font-mono text-xs font-bold text-slate-950 transition hover:bg-slate-100 sm:inline-flex"
           >
             openapi.json
           </a>
           <a
             href="/dashboard"
-            class="border-2 border-slate-950 bg-amber-400 px-3 py-1.5 font-mono text-xs font-extrabold text-slate-950 wa-btn-neo transition hover:bg-amber-300"
+            class="inline-flex min-h-[36px] items-center border-2 border-slate-950 bg-amber-400 px-2.5 py-1 font-mono text-xs font-extrabold text-slate-950 wa-btn-neo transition hover:bg-amber-300 sm:px-3"
           >
             Dashboard
           </a>

@@ -11,7 +11,10 @@ use uuid::Uuid;
 
 use super::admin::assert_admin;
 use crate::{
-    auth::AppAuthSchema, error::AppError, services::audit::record_audit_log, state::AppState,
+    auth::AppAuthSchema,
+    error::AppError,
+    services::{audit::record_audit_log, tier_guard::load_platform_settings},
+    state::AppState,
 };
 
 const VALID_ACCOUNT_STATUSES: &[&str] = &["ACTIVE", "UNDER_REVIEW", "SUSPENDED"];
@@ -298,42 +301,8 @@ async fn handle_admin_moderate_builder(
 }
 
 async fn load_platform_settings_json(db: &sqlx::PgPool) -> Result<Value, AppError> {
-    let rows = sqlx::query("SELECT key, value::text AS val_text FROM platform_settings")
-        .fetch_all(db)
-        .await?;
-    let mut mor_fee_bps: i64 = 500;
-    let mut min_payout_idr: i64 = 50_000;
-    let mut auto_hold_flagged_payout: bool = true;
-
-    for r in rows {
-        let key: String = r.get("key");
-        let raw_text: String = r.get("val_text");
-        let val: Value = serde_json::from_str(&raw_text).unwrap_or(Value::String(raw_text));
-        match key.as_str() {
-            "mor_fee_bps" => {
-                if let Some(n) = val.as_i64() {
-                    mor_fee_bps = n;
-                }
-            }
-            "min_payout_idr" => {
-                if let Some(n) = val.as_i64() {
-                    min_payout_idr = n;
-                }
-            }
-            "auto_hold_flagged_payout" => {
-                if let Some(b) = val.as_bool() {
-                    auto_hold_flagged_payout = b;
-                }
-            }
-            _ => {}
-        }
-    }
-
-    Ok(json!({
-        "morFeeBps": mor_fee_bps,
-        "minPayoutIdr": min_payout_idr,
-        "autoHoldFlaggedPayout": auto_hold_flagged_payout,
-    }))
+    let cfg = load_platform_settings(db).await?;
+    Ok(serde_json::to_value(cfg).map_err(anyhow::Error::from)?)
 }
 
 async fn handle_admin_get_settings(

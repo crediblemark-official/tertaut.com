@@ -5,6 +5,20 @@ export async function fetchCheckoutProductMeta(targetAppId: string) {
   return apiJson<CheckoutProductMeta>(`/v1/checkout/product/${encodeURIComponent(targetAppId)}`);
 }
 
+export async function resolveCustomDomainAppId(): Promise<string> {
+  try {
+    const res = await fetch("/v1/portal/branding");
+    if (!res.ok) return "";
+    const branding = await res.json();
+    if (branding?.customDomain && typeof branding.appId === "string") {
+      return branding.appId;
+    }
+  } catch {
+    // ignore custom domain branding fallback error
+  }
+  return "";
+}
+
 export async function validateCheckoutCoupon(payload: {
   appId: string;
   priceId?: string;
@@ -35,6 +49,7 @@ export async function processCheckoutSession(payload: Record<string, any>) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         ...payload,
+        testMode: true,
         transactionId: session.transactionId,
         ticket: session.ticket,
       }),

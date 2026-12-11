@@ -16,9 +16,12 @@ export interface CheckoutProductMeta {
   appId: string;
   name: string;
   slug: string;
+  productMode?: string;
   priceCents: number;
   currency: string;
   sandboxMode: boolean;
+  effectiveTestMode?: boolean;
+  canTestCheckout?: boolean;
   enabledProviders: string[];
   prices: ProductPriceItem[];
   vendorBranding?: {

@@ -90,7 +90,7 @@ const emit = defineEmits<{
                 type="button"
                 :disabled="busyId === d.id"
                 @click="emit('retry', d.id)"
-                class="border-2 border-slate-950 bg-amber-300 px-2.5 py-1 text-[11px] font-extrabold text-slate-950 hover:bg-amber-200"
+                class="inline-flex min-h-[36px] items-center whitespace-nowrap border-2 border-slate-950 bg-amber-300 px-2.5 py-1 text-[11px] font-extrabold text-slate-950 hover:bg-amber-200"
               >
                 Retry
               </button>

@@ -86,7 +86,7 @@ const emit = defineEmits<{
                   type="button"
                   :disabled="busyId === p.id"
                   @click="emit('disburse', p.id)"
-                  class="border-2 border-slate-950 bg-amber-400 px-2.5 py-1 text-[11px] font-extrabold text-slate-950 wa-btn-neo hover:bg-amber-300"
+                  class="inline-flex min-h-[36px] items-center whitespace-nowrap border-2 border-slate-950 bg-amber-400 px-2.5 py-1 text-[11px] font-extrabold text-slate-950 wa-btn-neo hover:bg-amber-300"
                 >
                   {{ t("admin.payoutApprove") }}
                 </button>
@@ -94,7 +94,7 @@ const emit = defineEmits<{
                   type="button"
                   :disabled="busyId === p.id"
                   @click="emit('reject', p.id)"
-                  class="border-2 border-slate-950 bg-rose-100 px-2.5 py-1 text-[11px] font-extrabold text-rose-900 hover:bg-rose-200"
+                  class="inline-flex min-h-[36px] items-center whitespace-nowrap border-2 border-slate-950 bg-rose-100 px-2.5 py-1 text-[11px] font-extrabold text-rose-900 hover:bg-rose-200"
                 >
                   {{ t("admin.payoutReject") }}
                 </button>

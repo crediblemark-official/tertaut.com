@@ -56,6 +56,7 @@ pub fn billing_routes() -> Router<AppState> {
             "/v1/account/team",
             get(handle_list_team_members).post(handle_invite_team_member),
         )
+        .route("/v1/account/team/accept", post(handle_accept_team_invite))
         .route(
             "/v1/account/team/{member_id}",
             delete(handle_remove_team_member),

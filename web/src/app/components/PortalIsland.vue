@@ -43,7 +43,7 @@ function statusTone(status: string): "success" | "danger" | "warning" {
       >
         <div>
           <p class="font-mono text-xs font-bold uppercase tracking-widest text-amber-700">
-            {{ brandName ? `${brandName} — Customer Portal` : "Self-Serve Customer Portal" }}
+            {{ brandName ? `${brandName} — Portal Pelanggan` : "Portal Pelanggan Mandiri" }}
           </p>
           <h1 class="mt-1.5 text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl">
             Kelola Lisensi &amp; Perangkat Anda
@@ -92,7 +92,9 @@ function statusTone(status: string): "success" | "danger" | "warning" {
           placeholder="nama@perusahaan.com"
           required
         />
-        <AppButton type="submit" :loading="loading"> Kirim Magic-Link </AppButton>
+        <AppButton type="submit" class="w-full sm:w-auto" :loading="loading">
+          Kirim Magic-Link
+        </AppButton>
       </form>
 
       <form
@@ -107,9 +109,13 @@ function statusTone(status: string): "success" | "danger" | "warning" {
           mono
           required
         />
-        <div class="flex flex-wrap items-center gap-3">
-          <AppButton type="submit" :loading="loading"> Verifikasi </AppButton>
-          <AppButton variant="secondary" @click="step = 'request'"> Ganti Email </AppButton>
+        <div class="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
+          <AppButton type="submit" class="w-full sm:w-auto" :loading="loading">
+            Verifikasi
+          </AppButton>
+          <AppButton variant="secondary" class="w-full sm:w-auto" @click="step = 'request'">
+            Ganti Email
+          </AppButton>
         </div>
       </form>
 
@@ -145,7 +151,7 @@ function statusTone(status: string): "success" | "danger" | "warning" {
             <AppBadge :tone="statusTone(lic.status)">{{ lic.status }}</AppBadge>
           </div>
 
-          <div class="space-y-2 border-t border-slate-200 pt-4">
+          <div class="space-y-2 border-t-2 border-slate-950 pt-4">
             <p class="font-mono text-xs font-semibold uppercase tracking-wider text-slate-600">
               Perangkat Terikat ({{ lic.activations.length }}/{{ lic.maxSeats }})
             </p>
@@ -154,7 +160,7 @@ function statusTone(status: string): "success" | "danger" | "warning" {
             </p>
             <ul
               v-else
-              class="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-slate-50"
+              class="-mx-4 divide-y-2 divide-slate-950 border-y-2 border-slate-950 bg-slate-50 sm:mx-0 sm:border-2"
             >
               <li
                 v-for="act in lic.activations"

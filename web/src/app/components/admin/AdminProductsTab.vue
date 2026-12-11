@@ -68,7 +68,7 @@ const emit = defineEmits<{
                 type="button"
                 :disabled="busyId === p.id"
                 @click="emit('moderate', p.id, 'SUSPENDED')"
-                class="border-2 border-slate-950 bg-rose-50 px-2.5 py-1 text-[11px] font-extrabold text-rose-800 hover:bg-rose-100"
+                class="inline-flex min-h-[36px] items-center whitespace-nowrap border-2 border-slate-950 bg-rose-50 px-2.5 py-1 text-[11px] font-extrabold text-rose-800 hover:bg-rose-100"
               >
                 Suspend Produk
               </button>
@@ -77,7 +77,7 @@ const emit = defineEmits<{
                 type="button"
                 :disabled="busyId === p.id"
                 @click="emit('moderate', p.id, 'ACTIVE')"
-                class="border-2 border-slate-950 bg-emerald-100 px-2.5 py-1 text-[11px] font-extrabold text-emerald-950 hover:bg-emerald-200"
+                class="inline-flex min-h-[36px] items-center whitespace-nowrap border-2 border-slate-950 bg-emerald-100 px-2.5 py-1 text-[11px] font-extrabold text-emerald-950 hover:bg-emerald-200"
               >
                 Aktifkan
               </button>

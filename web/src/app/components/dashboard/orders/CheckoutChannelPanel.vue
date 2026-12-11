@@ -37,18 +37,18 @@ const OTCS = [
 
 <template>
   <div
-    class="flex flex-col justify-between rounded-none border border-slate-200 bg-slate-50 p-4 md:col-span-7"
+    class="flex flex-col justify-between rounded-none border-2 border-slate-950 bg-slate-50 p-4 md:col-span-7"
   >
     <div>
       <div
         v-if="modal.errorMsg"
-        class="mb-3 rounded-none border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-700"
+        class="mb-3 rounded-none border-2 border-slate-950 bg-rose-50 p-3 text-xs font-semibold text-rose-800"
       >
         {{ modal.errorMsg }}
       </div>
 
       <div v-if="modal.method === 'qris'" class="flex flex-col items-center py-2 text-center">
-        <div class="rounded-none border border-slate-200 bg-surface p-2.5 shadow-xs">
+        <div class="rounded-none border-2 border-slate-950 bg-surface p-2.5">
           <img v-if="modal.qrDataUrl" :src="modal.qrDataUrl" alt="QRIS Tertaut" class="h-44 w-44" />
         </div>
         <p class="mt-3 text-xs font-medium text-slate-700">
@@ -58,7 +58,7 @@ const OTCS = [
 
       <div
         v-else-if="modal.method === 'va'"
-        class="divide-y divide-slate-200 rounded-none border border-slate-200 bg-surface"
+        class="divide-y divide-slate-200 rounded-none border-2 border-slate-950 bg-surface"
       >
         <div v-for="b in VA_BANKS" :key="b.code">
           <button
@@ -100,7 +100,7 @@ const OTCS = [
 
       <div
         v-else-if="modal.method === 'ewallet'"
-        class="divide-y divide-slate-200 rounded-none border border-slate-200 bg-surface"
+        class="divide-y divide-slate-200 rounded-none border-2 border-slate-950 bg-surface"
       >
         <div v-for="ew in EWALLETS" :key="ew.code">
           <button
@@ -129,7 +129,7 @@ const OTCS = [
                 @input="emit('update:ewalletPhone', ($event.target as HTMLInputElement).value)"
                 type="tel"
                 placeholder="081234567890"
-                class="min-h-[44px] flex-1 rounded-none border border-[1.5px] border-slate-950 bg-surface px-3 font-mono text-xs"
+                class="min-h-[44px] min-w-0 flex-1 rounded-none border-2 border-slate-950 bg-surface px-3 font-mono text-xs"
               />
               <AppButton
                 variant="secondary"

@@ -52,7 +52,9 @@ const { t } = a;
           @openCmd="a.loadAll"
         />
 
-        <main class="min-w-0 flex-1 divide-y-2 divide-slate-950 pb-16 lg:pb-6">
+        <main
+          class="min-w-0 flex-1 divide-y-2 divide-slate-950 pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-6"
+        >
           <WorkspaceStatusBar
             :engineHealth="{
               ok: !a.loading.value,
@@ -152,7 +154,7 @@ const { t } = a;
 
     <nav
       aria-label="Navigasi Cepat Admin"
-      class="fixed inset-x-0 bottom-0 z-30 border-t-2 border-slate-950 bg-surface lg:hidden"
+      class="fixed inset-x-0 bottom-0 z-30 border-t-2 border-slate-950 bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
       <div class="mx-auto grid h-14 max-w-lg grid-cols-3 items-center">
         <button

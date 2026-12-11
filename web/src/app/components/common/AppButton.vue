@@ -39,7 +39,7 @@ const variantClasses = computed(() => {
 const sizeClasses = computed(() => {
   switch (props.size) {
     case "sm":
-      return "min-h-[44px] sm:min-h-[36px] px-3 text-xs";
+      return "min-h-[34px] px-2.5 text-xs";
     case "lg":
       return "min-h-[48px] px-5 text-sm";
     case "md":

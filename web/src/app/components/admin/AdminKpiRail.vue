@@ -22,8 +22,12 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <div class="grid grid-cols-2 gap-3.5 bg-slate-100/80 p-4 lg:grid-cols-5 lg:p-6">
-    <div class="border-2 border-slate-950 bg-surface p-4 wa-cta-offset">
+  <div
+    class="flex snap-x snap-mandatory scroll-pl-4 gap-3.5 overflow-x-auto bg-slate-100/80 p-4 sm:grid sm:grid-cols-2 sm:overflow-visible lg:grid-cols-5 lg:p-6"
+  >
+    <div
+      class="min-w-[74%] shrink-0 snap-start border-2 border-slate-950 bg-surface p-4 wa-cta-offset sm:min-w-0"
+    >
       <div class="flex items-center justify-between">
         <span
           class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-700"
@@ -35,7 +39,9 @@ const emit = defineEmits<{
       </div>
       <div class="mt-3 font-mono text-3xl font-extrabold tabular-nums">{{ buildersCount }}</div>
     </div>
-    <div class="border-2 border-slate-950 bg-surface p-4 wa-cta-offset">
+    <div
+      class="min-w-[74%] shrink-0 snap-start border-2 border-slate-950 bg-surface p-4 wa-cta-offset sm:min-w-0"
+    >
       <div class="flex items-center justify-between">
         <span
           class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-700"
@@ -47,7 +53,9 @@ const emit = defineEmits<{
       </div>
       <div class="mt-3 font-mono text-3xl font-extrabold tabular-nums">{{ productsCount }}</div>
     </div>
-    <div class="border-2 border-slate-950 bg-surface p-4 wa-cta-offset">
+    <div
+      class="min-w-[74%] shrink-0 snap-start border-2 border-slate-950 bg-surface p-4 wa-cta-offset sm:min-w-0"
+    >
       <div class="flex items-center justify-between">
         <span
           class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-700"
@@ -65,7 +73,7 @@ const emit = defineEmits<{
     <button
       type="button"
       @click="emit('openTransactions')"
-      class="flex flex-col justify-between border-2 border-slate-950 bg-surface p-4 text-left wa-cta-offset transition hover:-translate-y-0.5 hover:bg-slate-50"
+      class="flex min-w-[74%] shrink-0 snap-start flex-col justify-between border-2 border-slate-950 bg-surface p-4 text-left wa-cta-offset transition hover:-translate-y-0.5 hover:bg-slate-50 sm:min-w-0"
     >
       <div class="flex w-full items-center justify-between">
         <span
@@ -87,7 +95,7 @@ const emit = defineEmits<{
     <button
       type="button"
       @click="emit('openPayouts')"
-      class="flex flex-col justify-between border-2 border-slate-950 bg-amber-300 p-4 text-left wa-cta-offset transition hover:-translate-y-0.5 hover:bg-amber-200"
+      class="flex min-w-[74%] shrink-0 snap-start flex-col justify-between border-2 border-slate-950 bg-amber-300 p-4 text-left wa-cta-offset transition hover:-translate-y-0.5 hover:bg-amber-200 sm:min-w-0"
     >
       <div class="flex w-full items-center justify-between">
         <span

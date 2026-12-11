@@ -42,10 +42,10 @@ const METHODS: Array<{ id: PlanCheckoutModalState["method"]; label: string; sub:
     <div v-if="modal" class="p-5 text-xs max-sm:p-4">
       <div
         v-if="modal.paid"
-        class="my-4 rounded-none border border-emerald-200 bg-emerald-50 p-6 text-center"
+        class="my-4 rounded-none border-2 border-slate-950 bg-emerald-100 p-6 text-center wa-cta-offset"
       >
-        <p class="text-base font-bold text-emerald-900">Pembayaran Diterima!</p>
-        <p class="mt-1 text-xs text-emerald-800">
+        <p class="text-base font-extrabold text-slate-950">Pembayaran Diterima!</p>
+        <p class="mt-1 text-xs text-slate-800">
           Paket <strong>{{ modal.label }}</strong> sudah aktif pada akun Anda.
         </p>
         <AppButton class="mt-4" @click="emit('close')">Selesai</AppButton>
@@ -53,7 +53,7 @@ const METHODS: Array<{ id: PlanCheckoutModalState["method"]; label: string; sub:
 
       <div v-else class="grid grid-cols-1 gap-5 md:grid-cols-12">
         <div class="flex flex-col gap-3.5 md:col-span-5">
-          <div class="rounded-none border border-slate-200 bg-slate-50 px-4 py-3">
+          <div class="rounded-none border-2 border-slate-950 bg-slate-50 px-4 py-3">
             <p class="font-mono text-[10px] font-bold uppercase tracking-wider text-amber-700">
               Upgrade Langganan
             </p>
@@ -66,18 +66,18 @@ const METHODS: Array<{ id: PlanCheckoutModalState["method"]; label: string; sub:
             </div>
           </div>
 
-          <div class="grid grid-cols-2 gap-1.5 md:grid-cols-1">
+          <div class="grid grid-cols-2 gap-2 md:grid-cols-1">
             <button
               v-for="m in METHODS"
               :key="m.id"
               type="button"
               :disabled="busy"
               @click="emit('selectMethod', modal.planTier, m.id)"
-              class="flex min-h-[44px] flex-col justify-center rounded-none border px-3 py-2 text-left transition"
+              class="flex min-h-[44px] min-w-0 flex-col justify-center rounded-none border-2 border-slate-950 px-3 py-2 text-left transition"
               :class="
                 modal.method === m.id
-                  ? 'border-slate-950 bg-slate-950 text-white'
-                  : 'border-slate-200 bg-surface text-slate-800 hover:border-slate-300'
+                  ? 'bg-slate-950 text-white wa-btn-neo'
+                  : 'bg-surface text-slate-900 hover:bg-amber-50'
               "
             >
               <span class="text-xs font-bold leading-tight">{{ m.label }}</span>
