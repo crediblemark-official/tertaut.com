@@ -25,7 +25,7 @@
     "merchant-of-record",
     "sdk"
   ],
-  "license": "UNLICENSED",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/crediblemark-official/tertaut.com.git",
