@@ -13,6 +13,7 @@ jobs:
   publish:
     name: Build & Publish @tertaut/sdk
     runs-on: ubuntu-latest
+    environment: Tertaut
     permissions:
       contents: read
       id-token: write
