@@ -69,3 +69,5 @@ packages/sdk-python/tertaut/__pycache__/client.cpython-312.pyc
 
 __pycache__/
 *.pyc
+.emocis
+.agents
