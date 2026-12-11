@@ -1,6 +1,7 @@
 {
   "name": "tauri-plugin-tertaut-api",
   "version": "3.0.0",
+  "license": "MIT",
   "description": "TypeScript guest bindings for tauri-plugin-tertaut",
   "type": "module",
   "main": "./index.ts",

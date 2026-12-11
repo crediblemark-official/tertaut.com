@@ -2,7 +2,7 @@
 name = "tauri-plugin-tertaut"
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license = "MIT OR Apache-2.0"
 repository.workspace = true
 links = "tauri-plugin-tertaut"
 description = "Official Tauri v2 plugin for Tertaut Software Licensing (Ed25519 offline verification, HWID binding, floating leases, and usage metering)"

@@ -2,7 +2,7 @@
 name = "tertaut-ffi"
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license = "MIT OR Apache-2.0"
 description = "C ABI / FFI bindings for Tertaut Core (powers C++/JUCE, C#/.NET, Swift, and Go)"
 
 [lib]
