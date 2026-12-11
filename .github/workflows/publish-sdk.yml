@@ -6,6 +6,7 @@ on:
     paths:
       - "packages/sdk/**"
       - "packages/sdk-python/**"
+      - ".github/workflows/publish-sdk.yml"
   workflow_dispatch:
 
 jobs:
@@ -14,6 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      id-token: write
 
     steps:
       - name: Checkout repository
@@ -27,16 +29,18 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 24
-          registry-url: "https://registry.npmjs.org"
+          node-version: "24"
+
+      - name: Ensure npm supports OIDC Trusted Publishing
+        run: npm install -g npm@latest && npm --version
 
       - name: Install SDK Dependencies
         working-directory: packages/sdk
         run: bun install
 
-      - name: Typecheck SDK
+      - name: Typecheck & Test SDK
         working-directory: packages/sdk
-        run: bun run typecheck
+        run: bun run typecheck && bun test ./test
 
       - name: Build SDK Bundle
         working-directory: packages/sdk
@@ -56,12 +60,10 @@ jobs:
             echo "should_publish=true" >> $GITHUB_OUTPUT
           fi
 
-      - name: Publish to NPM
+      - name: Publish to NPM (OIDC Trusted Publishing)
         if: steps.check_version.outputs.should_publish == 'true'
         working-directory: packages/sdk
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: npm publish --access public
+        run: npm publish --provenance --access public
 
   publish-pypi:
     name: Build & Publish tertaut-sdk (PyPI)
