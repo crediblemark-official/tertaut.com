@@ -12,8 +12,8 @@ import {
   fetchCheckoutProductMeta,
   processCheckoutSession,
   resolveCustomDomainAppId,
-  validateCheckoutCoupon,
 } from "../lib/payCheckoutApi";
+import { usePayCoupon } from "./usePayCoupon";
 export type { CheckoutProductMeta, ProductPriceItem };
 
 export function usePayCheckout() {
@@ -24,15 +24,6 @@ export function usePayCheckout() {
   const currency = ref<"IDR" | "USD">("IDR");
   const quantity = ref(1);
   const customAmount = ref<number>(100000);
-  const couponCode = ref("");
-  const appliedCoupon = ref<{
-    code: string;
-    listAmount: number;
-    discountAmount: number;
-    finalAmount: number;
-  } | null>(null);
-  const couponError = ref("");
-  const validatingCoupon = ref(false);
 
   const loadingProduct = ref(true);
   const loadError = ref("");
@@ -42,6 +33,14 @@ export function usePayCheckout() {
   const error = ref("");
   const issuedKey = ref("");
   const copied = ref(false);
+
+  const selectedPlan = computed<ProductPriceItem | null>(() => {
+    const prices = product.value?.prices || [];
+    return prices.find((p) => p.id === selectedPriceId.value) || null;
+  });
+
+  const { couponCode, appliedCoupon, couponError, validatingCoupon, applyCoupon, removeCoupon } =
+    usePayCoupon({ appId, selectedPriceId, selectedPlan, currency, quantity, customAmount });
 
   async function fetchProductMeta(targetAppId: string, preferredPriceId = "") {
     loadingProduct.value = true;
@@ -76,11 +75,6 @@ export function usePayCheckout() {
     await fetchProductMeta(resolvedAppId, q.priceId);
   });
 
-  const selectedPlan = computed<ProductPriceItem | null>(() => {
-    const prices = product.value?.prices || [];
-    return prices.find((p) => p.id === selectedPriceId.value) || null;
-  });
-
   watch(currency, (cur) => {
     if (cur === "USD") method.value = "card";
     else if (method.value === "card") method.value = "qris";
@@ -102,39 +96,6 @@ export function usePayCheckout() {
       currency.value
     )
   );
-
-  async function applyCoupon() {
-    if (!couponCode.value.trim() || !appId.value) return;
-    validatingCoupon.value = true;
-    couponError.value = "";
-    try {
-      const res = await validateCheckoutCoupon({
-        appId: appId.value,
-        priceId: selectedPriceId.value || undefined,
-        code: couponCode.value.trim(),
-        currency: currency.value,
-        quantity: quantity.value,
-        customAmount: selectedPlan.value?.pricingModel === "pwyw" ? customAmount.value : undefined,
-      });
-      appliedCoupon.value = {
-        code: res.code,
-        listAmount: res.listAmount,
-        discountAmount: res.discountAmount,
-        finalAmount: res.finalAmount,
-      };
-    } catch (e: any) {
-      appliedCoupon.value = null;
-      couponError.value = extractApiError(e?.message, "Kupon tidak valid");
-    } finally {
-      validatingCoupon.value = false;
-    }
-  }
-
-  function removeCoupon() {
-    appliedCoupon.value = null;
-    couponCode.value = "";
-    couponError.value = "";
-  }
 
   const activeTestMode = computed(() => {
     if (!product.value) return isTestMode.value;
