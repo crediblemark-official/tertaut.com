@@ -53,7 +53,7 @@ jobs:
         run: |
           CURRENT_VERSION=$(node -p "require('./package.json').version")
           echo "Current SDK version: $CURRENT_VERSION"
-          if npm view "@tertaut/sdk@$CURRENT_VERSION" version --json 2>/dev/null | grep -q "$CURRENT_VERSION"; then
+          if npm view "@tertaut/sdk@$CURRENT_VERSION" version >/dev/null 2>&1; then
             echo "Version $CURRENT_VERSION already exists on npm. Skipping publish."
             echo "should_publish=false" >> $GITHUB_OUTPUT
           else
