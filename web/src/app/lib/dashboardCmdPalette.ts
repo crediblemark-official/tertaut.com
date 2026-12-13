@@ -1,18 +1,11 @@
 import type { Ref } from "vue";
 import type { GlobalTab, NavItem, WsTab } from "./dashboardNav";
 
-export function buildGlobalNavItems(licensesCount: number): NavItem<GlobalTab>[] {
+export function buildGlobalNavItems(): NavItem<GlobalTab>[] {
   return [
-    { id: "products", label: "Produk", labelKey: "nav.products", icon: "layers" },
-    {
-      id: "customers",
-      label: "Pelanggan & Pesanan",
-      labelKey: "nav.customers",
-      icon: "users",
-      badge: licensesCount,
-    },
-    { id: "payout", label: "Penarikan & Pajak", labelKey: "nav.payout", icon: "landmark" },
-    { id: "gateways", label: "Gerbang Pembayaran", labelKey: "nav.gateways", icon: "plug" },
+    { id: "products", label: "Lisensi", labelKey: "nav.products", icon: "key" },
+    { id: "payments", label: "Payment", icon: "receipt" },
+    { id: "payout", label: "Penarikan", labelKey: "nav.payout", icon: "landmark" },
     { id: "account", label: "Akun & Tagihan", labelKey: "nav.account", icon: "sliders" },
   ];
 }
@@ -36,21 +29,20 @@ export function buildDashboardCmdItems(
       sub: p.id,
       action: () => openWorkspace(p.id),
     })),
-    { label: "Menu: Produk", sub: "Daftar semua produk", action: () => switchGlobal("products") },
     {
-      label: "Menu: Customers & Pesanan",
-      sub: "Transaksi & lisensi",
-      action: () => switchGlobal("customers"),
+      label: "Menu: Lisensi",
+      sub: "Workspace lisensi & aplikasi",
+      action: () => switchGlobal("products"),
     },
     {
-      label: "Menu: Payout & Tax",
+      label: "Menu: Payment",
+      sub: "Managed Payment & Payment Link",
+      action: () => switchGlobal("payments"),
+    },
+    {
+      label: "Menu: Penarikan",
       sub: "Saldo MoR & settlement",
       action: () => switchGlobal("payout"),
-    },
-    {
-      label: "Menu: Payment Gateways",
-      sub: "Konektor gateway global",
-      action: () => switchGlobal("gateways"),
     },
     { label: "Menu: Akun & Billing", sub: "Paket & sesi", action: () => switchGlobal("account") },
   ];

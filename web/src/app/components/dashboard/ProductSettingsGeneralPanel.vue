@@ -14,6 +14,7 @@ const props = defineProps<{
     appType: string;
     priceCents: number;
     currency: string;
+    useManagedPayment?: boolean;
   };
 }>();
 
@@ -27,6 +28,9 @@ const name = ref(props.product.name);
 const appType = ref(props.product.appType);
 const priceCents = ref(props.product.priceCents ?? 299000);
 const currency = ref(props.product.currency || "IDR");
+const checkoutSource = ref<"none" | "managed_payment">(
+  props.product.useManagedPayment ? "managed_payment" : "none"
+);
 const saving = ref(false);
 const confirmDelete = ref(false);
 const deleting = ref(false);
@@ -38,6 +42,7 @@ watch(
     appType.value = p.appType;
     priceCents.value = p.priceCents ?? 299000;
     currency.value = p.currency || "IDR";
+    checkoutSource.value = p.useManagedPayment ? "managed_payment" : "none";
     confirmDelete.value = false;
   }
 );
@@ -54,6 +59,7 @@ async function saveGeneral() {
         appType: appType.value,
         priceCents: priceCents.value,
         currency: currency.value,
+        useManagedPayment: checkoutSource.value === "managed_payment",
       }),
     });
     emit("toast", "Pengaturan produk diperbarui");
@@ -127,6 +133,36 @@ async function deleteProduct() {
             <option value="USD">USD (cents)</option>
           </select>
         </div>
+      </div>
+
+      <div class="space-y-3 border-2 border-slate-950 bg-slate-50 p-3">
+        <div>
+          <label for="checkout-source" class="block text-xs font-bold text-slate-950"
+            >Sumber checkout Lisensi</label
+          >
+          <p class="mt-1 text-xs text-slate-600">
+            Lisensi tetap dapat dipakai tanpa checkout. Pilih sumber jika ingin menjualnya melalui
+            pembayaran.
+          </p>
+        </div>
+        <select
+          id="checkout-source"
+          v-model="checkoutSource"
+          class="min-h-[44px] w-full rounded-none border-2 border-slate-950 bg-surface px-3 text-sm text-slate-950"
+        >
+          <option value="none">Tidak dihubungkan</option>
+          <option value="managed_payment">Managed Payment</option>
+        </select>
+        <div
+          v-if="checkoutSource === 'managed_payment'"
+          class="border-l-2 border-amber-500 pl-3 text-xs text-slate-600"
+        >
+          Checkout produk ini memakai Payment. Konfigurasi dan mode Payment dikelola terpisah.
+        </div>
+        <p v-else class="text-xs text-slate-600">
+          Lisensi tetap berjalan mandiri. Anda dapat menghubungkan Payment bila ingin menerima
+          pembayaran melalui Tertaut.
+        </p>
       </div>
 
       <AppButton type="submit" :loading="saving">Simpan</AppButton>

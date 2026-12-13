@@ -36,11 +36,9 @@ defineProps<{
   distSubTab: DistSubTab;
   settingsSubTab: SettingsSubTab;
   productLicenses: any[];
-  activeConnectorsCount: number;
   publicKey: string;
   revealedApiKey: string;
   sandboxMode: boolean;
-  connectors: any[];
   upstreams: any[];
   resellers: any[];
   domains: any[];
@@ -77,7 +75,6 @@ const emit = defineEmits<{
     :priceCents="product.priceCents"
     :currency="product.currency"
     :activeLicensesCount="productLicenses.filter((l) => l.status === 'ACTIVE').length"
-    :connectorsCount="activeConnectorsCount"
     :publicKey="publicKey"
     :apiKeyPreview="product.apiKeyPreview || ''"
     :testApiKeyPreview="product.testApiKeyPreview || ''"
@@ -103,7 +100,13 @@ const emit = defineEmits<{
       :appId="product.id"
       @toast="(m, v) => emit('toast', m, v)"
     />
-    <PricingPlansPanel v-else :appId="product.id" @toast="(m, v) => emit('toast', m, v)" />
+    <PricingPlansPanel
+      v-else
+      :appId="product.id"
+      :useManagedPayment="Boolean(product.useManagedPayment)"
+      @toast="(m, v) => emit('toast', m, v)"
+      @refresh="emit('refresh')"
+    />
   </div>
 
   <div v-else-if="activeWsTab === 'customers'">

@@ -1,5 +1,6 @@
 import { computed, onMounted, ref } from "vue";
 import type { AdminTab } from "../lib/dashboardNav";
+import { DEFAULT_XENDIT_FEE_SCHEDULE } from "../lib/xenditFeeTypes";
 import { apiJson } from "../lib/api";
 import { authClient } from "../lib/auth";
 import { useAdminActions } from "./useAdminActions";
@@ -42,15 +43,17 @@ export function useAdminPanel() {
   const planDrafts = ref<Record<string, string>>({});
   const statusDrafts = ref<Record<string, string>>({});
   const platformSettings = ref({
-    morFeeBps: 500,
+    morFeeBps: 300,
     minPayoutIdr: 50000,
     autoHoldFlaggedPayout: true,
+    xenditFeeSchedule: structuredClone(DEFAULT_XENDIT_FEE_SCHEDULE),
   });
   const savingSettings = ref(false);
 
   const headerTitle = computed(() => {
     const map: Record<AdminTab, string> = {
       payouts: t("admin.tabPayouts"),
+      managed_payments: t("admin.tabManagedPayments"),
       transactions: t("admin.tabTransactions"),
       products: t("admin.tabProducts"),
       builders: t("admin.tabBuilders"),
@@ -124,7 +127,13 @@ export function useAdminPanel() {
       adminProducts.value = prodRes.products || [];
       webhookDeliveries.value = whRes.deliveries || [];
       platformCoupons.value = cpnRes.coupons || [];
-      if (setRes?.settings) platformSettings.value = setRes.settings;
+      if (setRes?.settings) {
+        platformSettings.value = {
+          ...setRes.settings,
+          xenditFeeSchedule:
+            setRes.settings.xenditFeeSchedule || structuredClone(DEFAULT_XENDIT_FEE_SCHEDULE),
+        };
+      }
       for (const b of builders.value) {
         planDrafts.value[b.id] = b.planTier || "free";
         statusDrafts.value[b.id] = b.accountStatus || "ACTIVE";

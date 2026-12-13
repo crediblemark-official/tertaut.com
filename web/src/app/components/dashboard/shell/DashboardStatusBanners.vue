@@ -20,9 +20,9 @@ const emit = defineEmits<{
   >
     <span class="flex items-center gap-2">
       <span class="h-2 w-2 bg-slate-950"></span>
-      <span>MODE TEST AKTIF — Transaksi &amp; lisensi hanya simulasi (Sandbox)</span>
+      <span>MODE TEST AKTIF — Transaksi &amp; lisensi hanya simulasi</span>
     </span>
-    <span class="hidden uppercase sm:inline">SANDBOX</span>
+    <span class="hidden uppercase sm:inline">TEST</span>
   </div>
 
   <div

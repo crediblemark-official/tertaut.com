@@ -53,7 +53,7 @@ async function savePolicy() {
       <h2 class="text-sm font-bold text-slate-950">Lease TTL & Subscription Sync Policy</h2>
       <p class="mt-0.5 text-xs text-slate-500">
         Mengatur durasi <code class="font-mono">SignedLicenseLease</code> Ed25519 agar selaras
-        dengan siklus tagihan MoR / Payment Gateway.
+        dengan siklus tagihan MoR / Managed Payment.
       </p>
     </div>
 

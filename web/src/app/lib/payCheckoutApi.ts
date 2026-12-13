@@ -40,7 +40,7 @@ export async function processCheckoutSession(payload: Record<string, any>) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
-  if (session.mode === "live" && session.checkoutUrl) {
+  if (session.checkoutUrl) {
     return { redirectUrl: session.checkoutUrl as string, licenseKey: "" };
   }
   if (session.mode === "sandbox") {

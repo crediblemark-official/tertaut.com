@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { apiJson, extractApiError } from "../../lib/api";
 import AppIcon from "../AppIcon.vue";
 import AppButton from "../common/AppButton.vue";
@@ -7,14 +7,17 @@ import PlanCatalogSection from "./pricing/PlanCatalogSection.vue";
 
 const props = defineProps<{
   appId: string;
+  useManagedPayment?: boolean;
 }>();
 
 const emit = defineEmits<{
   toast: [msg: string, variant?: "success" | "error"];
+  refresh: [];
 }>();
 
 const prices = ref<any[]>([]);
 const loading = ref(false);
+const checkoutSource = computed(() => (props.useManagedPayment ? "managed_payment" : "none"));
 
 async function loadAll() {
   loading.value = true;
@@ -48,11 +51,16 @@ onMounted(loadAll);
       </div>
 
       <div
+        v-if="checkoutSource === 'managed_payment'"
         class="flex flex-col justify-between gap-2 border-2 border-slate-950 bg-amber-300 p-4 wa-cta-offset"
       >
         <div>
-          <div class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-950">
-            Hosted Checkout
+          <div class="flex items-center justify-between gap-2">
+            <span
+              class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-950"
+            >
+              Checkout Lisensi · Managed Payment
+            </span>
           </div>
           <p class="mt-1 truncate font-mono text-xs font-bold text-slate-900">
             /pay/?app={{ appId }}
@@ -63,6 +71,24 @@ onMounted(loadAll);
             <span>Buka Checkout</span>
             <AppIcon name="arrow-right" :size="14" />
           </AppButton>
+        </a>
+      </div>
+
+      <div
+        v-else
+        class="flex flex-col justify-between gap-3 border-2 border-dashed border-slate-400 bg-surface p-4"
+      >
+        <div>
+          <div class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
+            Checkout belum dihubungkan
+          </div>
+          <p class="mt-1 text-xs text-slate-600">
+            Lisensi tetap dapat digunakan mandiri. Hubungkan ke Managed Payment jika Anda ingin
+            menjualnya melalui checkout Tertaut.
+          </p>
+        </div>
+        <a :href="`/dashboard/p/${encodeURIComponent(appId)}/settings`" class="block">
+          <AppButton block size="sm" variant="secondary"> Atur Sumber Checkout → </AppButton>
         </a>
       </div>
     </div>

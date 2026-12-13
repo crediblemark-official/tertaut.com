@@ -10,7 +10,6 @@ const { t } = useI18n();
 const showModal = ref(false);
 
 const props = defineProps<{
-  connectors: any[];
   ledgerEntries?: any[];
   payoutSummary?: any;
 }>();
@@ -25,7 +24,7 @@ const emit = defineEmits<{
   <section class="divide-y-2 divide-slate-950 bg-slate-100/60">
     <!-- 3-Card Neo-Brutalist KPI Grid -->
     <div
-      class="flex snap-x snap-mandatory scroll-pl-4 gap-3.5 overflow-x-auto p-4 sm:grid sm:grid-cols-3 sm:overflow-visible lg:p-6"
+      class="flex snap-x snap-mandatory scroll-pl-4 gap-3.5 overflow-x-auto p-4 sm:grid sm:grid-cols-2 sm:overflow-visible lg:p-6"
     >
       <div
         class="min-w-[78%] shrink-0 snap-start border-2 border-slate-950 bg-amber-300 p-4 wa-cta-offset sm:min-w-0"
@@ -50,17 +49,6 @@ const emit = defineEmits<{
           {{ formatCurrency(props.payoutSummary?.pendingSettlementCents ?? 0, "IDR") }}
         </div>
         <div class="mt-1.5 font-mono text-[11px] text-slate-600">{{ t("payout.clearingSub") }}</div>
-      </div>
-      <div
-        class="min-w-[78%] shrink-0 snap-start border-2 border-slate-950 bg-surface p-4 wa-cta-offset sm:min-w-0"
-      >
-        <div class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
-          {{ t("gateways.title") }}
-        </div>
-        <div class="mt-2 font-mono text-2xl font-extrabold tabular-nums text-slate-950 sm:text-3xl">
-          {{ connectors.length }}
-        </div>
-        <div class="mt-1.5 font-mono text-[11px] text-slate-600">{{ t("payout.gatewaySub") }}</div>
       </div>
     </div>
 

@@ -18,7 +18,6 @@ export function useDashboardActions(
     products: Ref<any[]>;
     licenses: Ref<any[]>;
     upstreams: Ref<any[]>;
-    connectors: Ref<any[]>;
     resellers: Ref<any[]>;
     domains: Ref<any[]>;
     auditLogs: Ref<any[]>;
@@ -59,7 +58,6 @@ export function useDashboardActions(
         fetch("/v1/products"),
         fetch("/v1/licenses"),
         fetch("/v1/proxy-upstreams"),
-        fetch("/v1/billing-connectors"),
         fetch("/v1/reseller/orgs"),
         fetch("/v1/domains"),
         fetch("/v1/audit-logs?limit=25"),
@@ -73,11 +71,10 @@ export function useDashboardActions(
         window.location.href = `/login/?redirect=${encodeURIComponent(route.fullPath)}`;
         return;
       }
-      const [pR, lR, uR, cR, rR, dR, aR, mR, plR, leR, pyR, hR] = responses;
+      const [pR, lR, uR, rR, dR, aR, mR, plR, leR, pyR, hR] = responses;
       if (pR.ok) refs.products.value = (await pR.json()).products || [];
       if (lR.ok) refs.licenses.value = (await lR.json()).licenses || [];
       if (uR.ok) refs.upstreams.value = (await uR.json()).upstreams || [];
-      if (cR.ok) refs.connectors.value = (await cR.json()).connectors || [];
       if (rR.ok) refs.resellers.value = (await rR.json()).resellers || [];
       if (dR.ok) refs.domains.value = (await dR.json()).domains || [];
       if (aR.ok && refs.context.value === "global")

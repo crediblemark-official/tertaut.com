@@ -13,6 +13,7 @@
     { "path": "/pricing", "file": "web/src/pages/pricing.astro", "mode": "ssg" },
     { "path": "/portal", "file": "web/src/pages/portal.astro", "mode": "island" },
     { "path": "/pay", "file": "web/src/pages/pay.astro", "mode": "island" },
+    { "path": "/pay-link", "file": "web/src/pages/pay-link.astro", "mode": "island" },
     { "path": "/login", "file": "web/src/pages/login.astro", "mode": "spa" },
     { "path": "/dashboard", "file": "web/src/pages/dashboard/index.astro", "mode": "spa" },
     { "path": "/admin", "file": "web/src/pages/admin/index.astro", "mode": "spa" },
@@ -203,12 +204,6 @@
       "status": "stable"
     },
     {
-      "name": "GlobalKpiRail",
-      "file": "web/src/app/components/dashboard/orders/GlobalKpiRail.vue",
-      "kind": "domain",
-      "status": "stable"
-    },
-    {
       "name": "ProductQuickstartSection",
       "file": "web/src/app/components/dashboard/overview/ProductQuickstartSection.vue",
       "kind": "domain",
@@ -359,12 +354,6 @@
       "status": "stable"
     },
     {
-      "name": "OrdersTab",
-      "file": "web/src/app/components/dashboard/orders/OrdersTab.vue",
-      "kind": "domain",
-      "status": "stable"
-    },
-    {
       "name": "PayoutTab",
       "file": "web/src/app/components/dashboard/orders/PayoutTab.vue",
       "kind": "domain",
@@ -413,12 +402,6 @@
       "status": "stable"
     },
     {
-      "name": "BillingPanel",
-      "file": "web/src/app/components/dashboard/BillingPanel.vue",
-      "kind": "domain",
-      "status": "stable"
-    },
-    {
       "name": "MigratorPanel",
       "file": "web/src/app/components/dashboard/MigratorPanel.vue",
       "kind": "domain",
@@ -445,6 +428,60 @@
     {
       "name": "AuditMeteringPanel",
       "file": "web/src/app/components/dashboard/AuditMeteringPanel.vue",
+      "kind": "domain",
+      "status": "stable"
+    },
+    {
+      "name": "ManagedPaymentPanel",
+      "file": "web/src/app/components/dashboard/ManagedPaymentPanel.vue",
+      "kind": "domain",
+      "status": "stable"
+    },
+    {
+      "name": "ManagedPaymentSettings",
+      "file": "web/src/app/components/dashboard/payments/ManagedPaymentSettings.vue",
+      "kind": "domain",
+      "status": "stable"
+    },
+    {
+      "name": "ManagedPaymentKpiRail",
+      "file": "web/src/app/components/dashboard/payments/ManagedPaymentKpiRail.vue",
+      "kind": "data",
+      "status": "stable"
+    },
+    {
+      "name": "CreatePaymentLinkSheet",
+      "file": "web/src/app/components/dashboard/payments/CreatePaymentLinkSheet.vue",
+      "kind": "overlay",
+      "status": "stable"
+    },
+    {
+      "name": "ManagedPayLinkIsland",
+      "file": "web/src/app/components/ManagedPayLinkIsland.vue",
+      "kind": "domain",
+      "status": "stable"
+    },
+    {
+      "name": "LicensingKpiRail",
+      "file": "web/src/app/components/dashboard/LicensingKpiRail.vue",
+      "kind": "data",
+      "status": "stable"
+    },
+    {
+      "name": "AdminManagedPaymentsTab",
+      "file": "web/src/app/components/admin/AdminManagedPaymentsTab.vue",
+      "kind": "domain",
+      "status": "stable"
+    },
+    {
+      "name": "AdminXenditFeeTable",
+      "file": "web/src/app/components/admin/AdminXenditFeeTable.vue",
+      "kind": "domain",
+      "status": "stable"
+    },
+    {
+      "name": "PortalExtrasPanel",
+      "file": "web/src/app/components/PortalExtrasPanel.vue",
       "kind": "domain",
       "status": "stable"
     }

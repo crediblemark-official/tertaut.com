@@ -30,7 +30,7 @@ export function useDashboardState() {
     }
   }
 
-  const globalNavItems = computed(() => buildGlobalNavItems(r.licenses.value.length));
+  const globalNavItems = computed(() => buildGlobalNavItems());
   const currentPlanLabel = computed(
     () => PLAN_LABEL_MAP[String(r.accountPlan.value?.planTier || "free")] || "Free ($0)"
   );
@@ -49,7 +49,6 @@ export function useDashboardState() {
       (l) => l.appId === r.selectedProductId.value && (l.mode || "live") === envMode
     );
   });
-  const activeConnectorsCount = computed(() => r.connectors.value.filter((c) => c.enabled).length);
 
   let fetchContextFn: (pid: string) => Promise<void> = async () => {};
   const routing = useDashboardRouting(route, router, r, (pid) => fetchContextFn(pid));
@@ -114,7 +113,6 @@ export function useDashboardState() {
     currentMaxActivations,
     selectedProduct,
     productLicenses,
-    activeConnectorsCount,
     cmdItems,
     showAdvancedMode,
     toggleAdvancedMode,

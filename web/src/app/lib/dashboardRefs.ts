@@ -29,7 +29,6 @@ export function createDashboardRefs() {
     products: ref<any[]>([]),
     licenses: ref<any[]>([]),
     upstreams: ref<any[]>([]),
-    connectors: ref<any[]>([]),
     resellers: ref<any[]>([]),
     domains: ref<any[]>([]),
     auditLogs: ref<any[]>([]),

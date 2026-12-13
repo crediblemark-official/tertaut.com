@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import { formatCurrency } from "../../lib/api";
+import { downloadCsv } from "../../lib/csvExport";
 import AppBadge from "../common/AppBadge.vue";
 
 const props = defineProps<{
@@ -20,51 +21,39 @@ const emit = defineEmits<{
 }>();
 
 function exportCsv() {
-  const headers = [
-    "id",
-    "createdAt",
-    "appId",
-    "productName",
-    "provider",
-    "track",
-    "customerEmail",
-    "grossAmountCents",
-    "feeCents",
-    "netAmountCents",
-    "currency",
-    "licenseKey",
-    "status",
-  ];
-  const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-  const lines = [
-    headers.join(","),
-    ...props.transactions.map((t) =>
-      [
-        t.id,
-        t.createdAt,
-        t.appId,
-        t.productName,
-        t.provider,
-        t.track,
-        t.customerEmail,
-        t.grossAmountCents,
-        t.feeCents,
-        t.netAmountCents,
-        t.currency,
-        t.licenseKey,
-        t.refundedAt ? "REFUNDED" : "SETTLED",
-      ]
-        .map(esc)
-        .join(",")
-    ),
-  ];
-  const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `tertaut-transactions-${new Date().toISOString().slice(0, 10)}.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
+  downloadCsv(
+    `tertaut-transactions-${new Date().toISOString().slice(0, 10)}.csv`,
+    [
+      "id",
+      "createdAt",
+      "appId",
+      "productName",
+      "provider",
+      "track",
+      "customerEmail",
+      "grossAmountCents",
+      "feeCents",
+      "netAmountCents",
+      "currency",
+      "licenseKey",
+      "status",
+    ],
+    props.transactions.map((t) => [
+      t.id,
+      t.createdAt,
+      t.appId,
+      t.productName,
+      t.provider,
+      t.track,
+      t.customerEmail,
+      t.grossAmountCents,
+      t.feeCents,
+      t.netAmountCents,
+      t.currency,
+      t.licenseKey,
+      t.refundedAt ? "REFUNDED" : "SETTLED",
+    ])
+  );
 }
 
 const confirmingId = ref<string | null>(null);
@@ -94,7 +83,6 @@ function submitRefund(id: string) {
         >
           <option value="ALL">Semua Track</option>
           <option value="managed_mor">Managed MoR</option>
-          <option value="byo_gateway">BYO Gateway</option>
         </select>
         <select
           :value="daysFilter"

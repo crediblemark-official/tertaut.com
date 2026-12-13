@@ -14,7 +14,6 @@ const props = defineProps<{
   priceCents?: number;
   currency?: string;
   activeLicensesCount: number;
-  connectorsCount: number;
   publicKey: string;
   apiKeyPreview?: string;
   testApiKeyPreview?: string;
@@ -103,13 +102,6 @@ const {
             icon: 'receipt',
             label: 'Harga Default',
             value: formatCurrency(priceCents ?? 299000, currency || 'IDR'),
-          },
-          {
-            id: 'connectors',
-            idx: '03',
-            icon: 'plug',
-            label: 'Konektor Aktif',
-            value: String(connectorsCount),
           },
           {
             id: 'offline',

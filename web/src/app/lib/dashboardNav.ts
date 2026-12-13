@@ -1,6 +1,7 @@
-export type GlobalTab = "products" | "customers" | "payout" | "gateways" | "account";
+export type GlobalTab = "products" | "payments" | "payout" | "account";
 export type AdminTab =
   | "payouts"
+  | "managed_payments"
   | "transactions"
   | "products"
   | "builders"

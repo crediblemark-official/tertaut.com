@@ -22,7 +22,6 @@ export interface CheckoutProductMeta {
   sandboxMode: boolean;
   effectiveTestMode?: boolean;
   canTestCheckout?: boolean;
-  enabledProviders: string[];
   prices: ProductPriceItem[];
   vendorBranding?: {
     businessName?: string;

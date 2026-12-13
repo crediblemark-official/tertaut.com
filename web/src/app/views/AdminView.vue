@@ -3,6 +3,7 @@ import AppIcon from "../components/AppIcon.vue";
 import AdminCouponsTab from "../components/admin/AdminCouponsTab.vue";
 import AdminDisburseSheet from "../components/admin/AdminDisburseSheet.vue";
 import AdminKpiRail from "../components/admin/AdminKpiRail.vue";
+import AdminManagedPaymentsTab from "../components/admin/AdminManagedPaymentsTab.vue";
 import AdminProductsTab from "../components/admin/AdminProductsTab.vue";
 import AdminSettingsTab from "../components/admin/AdminSettingsTab.vue";
 import AdminSidebar from "../components/admin/AdminSidebar.vue";
@@ -93,8 +94,14 @@ const { t } = a;
               @openTransactions="a.activeTab.value = 'transactions'"
             />
 
+            <AdminManagedPaymentsTab
+              v-if="a.activeTab.value === 'managed_payments'"
+              @toast="
+                (msg, variant) => (a.toast.value = { message: msg, variant: variant || 'success' })
+              "
+            />
             <AdminTransactionsTab
-              v-if="a.activeTab.value === 'transactions'"
+              v-else-if="a.activeTab.value === 'transactions'"
               :transactions="a.filteredTransactions.value"
               :busyId="a.busyId.value"
               v-model:search="a.txSearch.value"

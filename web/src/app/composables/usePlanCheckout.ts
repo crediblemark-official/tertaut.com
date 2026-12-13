@@ -56,7 +56,7 @@ export function usePlanCheckout(
         }),
       });
       if (res?.mode === "sandbox_instant") {
-        onToast(`Paket akun diperbarui ke ${planTier.toUpperCase()} (Sandbox)`);
+        onToast(`Paket akun diperbarui ke ${planTier.toUpperCase()} (TEST)`);
         onPlanUpdated();
         checkoutModal.value = null;
         return;

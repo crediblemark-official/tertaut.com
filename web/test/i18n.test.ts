@@ -27,11 +27,11 @@ describe("i18n JSON dictionaries & composable", () => {
   it("defaults to id and switches cleanly to en", () => {
     const { locale, setLocale, t } = useI18n();
     expect(locale.value).toBe("id");
-    expect(t("nav.products")).toBe("Produk");
+    expect(t("nav.products")).toBe("Lisensi");
 
     setLocale("en");
     expect(locale.value).toBe("en");
-    expect(t("nav.products")).toBe("Products");
+    expect(t("nav.products")).toBe("Licensing");
 
     setLocale("id");
   });

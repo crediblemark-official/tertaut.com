@@ -3,6 +3,7 @@ import AppIcon from "./AppIcon.vue";
 import AppBadge from "./common/AppBadge.vue";
 import AppButton from "./common/AppButton.vue";
 import AppInput from "./common/AppInput.vue";
+import PortalExtrasPanel from "./PortalExtrasPanel.vue";
 import { usePortalSession } from "../composables/usePortalSession";
 
 const {
@@ -13,6 +14,8 @@ const {
   message,
   error,
   licenses,
+  invoices,
+  releases,
   brandName,
   confirmUnlinkId,
   copiedKeyId,
@@ -200,6 +203,8 @@ function statusTone(status: string): "success" | "danger" | "warning" {
           </div>
         </div>
       </div>
+
+      <PortalExtrasPanel v-if="step === 'portal'" :invoices="invoices" :releases="releases" />
     </div>
   </section>
 </template>

@@ -8,6 +8,7 @@ import DashboardWorkspaceFooter from "../components/dashboard/shell/DashboardWor
 import AppToast from "../components/common/AppToast.vue";
 import GlobalOrdersPayoutPanel from "../components/dashboard/GlobalOrdersPayoutPanel.vue";
 import GlobalProductsPanel from "../components/dashboard/GlobalProductsPanel.vue";
+import ManagedPaymentPanel from "../components/dashboard/ManagedPaymentPanel.vue";
 import CommandPaletteSheet from "../components/dashboard/shell/CommandPaletteSheet.vue";
 import NewProductSheet from "../components/dashboard/shell/NewProductSheet.vue";
 import ProductWorkspaceBody from "../components/dashboard/shell/ProductWorkspaceBody.vue";
@@ -50,9 +51,8 @@ const headerTitle = computed(() => {
   }
   const map: Record<string, string> = {
     products: t("nav.products"),
-    customers: t("nav.customers"),
+    payments: "Payment",
     payout: t("nav.payout"),
-    gateways: t("nav.gateways"),
     account: t("nav.account"),
   };
   return map[state.activeGlobalTab.value] || t("nav.products");
@@ -163,22 +163,18 @@ const headerTitle = computed(() => {
               v-if="state.activeGlobalTab.value === 'products'"
               :products="state.products.value"
               :licenses="state.licenses.value"
-              :connectors="state.connectors.value"
               :loading="state.loading.value"
-              :engineHealth="state.engineHealth.value"
-              :payoutSummary="state.payoutSummary.value"
-              :userEmail="state.session.value.data?.user?.email || ''"
               @openProduct="state.openWorkspace"
               @newProduct="state.showNewProductModal.value = true"
-              @goOrders="state.switchGlobal('customers')"
-              @goPayout="state.switchGlobal('payout')"
+            />
+            <ManagedPaymentPanel
+              v-else-if="state.activeGlobalTab.value === 'payments'"
+              @toast="state.showToast"
             />
             <GlobalOrdersPayoutPanel
               v-else
               :tab="state.activeGlobalTab.value"
               :products="state.products.value"
-              :licenses="state.licenses.value"
-              :connectors="state.connectors.value"
               :ledgerEntries="state.ledgerEntries.value"
               :payoutSummary="state.payoutSummary.value"
               :accountPlan="state.accountPlan.value"
@@ -186,7 +182,6 @@ const headerTitle = computed(() => {
               :emailVerified="Boolean(state.session.value.data?.user?.emailVerified)"
               @toast="state.showToast"
               @planUpdated="state.loadOverview"
-              @openProduct="(aid) => state.openWorkspace(aid, 'licensing')"
             />
           </template>
 
@@ -200,7 +195,6 @@ const headerTitle = computed(() => {
             :distSubTab="state.distSubTab.value"
             :settingsSubTab="state.settingsSubTab.value"
             :productLicenses="state.productLicenses.value"
-            :activeConnectorsCount="state.activeConnectorsCount.value"
             :publicKey="state.publicKey.value"
             :revealedApiKey="
               state.createdApiKeyReveal.value?.appId === state.selectedProduct.value.id
@@ -210,7 +204,6 @@ const headerTitle = computed(() => {
             :sandboxMode="
               Boolean(state.accountPlan.value?.sandboxMode || state.engineHealth.value?.sandboxMode)
             "
-            :connectors="state.connectors.value"
             :upstreams="state.upstreams.value"
             :resellers="state.resellers.value"
             :domains="state.domains.value"

@@ -23,6 +23,7 @@ const emit = defineEmits<{
 
 const navItems: { id: AdminTab; labelKey: string; icon: string }[] = [
   { id: "payouts", labelKey: "admin.tabPayouts", icon: "landmark" },
+  { id: "managed_payments", labelKey: "admin.tabManagedPayments", icon: "zap" },
   { id: "transactions", labelKey: "admin.tabTransactions", icon: "receipt" },
   { id: "products", labelKey: "admin.tabProducts", icon: "layers" },
   { id: "builders", labelKey: "admin.tabBuilders", icon: "users" },

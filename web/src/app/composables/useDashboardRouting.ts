@@ -78,10 +78,8 @@ export function useDashboardRouting(
       return;
     }
     state.context.value = "global";
-    if (path.endsWith("/customers") || path.endsWith("/orders"))
-      state.activeGlobalTab.value = "customers";
+    if (path.endsWith("/payments")) state.activeGlobalTab.value = "payments";
     else if (path.endsWith("/payouts")) state.activeGlobalTab.value = "payout";
-    else if (path.endsWith("/gateways")) state.activeGlobalTab.value = "gateways";
     else if (path.endsWith("/billing")) state.activeGlobalTab.value = "account";
     else state.activeGlobalTab.value = "products";
   }
@@ -92,9 +90,8 @@ export function useDashboardRouting(
     state.mobileSidebarOpen.value = false;
     const map: Record<GlobalTab, string> = {
       products: "/dashboard/products",
-      customers: "/dashboard/customers",
+      payments: "/dashboard/payments",
       payout: "/dashboard/payouts",
-      gateways: "/dashboard/gateways",
       account: "/dashboard/billing",
     };
     router.push(map[tab]);

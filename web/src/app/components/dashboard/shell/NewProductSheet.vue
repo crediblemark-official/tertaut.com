@@ -20,7 +20,6 @@ const emit = defineEmits<{
       slug: string;
       appType: string;
       productMode: string;
-      billingTrack: string;
       startWith: "empty" | "import";
       priceCents: number;
       currency: string;
@@ -35,7 +34,6 @@ const emit = defineEmits<{
 
 const name = ref("");
 const slug = ref("");
-const billingTrack = ref("managed_mor");
 const startWith = ref<"empty" | "import">("empty");
 const priceCents = ref(299000);
 const currency = ref("IDR");
@@ -49,7 +47,6 @@ function onSubmit() {
     slug: slug.value,
     appType: "desktop_onprem",
     productMode: "hybrid",
-    billingTrack: billingTrack.value,
     startWith: startWith.value,
     priceCents: Number(priceCents.value) || 0,
     currency: currency.value,
@@ -140,22 +137,7 @@ function onSubmit() {
         </div>
       </div>
 
-      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div class="space-y-1.5">
-          <label
-            for="np-track"
-            class="block font-mono text-[11px] font-bold uppercase tracking-wider text-slate-900"
-            >{{ t("products.paymentTrackLabel") }}</label
-          >
-          <select
-            id="np-track"
-            v-model="billingTrack"
-            class="h-[44px] w-full rounded-none border-2 border-slate-950 bg-surface px-3 text-xs font-medium text-slate-950"
-          >
-            <option value="managed_mor">Tertaut MoR (/pay & Cairkan)</option>
-            <option value="byo_gateway">Kait Web Sendiri (Midtrans/Mayar)</option>
-          </select>
-        </div>
+      <div class="grid grid-cols-1 gap-3">
         <div class="space-y-1.5">
           <span
             class="block font-mono text-[11px] font-bold uppercase tracking-wider text-slate-900"

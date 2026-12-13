@@ -17,21 +17,18 @@ export const router = createRouter({
       meta: { requiresAuth: true, section: "products" },
     },
     {
-      path: "/dashboard/customers",
+      path: "/dashboard/payments",
       component: DashboardView,
-      meta: { requiresAuth: true, section: "customers" },
+      meta: { requiresAuth: true, section: "payments" },
     },
-    { path: "/dashboard/orders", redirect: "/dashboard/customers" },
+    { path: "/dashboard/customers", redirect: "/dashboard/products" },
+    { path: "/dashboard/orders", redirect: "/dashboard/products" },
     {
       path: "/dashboard/payouts",
       component: DashboardView,
       meta: { requiresAuth: true, section: "payouts" },
     },
-    {
-      path: "/dashboard/gateways",
-      component: DashboardView,
-      meta: { requiresAuth: true, section: "gateways" },
-    },
+    { path: "/dashboard/gateways", redirect: "/dashboard/products" },
     {
       path: "/dashboard/billing",
       component: DashboardView,

@@ -35,7 +35,7 @@ const METHODS: Array<{ id: PlanCheckoutModalState["method"]; label: string; sub:
     <template #header>
       <div class="flex items-center gap-2.5">
         <BrandLogo :size="22" />
-        <AppBadge v-if="modal?.sandboxMode" tone="warning">SANDBOX</AppBadge>
+        <AppBadge v-if="modal?.sandboxMode" tone="warning">TEST</AppBadge>
       </div>
     </template>
 

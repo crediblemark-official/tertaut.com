@@ -85,7 +85,7 @@ function formatGb(bytes?: number): string {
         </AppBadge>
       </div>
       <AppBadge v-if="props.accountPlan?.sandboxMode" tone="info" class="shrink-0"
-        >SANDBOX PLAN SWITCH AKTIF</AppBadge
+        >TEST PLAN SWITCH AKTIF</AppBadge
       >
     </div>
 

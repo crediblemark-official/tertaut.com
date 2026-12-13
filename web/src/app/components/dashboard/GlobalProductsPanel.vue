@@ -5,25 +5,19 @@ import { formatCurrency } from "../../lib/api";
 import AppIcon from "../AppIcon.vue";
 import AppBadge from "../common/AppBadge.vue";
 import AppButton from "../common/AppButton.vue";
-import GlobalKpiRail from "./orders/GlobalKpiRail.vue";
+import LicensingKpiRail from "./LicensingKpiRail.vue";
 
 const { t } = useI18n();
 
 const props = defineProps<{
   products: any[];
   licenses: any[];
-  connectors: any[];
   loading: boolean;
-  engineHealth?: { ok: boolean; version?: string; sandboxMode?: boolean } | null;
-  payoutSummary?: { availableCents?: number; pendingSettlementCents?: number } | null;
-  userEmail?: string;
 }>();
 
 const emit = defineEmits<{
   openProduct: [id: string];
   newProduct: [];
-  goOrders: [];
-  goPayout: [];
 }>();
 
 function activeCount(pid: string) {
@@ -31,10 +25,6 @@ function activeCount(pid: string) {
 }
 
 const totalActive = computed(() => props.licenses.filter((l) => l.status === "ACTIVE").length);
-const activeConnectors = computed(() => props.connectors.filter((c) => c.enabled));
-const activeConnectorsText = computed(
-  () => activeConnectors.value.map((c) => c.provider).join(", ") || "Belum ada"
-);
 const recentLicenses = computed(() => props.licenses.slice(0, 6));
 const productNameById = computed<Record<string, string>>(() => {
   const map: Record<string, string> = {};
@@ -46,14 +36,7 @@ const productNameById = computed<Record<string, string>>(() => {
 <template>
   <section class="divide-y-2 divide-slate-950 bg-slate-100/60">
     <!-- 4-Card Bento KPI Grid -->
-    <GlobalKpiRail
-      :productsCount="products.length"
-      :totalActive="totalActive"
-      :activeConnectorsCount="activeConnectors.length"
-      :activeConnectorsText="activeConnectorsText"
-      :availableCents="payoutSummary?.availableCents ?? 0"
-      @goPayout="emit('goPayout')"
-    />
+    <LicensingKpiRail :productsCount="products.length" :totalActive="totalActive" />
 
     <!-- Asymmetric 8/4 Neo-Brutalist Workspace Grid -->
     <div class="grid grid-cols-1 gap-6 p-4 lg:grid-cols-12 lg:p-6">
@@ -146,14 +129,6 @@ const productNameById = computed<Record<string, string>>(() => {
             </h2>
             <AppBadge>{{ licenses.length }}</AppBadge>
           </div>
-          <button
-            type="button"
-            @click="emit('goOrders')"
-            class="inline-flex min-h-[36px] items-center gap-1 font-mono text-[11px] font-bold text-slate-950 underline decoration-amber-500 decoration-2 underline-offset-4 hover:text-amber-700"
-          >
-            <span>{{ t("common.all") }}</span>
-            <AppIcon name="arrow-right" :size="12" />
-          </button>
         </div>
 
         <div v-if="loading && licenses.length === 0" class="p-6 text-center text-xs text-slate-600">

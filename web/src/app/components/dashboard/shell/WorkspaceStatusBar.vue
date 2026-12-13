@@ -54,9 +54,6 @@ const handleLabel = computed(() => {
       <AppBadge v-else-if="productEnvMode === 'live'" tone="success" class="shrink-0"
         >mode live</AppBadge
       >
-      <AppBadge v-else-if="engineHealth?.sandboxMode" tone="warning" class="shrink-0"
-        >sandbox server</AppBadge
-      >
     </div>
 
     <div class="hidden items-center gap-2 text-xs font-bold sm:flex">
