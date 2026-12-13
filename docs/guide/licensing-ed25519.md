@@ -6,14 +6,14 @@ Tertaut menyediakan engine lisensi kriptografis berbasis **Ed25519** untuk aplik
 
 ## 1. Matriks 6 Tipe Lisensi
 
-| Tipe (`licenseType`)     | Cocok Untuk                                               | Mekanisme Binding & Validasi                                                                |
-| :----------------------- | :-------------------------------------------------------- | :------------------------------------------------------------------------------------------ |
-| **`node_locked`**        | Aplikasi desktop (Tauri, Electron, macOS/Windows), plugin | Terikat ke HWID perangkat (`blake3` fingerprint) hingga batas `maxSeats`.                   |
-| **`floating`**           | Tim / lab / enterprise dengan pemakaian bergantian        | Batas concurrent seat aktif; klien mengirim `/v1/licenses/floating/heartbeat` & `/release`. |
-| **`perpetual_fallback`** | Model lisensi seumur hidup + masa update berbayar         | Lisensi tetap aktif selamanya untuk versi yang dirilis sebelum `maintenance_expires_at`.    |
-| **`domain_bound`**       | SaaS self-hosted, WordPress/CMS plugin, tema web          | Terikat ke hostname/domain produksi (`example.com`).                                        |
-| **`server_bound`**       | Backend on-premise, Docker/VM appliance, agent server     | Terikat ke fingerprint mesin/container server.                                              |
-| **`hardware_feature`**   | Software berbasis dongle/hardware/GPU atau modul khusus   | Mengikat aktivasi ke identitas perangkat keras spesifik dan feature flags.                  |
+| Tipe (`licenseType`)     | Cocok Untuk                                               | Mekanisme Binding & Validasi                                                                           |
+| :----------------------- | :-------------------------------------------------------- | :----------------------------------------------------------------------------------------------------- |
+| **`node_locked`**        | Aplikasi desktop (Tauri, Electron, macOS/Windows), plugin | Terikat ke HWID perangkat (`SHA-256` `hwid_<32 hex>`, fallback BLAKE3 legacy) hingga batas `maxSeats`. |
+| **`floating`**           | Tim / lab / enterprise dengan pemakaian bergantian        | Batas concurrent seat aktif; klien mengirim `/v1/licenses/floating/heartbeat` & `/release`.            |
+| **`perpetual_fallback`** | Model lisensi seumur hidup + masa update berbayar         | Lisensi tetap aktif selamanya untuk versi yang dirilis sebelum `maintenance_expires_at`.               |
+| **`domain_bound`**       | SaaS self-hosted, WordPress/CMS plugin, tema web          | Terikat ke hostname/domain produksi (`example.com`).                                                   |
+| **`server_bound`**       | Backend on-premise, Docker/VM appliance, agent server     | Terikat ke fingerprint mesin/container server.                                                         |
+| **`hardware_feature`**   | Software berbasis dongle/hardware/GPU atau modul khusus   | Mengikat aktivasi ke identitas perangkat keras spesifik dan feature flags.                             |
 
 ---
 
@@ -67,9 +67,26 @@ GET /v1/releases/{app_id}/check?platform=macos&currentVersion=1.0.0&licenseKey=T
 
 Jika `requiresActiveMaintenance` aktif, server memastikan status lisensi `ACTIVE` dan masa maintenance belum habis sebelum memberikan URL unduhan.
 
+### Contoh Integrasi `domain_bound` & `perpetual_fallback`
+
+```ts
+import { verifyEd25519LeaseOffline } from "@tertaut/sdk";
+
+// 1. domain_bound (Web Self-Hosted / CMS / On-Premise)
+const domainRes = await verifyEd25519LeaseOffline(lease, {
+  publicKeyB64: process.env.TERTAUT_PUBKEY!,
+  currentDomain: new URL(request.url).hostname,
+});
+
+// 2. perpetual_fallback (Cek batas maintenance update)
+const canReceiveUpdates =
+  !domainRes.payload?.maintenance_expires_at ||
+  Date.now() <= Date.parse(domainRes.payload.maintenance_expires_at);
+```
+
 ---
 
 ## 5. Self-Serve Portal & Package Proxy
 
-- **Customer Portal (`/portal/`):** Pembeli dapat login via _magic link_ untuk melihat lisensi mereka dan melakukan **Reset HWID** mandiri.
+- **Customer Portal (`/portal/`):** Pembeli dapat login via _magic link_ untuk melihat lisensi, melepas HWID (**Reset HWID**), melihat riwayat transaksi/struk, serta mengunduh rilis produk untuk lisensi aktif.
 - **Package Proxy (`/proxy/{ecosystem}/{app_id}/*`):** Gerbang distribusi privat untuk `npm`, `Composer`, `Cargo`, `Docker`, atau `GitHub` yang hanya terbuka bagi pemegang lisensi aktif.
