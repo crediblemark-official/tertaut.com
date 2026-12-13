@@ -247,7 +247,27 @@
     "mpConfirmHold": "Tahan Dana",
     "mpEmpty": "Belum ada transaksi managed payment.",
     "mpHoldBtn": "Tahan",
-    "mpReleaseBtn": "Lepas"
+    "mpReleaseBtn": "Lepas",
+    "mpColPayment": "Payment / Builder",
+    "mpColAmount": "Nominal",
+    "mpColStatus": "Mode / Status",
+    "mpColAction": "Aksi",
+    "xenditFee": {
+      "title": "Skema Biaya Channel Xendit (IDR)",
+      "hint": "Edit MDR (bps: 70 = 0.7%), biaya tetap, processing fee, PPN (bps: 1100 = 11%), dan batas minimal transaksi.",
+      "disbursementLabel": "Disbursement Fee (Rp)",
+      "colChannel": "Channel",
+      "colMdr": "MDR (bps)",
+      "colFixed": "Fixed (Rp)",
+      "colProcessing": "Proc. Fee (Rp)",
+      "colVat": "PPN (bps)",
+      "colMin": "Min Tx (Rp)",
+      "chQris": "QRIS",
+      "chVa": "Virtual Account",
+      "chEwallet": "E-Wallet",
+      "chRetail": "Retail Outlet",
+      "chCard": "Kartu Kredit"
+    }
   },
   "managedPayment": {
     "loadError": "Gagal memuat Managed Payment",
@@ -346,5 +366,13 @@
     "simPay": "Simulasi Bayar {amount}",
     "pay": "Bayar {amount}",
     "poweredBy": "Pembayaran diproses oleh Tertaut"
+  },
+  "portalExtras": {
+    "releasesTitle": "Unduhan Rilis Produk ({count})",
+    "releasesEmpty": "Belum ada rilis unduhan untuk lisensi aktif Anda.",
+    "downloadBtn": "Unduh",
+    "invoicesTitle": "Riwayat Transaksi & Struk ({count})",
+    "invoicesEmpty": "Belum ada riwayat transaksi untuk email ini.",
+    "receiptBtn": "Struk"
   }
 }

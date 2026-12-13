@@ -1,16 +1,19 @@
 <script setup lang="ts">
+import { useI18n } from "../../composables/useI18n";
 import type { XenditFeeSchedule } from "../../lib/xenditFeeTypes";
 
 const props = defineProps<{
   modelValue: XenditFeeSchedule;
 }>();
 
-const channels: { key: keyof Omit<XenditFeeSchedule, "disbursementFeeIdr">; label: string }[] = [
-  { key: "qris", label: "QRIS" },
-  { key: "va", label: "Virtual Account" },
-  { key: "ewallet", label: "E-Wallet" },
-  { key: "retail", label: "Retail Outlet" },
-  { key: "card", label: "Kartu Kredit" },
+const { t } = useI18n();
+
+const channels: { key: keyof Omit<XenditFeeSchedule, "disbursementFeeIdr">; labelKey: string }[] = [
+  { key: "qris", labelKey: "admin.xenditFee.chQris" },
+  { key: "va", labelKey: "admin.xenditFee.chVa" },
+  { key: "ewallet", labelKey: "admin.xenditFee.chEwallet" },
+  { key: "retail", labelKey: "admin.xenditFee.chRetail" },
+  { key: "card", labelKey: "admin.xenditFee.chCard" },
 ];
 </script>
 
@@ -19,15 +22,14 @@ const channels: { key: keyof Omit<XenditFeeSchedule, "disbursementFeeIdr">; labe
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div>
         <h3 class="font-mono text-xs font-extrabold uppercase tracking-wider text-slate-950">
-          Skema Biaya Channel Xendit (IDR)
+          {{ t("admin.xenditFee.title") }}
         </h3>
         <p class="text-[11px] text-slate-600">
-          Edit MDR (bps: 70 = 0.7%), biaya tetap, processing fee, PPN (bps: 1100 = 11%), dan batas
-          minimal transaksi.
+          {{ t("admin.xenditFee.hint") }}
         </p>
       </div>
       <label class="flex items-center gap-2 font-mono text-xs font-bold text-slate-950">
-        <span>Disbursement Fee (Rp)</span>
+        <span>{{ t("admin.xenditFee.disbursementLabel") }}</span>
         <input
           v-model.number="props.modelValue.disbursementFeeIdr"
           type="number"
@@ -43,17 +45,17 @@ const channels: { key: keyof Omit<XenditFeeSchedule, "disbursementFeeIdr">; labe
           <tr
             class="h-9 border-b-2 border-slate-950 bg-slate-100 font-mono text-[11px] uppercase text-slate-700"
           >
-            <th class="px-3">Channel</th>
-            <th class="px-2">MDR (bps)</th>
-            <th class="px-2">Fixed (Rp)</th>
-            <th class="px-2">Proc. Fee (Rp)</th>
-            <th class="px-2">PPN (bps)</th>
-            <th class="px-2">Min Tx (Rp)</th>
+            <th class="px-3">{{ t("admin.xenditFee.colChannel") }}</th>
+            <th class="px-2">{{ t("admin.xenditFee.colMdr") }}</th>
+            <th class="px-2">{{ t("admin.xenditFee.colFixed") }}</th>
+            <th class="px-2">{{ t("admin.xenditFee.colProcessing") }}</th>
+            <th class="px-2">{{ t("admin.xenditFee.colVat") }}</th>
+            <th class="px-2">{{ t("admin.xenditFee.colMin") }}</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-200 bg-surface font-mono">
           <tr v-for="ch in channels" :key="ch.key" class="h-11">
-            <td class="px-3 font-sans font-bold text-slate-950">{{ ch.label }}</td>
+            <td class="px-3 font-sans font-bold text-slate-950">{{ t(ch.labelKey) }}</td>
             <td class="px-2">
               <input
                 v-model.number="props.modelValue[ch.key].mdrBps"

@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
 import { apiJson, formatCurrency } from "../lib/api";
+import { useI18n } from "../composables/useI18n";
 import AppBadge from "./common/AppBadge.vue";
 import AppButton from "./common/AppButton.vue";
+
+const { t } = useI18n();
 
 export interface PortalInvoice {
   id: string;
@@ -83,10 +86,10 @@ function downloadReceipt(inv: PortalInvoice) {
     <!-- Releases -->
     <div class="p-4 sm:p-6">
       <h2 class="font-mono text-xs font-extrabold uppercase tracking-wider text-slate-950">
-        Unduhan Rilis Produk ({{ releases.length }})
+        {{ t("portalExtras.releasesTitle", { count: releases.length }) }}
       </h2>
       <p v-if="!releases.length" class="mt-2 text-xs text-slate-600">
-        Belum ada rilis unduhan untuk lisensi aktif Anda.
+        {{ t("portalExtras.releasesEmpty") }}
       </p>
       <ul v-else class="mt-3 divide-y divide-slate-200 border-y border-slate-300">
         <li
@@ -110,7 +113,7 @@ function downloadReceipt(inv: PortalInvoice) {
             target="_blank"
             rel="noopener noreferrer"
           >
-            <AppButton size="sm" variant="accent">Unduh</AppButton>
+            <AppButton size="sm" variant="accent">{{ t("portalExtras.downloadBtn") }}</AppButton>
           </a>
         </li>
       </ul>
@@ -119,10 +122,10 @@ function downloadReceipt(inv: PortalInvoice) {
     <!-- Invoices / Transaction History -->
     <div class="p-4 sm:p-6">
       <h2 class="font-mono text-xs font-extrabold uppercase tracking-wider text-slate-950">
-        Riwayat Transaksi &amp; Struk ({{ invoices.length }})
+        {{ t("portalExtras.invoicesTitle", { count: invoices.length }) }}
       </h2>
       <p v-if="!invoices.length" class="mt-2 text-xs text-slate-600">
-        Belum ada riwayat transaksi untuk email ini.
+        {{ t("portalExtras.invoicesEmpty") }}
       </p>
       <ul v-else class="mt-3 divide-y divide-slate-200 border-y border-slate-300">
         <li
@@ -142,7 +145,9 @@ function downloadReceipt(inv: PortalInvoice) {
               {{ new Date(inv.createdAt).toLocaleDateString() }}
             </p>
           </div>
-          <AppButton size="sm" variant="secondary" @click="downloadReceipt(inv)">Struk</AppButton>
+          <AppButton size="sm" variant="secondary" @click="downloadReceipt(inv)">{{
+            t("portalExtras.receiptBtn")
+          }}</AppButton>
         </li>
       </ul>
     </div>

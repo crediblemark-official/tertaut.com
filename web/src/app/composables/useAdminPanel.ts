@@ -1,5 +1,5 @@
 import { computed, onMounted, ref } from "vue";
-import type { AdminTab } from "../lib/dashboardNav";
+import type { AdminTab } from "../lib/adminNav";
 import { DEFAULT_XENDIT_FEE_SCHEDULE, INITIAL_ADMIN_OVERVIEW } from "../lib/xenditFeeTypes";
 import { apiJson } from "../lib/api";
 import { authClient } from "../lib/auth";

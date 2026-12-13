@@ -1,14 +1,4 @@
 export type GlobalTab = "products" | "payments" | "payout" | "account";
-export type AdminTab =
-  | "payouts"
-  | "managed_payments"
-  | "transactions"
-  | "products"
-  | "builders"
-  | "webhooks"
-  | "coupons"
-  | "audit"
-  | "settings";
 export type WsTab =
   "overview" | "monetization" | "customers" | "licensing" | "distribution" | "settings";
 export type MonetizationSubTab = "plans" | "coupons" | "transactions";

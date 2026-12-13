@@ -169,10 +169,10 @@ onMounted(load);
           <tr
             class="h-10 border-b border-slate-950 bg-slate-50 font-mono text-[11px] uppercase text-slate-600"
           >
-            <th class="px-4 lg:px-6">Payment / Builder</th>
-            <th class="px-4 lg:px-6">Nominal</th>
-            <th class="px-4 lg:px-6">Mode / Status</th>
-            <th class="px-4 text-right lg:px-6">Aksi</th>
+            <th class="px-4 lg:px-6">{{ t("admin.mpColPayment") }}</th>
+            <th class="px-4 lg:px-6">{{ t("admin.mpColAmount") }}</th>
+            <th class="px-4 lg:px-6">{{ t("admin.mpColStatus") }}</th>
+            <th class="px-4 text-right lg:px-6">{{ t("admin.mpColAction") }}</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-200 text-xs">

@@ -247,7 +247,27 @@
     "mpConfirmHold": "Confirm Hold",
     "mpEmpty": "No managed payment transactions found.",
     "mpHoldBtn": "Hold",
-    "mpReleaseBtn": "Release"
+    "mpReleaseBtn": "Release",
+    "mpColPayment": "Payment / Builder",
+    "mpColAmount": "Amount",
+    "mpColStatus": "Mode / Status",
+    "mpColAction": "Action",
+    "xenditFee": {
+      "title": "Xendit Channel Fee Schedule (IDR)",
+      "hint": "Edit MDR (bps: 70 = 0.7%), fixed fee, processing fee, VAT (bps: 1100 = 11%), and minimum transaction amount.",
+      "disbursementLabel": "Disbursement Fee (Rp)",
+      "colChannel": "Channel",
+      "colMdr": "MDR (bps)",
+      "colFixed": "Fixed (Rp)",
+      "colProcessing": "Proc. Fee (Rp)",
+      "colVat": "VAT (bps)",
+      "colMin": "Min Tx (Rp)",
+      "chQris": "QRIS",
+      "chVa": "Virtual Account",
+      "chEwallet": "E-Wallet",
+      "chRetail": "Retail Outlet",
+      "chCard": "Credit Card"
+    }
   },
   "managedPayment": {
     "loadError": "Failed to load Managed Payment",
@@ -346,5 +366,13 @@
     "simPay": "Simulate Pay {amount}",
     "pay": "Pay {amount}",
     "poweredBy": "Payments processed by Tertaut"
+  },
+  "portalExtras": {
+    "releasesTitle": "Product Release Downloads ({count})",
+    "releasesEmpty": "No release downloads available for your active licenses yet.",
+    "downloadBtn": "Download",
+    "invoicesTitle": "Transaction & Receipt History ({count})",
+    "invoicesEmpty": "No transaction history found for this email yet.",
+    "receiptBtn": "Receipt"
   }
 }
