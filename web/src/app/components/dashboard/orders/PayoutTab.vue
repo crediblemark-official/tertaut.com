@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import { useI18n } from "../../../composables/useI18n";
-import { formatCurrency } from "../../../lib/api";
+import { formatCurrency, formatTableDate } from "../../../lib/api";
 import AppBadge from "../../common/AppBadge.vue";
 import AppButton from "../../common/AppButton.vue";
 import RequestPayoutSheet from "./RequestPayoutSheet.vue";
@@ -83,6 +83,7 @@ const emit = defineEmits<{
                 <th class="px-4 lg:px-6">Jalur</th>
                 <th class="px-4 lg:px-6">Tujuan</th>
                 <th class="px-4 lg:px-6">Nominal</th>
+                <th class="px-4 lg:px-6">Tanggal</th>
                 <th class="px-4 text-right lg:px-6">Status</th>
               </tr>
             </thead>
@@ -96,6 +97,9 @@ const emit = defineEmits<{
                 <td class="px-4 lg:px-6">{{ p.destinationLabel }}</td>
                 <td class="px-4 font-mono font-semibold lg:px-6">
                   {{ formatCurrency(p.amountCents, p.currency) }}
+                </td>
+                <td class="px-4 font-mono text-[11px] whitespace-nowrap text-slate-600 lg:px-6">
+                  {{ formatTableDate(p.createdAt) }}
                 </td>
                 <td class="px-4 text-right font-mono font-bold text-amber-700 lg:px-6">
                   {{ p.status }}
@@ -115,12 +119,13 @@ const emit = defineEmits<{
               <th class="px-4 lg:px-6">Provider</th>
               <th class="px-4 lg:px-6">Produk</th>
               <th class="px-4 lg:px-6">Email</th>
+              <th class="px-4 lg:px-6">Tanggal</th>
               <th class="px-4 text-right lg:px-6">Net</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-200 text-xs">
             <tr v-if="!ledgerEntries || ledgerEntries.length === 0">
-              <td colspan="4" class="py-10 text-center text-slate-600">
+              <td colspan="5" class="py-10 text-center text-slate-600">
                 Belum ada entri settlement dari webhook pembayaran.
               </td>
             </tr>
@@ -130,6 +135,9 @@ const emit = defineEmits<{
               </td>
               <td class="px-4 text-slate-700 lg:px-6">{{ e.productName || e.appId }}</td>
               <td class="px-4 text-slate-600 lg:px-6">{{ e.customerEmail || "—" }}</td>
+              <td class="px-4 font-mono text-[11px] whitespace-nowrap text-slate-600 lg:px-6">
+                {{ formatTableDate(e.createdAt) }}
+              </td>
               <td
                 class="px-4 text-right font-mono font-semibold tabular-nums lg:px-6"
                 :class="e.netAmountCents < 0 ? 'text-rose-700' : 'text-emerald-700'"

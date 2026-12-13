@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatTableDate } from "../../lib/api";
 import AppBadge from "../common/AppBadge.vue";
 
 defineProps<{
@@ -40,12 +41,13 @@ const emit = defineEmits<{
             <th class="px-4 lg:px-5">Mode / Track</th>
             <th class="px-4 lg:px-5">Lisensi</th>
             <th class="px-4 lg:px-5">Status</th>
+            <th class="px-4 lg:px-5">Tanggal</th>
             <th class="px-4 text-right lg:px-5">Moderasi</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-200 text-xs">
           <tr v-if="products.length === 0">
-            <td colspan="6" class="py-10 text-center text-slate-600">Belum ada produk.</td>
+            <td colspan="7" class="py-10 text-center text-slate-600">Belum ada produk.</td>
           </tr>
           <tr v-for="p in products" :key="p.id" class="h-14 hover:bg-slate-50">
             <td class="px-4 lg:px-5">
@@ -61,6 +63,9 @@ const emit = defineEmits<{
               <AppBadge variant="signal" :tone="p.status === 'SUSPENDED' ? 'danger' : 'success'">
                 {{ p.status || "ACTIVE" }}
               </AppBadge>
+            </td>
+            <td class="px-4 font-mono text-[11px] whitespace-nowrap text-slate-600 lg:px-5">
+              {{ formatTableDate(p.createdAt) }}
             </td>
             <td class="px-4 text-right lg:px-5">
               <button

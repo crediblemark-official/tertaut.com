@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import { apiJson, extractApiError } from "../../../lib/api";
+import { apiJson, extractApiError, formatTableDate } from "../../../lib/api";
 import AppBadge from "../../common/AppBadge.vue";
 import AppButton from "../../common/AppButton.vue";
 import AppInput from "../../common/AppInput.vue";
@@ -91,12 +91,13 @@ async function deleteCoupon(couponId: string) {
             <th class="px-4 lg:px-5">Kode</th>
             <th class="px-4 lg:px-5">Potongan</th>
             <th class="px-4 lg:px-5">Pemakaian</th>
+            <th class="px-4 lg:px-5">Tanggal</th>
             <th class="px-4 text-right lg:px-5">Aksi</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-200 text-xs">
           <tr v-if="coupons.length === 0">
-            <td colspan="4" class="py-10 text-center text-slate-600">Belum ada kupon diskon.</td>
+            <td colspan="5" class="py-10 text-center text-slate-600">Belum ada kupon diskon.</td>
           </tr>
           <tr v-for="c in coupons" :key="c.id" class="h-12 hover:bg-slate-50">
             <td class="px-4 lg:px-5">
@@ -109,6 +110,9 @@ async function deleteCoupon(couponId: string) {
             </td>
             <td class="px-4 font-mono tabular-nums text-slate-600 lg:px-5">
               {{ c.redeemedCount }} / {{ c.maxRedemptions ?? "∞" }}
+            </td>
+            <td class="px-4 font-mono text-[11px] whitespace-nowrap text-slate-600 lg:px-5">
+              {{ formatTableDate(c.createdAt) }}
             </td>
             <td class="px-4 text-right lg:px-5">
               <AppButton variant="ghost" size="sm" @click="deleteCoupon(c.id)"

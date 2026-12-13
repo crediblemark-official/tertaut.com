@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from "vue";
-import { apiJson, extractApiError } from "../../lib/api";
+import { apiJson, extractApiError, formatTableDate } from "../../lib/api";
 import AppIcon from "../AppIcon.vue";
 import AppBadge from "../common/AppBadge.vue";
 import AppButton from "../common/AppButton.vue";
@@ -169,12 +169,13 @@ onMounted(() => void loadCustomers());
                 <th class="px-4 lg:px-5">Pelanggan</th>
                 <th class="px-4 lg:px-5">App User ID</th>
                 <th class="px-4 lg:px-5">Hak Akses</th>
+                <th class="px-4 lg:px-5">Tanggal</th>
                 <th class="px-4 text-right lg:px-5">Lisensi</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-200 text-xs">
               <tr v-if="customers.length === 0">
-                <td colspan="4" class="py-10 text-center text-slate-600">
+                <td colspan="5" class="py-10 text-center text-slate-600">
                   Belum ada customer. Tambahkan manual atau hubungkan checkout/webhook.
                 </td>
               </tr>
@@ -197,6 +198,9 @@ onMounted(() => void loadCustomers());
                 </td>
                 <td class="px-4 lg:px-5">
                   <AppBadge tone="warning">{{ c.activeEntitlements }} Ent</AppBadge>
+                </td>
+                <td class="px-4 font-mono text-[11px] whitespace-nowrap text-slate-600 lg:px-5">
+                  {{ formatTableDate(c.createdAt) }}
                 </td>
                 <td class="px-4 text-right lg:px-5">
                   <AppBadge tone="neutral">{{ c.licensesCount }} Key</AppBadge>

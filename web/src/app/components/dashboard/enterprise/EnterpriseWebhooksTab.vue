@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import { apiJson, copyText, extractApiError } from "../../../lib/api";
+import { apiJson, copyText, extractApiError, formatTableDate } from "../../../lib/api";
 import AppIcon from "../../AppIcon.vue";
 import AppBadge from "../../common/AppBadge.vue";
 import AppButton from "../../common/AppButton.vue";
@@ -195,6 +195,7 @@ async function deleteWebhook(id: string) {
               <th class="px-3.5 py-2.5">HTTP</th>
               <th class="px-3.5 py-2.5">Percobaan</th>
               <th class="px-3.5 py-2.5">Error</th>
+              <th class="px-3.5 py-2.5">Tanggal</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-200 font-mono">
@@ -210,6 +211,9 @@ async function deleteWebhook(id: string) {
               <td class="px-3.5 py-2.5 tabular-nums">{{ d.responseCode ?? "—" }}</td>
               <td class="px-3.5 py-2.5 tabular-nums">{{ d.attempts }}x</td>
               <td class="px-3.5 py-2.5 text-rose-700">{{ d.lastError || "—" }}</td>
+              <td class="px-3.5 py-2.5 whitespace-nowrap text-slate-600">
+                {{ formatTableDate(d.createdAt) }}
+              </td>
             </tr>
           </tbody>
         </table>

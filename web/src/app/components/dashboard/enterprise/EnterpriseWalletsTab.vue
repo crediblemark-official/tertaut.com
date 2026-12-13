@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import { apiJson, extractApiError } from "../../../lib/api";
+import { apiJson, extractApiError, formatTableDate } from "../../../lib/api";
 import AppBadge from "../../common/AppBadge.vue";
 import AppButton from "../../common/AppButton.vue";
 import AppInput from "../../common/AppInput.vue";
@@ -93,12 +93,16 @@ async function adjustWallet(op: "topup" | "debit") {
           >
             <tr>
               <th class="px-3.5 py-2.5">Email Pelanggan</th>
+              <th class="px-3.5 py-2.5">Tanggal</th>
               <th class="px-3.5 py-2.5 text-right">Saldo Kredit</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-200">
             <tr v-for="w in wallets" :key="w.id" class="hover:bg-amber-50/40">
               <td class="px-3.5 py-2.5 font-medium text-slate-900">{{ w.customerEmail }}</td>
+              <td class="px-3.5 py-2.5 font-mono text-[11px] whitespace-nowrap text-slate-600">
+                {{ formatTableDate(w.updatedAt || w.createdAt) }}
+              </td>
               <td class="px-3.5 py-2.5 text-right font-mono font-bold tabular-nums text-slate-950">
                 {{ w.balanceCredits }} credits
               </td>

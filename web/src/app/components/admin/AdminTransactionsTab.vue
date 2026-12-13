@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import { formatCurrency } from "../../lib/api";
+import { formatCurrency, formatTableDate } from "../../lib/api";
 import { downloadCsv } from "../../lib/csvExport";
 import AppBadge from "../common/AppBadge.vue";
 
@@ -131,12 +131,13 @@ function submitRefund(id: string) {
             <th class="px-4 lg:px-5">Gross</th>
             <th class="px-4 lg:px-5">Fee</th>
             <th class="px-4 lg:px-5">Status</th>
+            <th class="px-4 lg:px-5">Tanggal</th>
             <th class="px-4 text-right lg:px-5">Aksi</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-200 text-xs">
           <tr v-if="transactions.length === 0">
-            <td colspan="6" class="py-10 text-center text-slate-600">
+            <td colspan="7" class="py-10 text-center text-slate-600">
               Belum ada transaksi tercatat.
             </td>
           </tr>
@@ -161,6 +162,9 @@ function submitRefund(id: string) {
               <AppBadge variant="signal" :tone="tx.refundedAt ? 'danger' : 'success'">
                 {{ tx.refundedAt ? "REFUNDED" : "SETTLED" }}
               </AppBadge>
+            </td>
+            <td class="px-4 font-mono text-[11px] whitespace-nowrap text-slate-600 lg:px-5">
+              {{ formatTableDate(tx.createdAt) }}
             </td>
             <td class="px-4 text-right lg:px-5">
               <div v-if="!tx.refundedAt" class="inline-flex items-center gap-1.5">

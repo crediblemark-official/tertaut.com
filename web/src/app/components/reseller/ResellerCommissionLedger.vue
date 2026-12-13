@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { formatTableDate } from "../../lib/api";
+
 defineProps<{
   commissionLedger: any;
 }>();
@@ -30,6 +32,7 @@ defineProps<{
             <th class="px-2.5 py-1.5">Pelanggan</th>
             <th class="px-2.5 py-1.5">Komisi</th>
             <th class="px-2.5 py-1.5">Status</th>
+            <th class="px-2.5 py-1.5">Tanggal</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-200">
@@ -38,6 +41,9 @@ defineProps<{
             <td class="px-2.5 py-1.5">{{ e.customerEmail }}</td>
             <td class="px-2.5 py-1.5">{{ e.commissionAmountCents }} {{ e.currency }}</td>
             <td class="px-2.5 py-1.5">{{ e.status }}</td>
+            <td class="px-2.5 py-1.5 whitespace-nowrap text-slate-600">
+              {{ formatTableDate(e.createdAt) }}
+            </td>
           </tr>
         </tbody>
       </table>

@@ -124,3 +124,11 @@ export async function copyText(text: string): Promise<boolean> {
     return false;
   }
 }
+
+export function formatTableDate(raw?: string | null): string {
+  if (!raw) return "-";
+  const d = new Date(raw);
+  return Number.isNaN(d.getTime())
+    ? "-"
+    : d.toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" });
+}

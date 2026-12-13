@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatTableDate } from "../../../lib/api";
 import AppButton from "../../common/AppButton.vue";
 
 defineProps<{
@@ -65,6 +66,7 @@ const emit = defineEmits<{
               <th class="px-2 py-1">Email</th>
               <th class="px-2 py-1">Komisi</th>
               <th class="px-2 py-1">Status</th>
+              <th class="px-2 py-1">Tanggal</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-200">
@@ -73,6 +75,9 @@ const emit = defineEmits<{
               <td class="px-2 py-1">{{ e.customerEmail }}</td>
               <td class="px-2 py-1">{{ e.commissionAmountCents }} {{ e.currency }}</td>
               <td class="px-2 py-1">{{ e.status }}</td>
+              <td class="px-2 py-1 whitespace-nowrap text-slate-600">
+                {{ formatTableDate(e.createdAt) }}
+              </td>
             </tr>
           </tbody>
         </table>

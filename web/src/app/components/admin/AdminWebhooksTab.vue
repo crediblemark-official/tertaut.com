@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatTableDate } from "../../lib/api";
 import AppBadge from "../common/AppBadge.vue";
 
 defineProps<{
@@ -48,12 +49,13 @@ const emit = defineEmits<{
             <th class="px-4 lg:px-5">Target URL</th>
             <th class="px-4 lg:px-5">Percobaan</th>
             <th class="px-4 lg:px-5">Status</th>
+            <th class="px-4 lg:px-5">Tanggal</th>
             <th class="px-4 text-right lg:px-5">Aksi</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-200 text-xs">
           <tr v-if="deliveries.length === 0">
-            <td colspan="5" class="py-10 text-center text-slate-600">
+            <td colspan="6" class="py-10 text-center text-slate-600">
               Tidak ada log delivery webhook.
             </td>
           </tr>
@@ -83,6 +85,9 @@ const emit = defineEmits<{
               >
                 {{ d.status }}
               </AppBadge>
+            </td>
+            <td class="px-4 font-mono text-[11px] whitespace-nowrap text-slate-600 lg:px-5">
+              {{ formatTableDate(d.createdAt) }}
             </td>
             <td class="px-4 text-right lg:px-5">
               <button

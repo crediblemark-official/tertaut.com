@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from "vue";
-import { apiJson, extractApiError, formatCurrency } from "../../lib/api";
+import { apiJson, extractApiError, formatCurrency, formatTableDate } from "../../lib/api";
 import AppBadge from "../common/AppBadge.vue";
 
 const props = defineProps<{
@@ -101,12 +101,13 @@ onMounted(loadTransactions);
               <th class="px-4 lg:px-5">Provider</th>
               <th class="px-4 lg:px-5">Nominal</th>
               <th class="px-4 lg:px-5">Bersih</th>
+              <th class="px-4 lg:px-5">Tanggal</th>
               <th class="px-4 text-right lg:px-5">Status</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-200 text-xs">
             <tr v-if="transactions.length === 0">
-              <td colspan="5" class="py-10 text-center text-slate-600">
+              <td colspan="6" class="py-10 text-center text-slate-600">
                 Belum ada transaksi untuk produk ini.
               </td>
             </tr>
@@ -123,6 +124,9 @@ onMounted(loadTransactions);
               </td>
               <td class="px-4 font-mono tabular-nums text-slate-700 lg:px-5">
                 {{ formatCurrency(tx.netAmountCents, tx.currency) }}
+              </td>
+              <td class="px-4 font-mono text-[11px] whitespace-nowrap text-slate-600 lg:px-5">
+                {{ formatTableDate(tx.createdAt) }}
               </td>
               <td class="px-4 text-right lg:px-5">
                 <AppBadge variant="signal" :tone="tx.refundedAt ? 'danger' : 'success'">

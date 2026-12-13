@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from "../../composables/useI18n";
-import { formatCurrency } from "../../lib/api";
+import { formatCurrency, formatTableDate } from "../../lib/api";
 import type { AdminTab } from "../../lib/adminNav";
 import AppBadge from "../common/AppBadge.vue";
 
@@ -62,12 +62,13 @@ const emit = defineEmits<{
             <th class="px-4 lg:px-5">{{ t("payout.bankAccount") }}</th>
             <th class="px-4 lg:px-5">{{ t("payout.amount") }}</th>
             <th class="px-4 lg:px-5">{{ t("common.status") }}</th>
+            <th class="px-4 lg:px-5">Tanggal</th>
             <th class="px-4 text-right lg:px-5">{{ t("common.actions") }}</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-200 text-xs">
           <tr v-if="payouts.length === 0">
-            <td colspan="5" class="py-10 text-center text-slate-600">{{ t("common.empty") }}</td>
+            <td colspan="6" class="py-10 text-center text-slate-600">{{ t("common.empty") }}</td>
           </tr>
           <tr v-for="p in payouts" :key="p.id" class="h-12 transition-colors hover:bg-slate-50">
             <td class="px-4 font-mono text-slate-950 lg:px-5">{{ p.builderEmail || p.userId }}</td>
@@ -79,6 +80,9 @@ const emit = defineEmits<{
             </td>
             <td class="px-4 lg:px-5">
               <AppBadge>{{ p.status }}</AppBadge>
+            </td>
+            <td class="px-4 font-mono text-[11px] whitespace-nowrap text-slate-600 lg:px-5">
+              {{ formatTableDate(p.createdAt) }}
             </td>
             <td class="space-x-2 px-4 text-right lg:px-5">
               <template v-if="p.status === 'PENDING'">
@@ -118,12 +122,13 @@ const emit = defineEmits<{
           <th class="px-4 lg:px-5">{{ t("admin.builderActivations") }}</th>
           <th class="px-4 lg:px-5">Status Akun</th>
           <th class="px-4 lg:px-5">{{ t("admin.builderPlan") }}</th>
+          <th class="px-4 lg:px-5">Tanggal</th>
           <th class="px-4 text-right lg:px-5">{{ t("common.actions") }}</th>
         </tr>
       </thead>
       <tbody class="divide-y divide-slate-200 text-xs">
         <tr v-if="builders.length === 0">
-          <td colspan="7" class="py-10 text-center text-slate-600">{{ t("common.empty") }}</td>
+          <td colspan="8" class="py-10 text-center text-slate-600">{{ t("common.empty") }}</td>
         </tr>
         <tr v-for="b in builders" :key="b.id" class="h-12 transition-colors hover:bg-slate-50">
           <td class="px-4 font-mono text-slate-950 lg:px-5">{{ b.email }}</td>
@@ -160,6 +165,9 @@ const emit = defineEmits<{
               <option value="scale">scale</option>
               <option value="enterprise">enterprise</option>
             </select>
+          </td>
+          <td class="px-4 font-mono text-[11px] whitespace-nowrap text-slate-600 lg:px-5">
+            {{ formatTableDate(b.createdAt) }}
           </td>
           <td class="space-x-1.5 px-4 text-right lg:px-5">
             <button

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
+import { formatTableDate } from "../../lib/api";
 import AppBadge from "../common/AppBadge.vue";
 import AppButton from "../common/AppButton.vue";
 import AppInput from "../common/AppInput.vue";
@@ -87,12 +88,13 @@ function onSubmit() {
             <th class="px-4 lg:px-5">Diskon</th>
             <th class="px-4 lg:px-5">Pemakaian</th>
             <th class="px-4 lg:px-5">Status</th>
+            <th class="px-4 lg:px-5">Tanggal</th>
             <th class="px-4 text-right lg:px-5">Aksi</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-200 text-xs">
           <tr v-if="coupons.length === 0">
-            <td colspan="5" class="py-10 text-center text-slate-600">
+            <td colspan="6" class="py-10 text-center text-slate-600">
               Belum ada kupon promo SaaS.
             </td>
           </tr>
@@ -110,6 +112,9 @@ function onSubmit() {
               <AppBadge variant="signal" :tone="c.active ? 'success' : 'neutral'">
                 {{ c.active ? "AKTIF" : "NONAKTIF" }}
               </AppBadge>
+            </td>
+            <td class="px-4 font-mono text-[11px] whitespace-nowrap text-slate-600 lg:px-5">
+              {{ formatTableDate(c.createdAt) }}
             </td>
             <td class="px-4 text-right lg:px-5">
               <button
