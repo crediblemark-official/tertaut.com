@@ -108,6 +108,7 @@ const {
                     { key: 'licenseKey', label: 'Kunci', right: false },
                     { key: 'customerEmail', label: 'Pelanggan', right: false },
                     { key: 'licenseType', label: 'Model', right: false },
+                    { key: 'createdAt', label: 'Tanggal', right: false },
                     { key: 'status', label: 'Status', right: true },
                   ] as const"
                   :key="col.key"
@@ -136,7 +137,7 @@ const {
             </thead>
             <tbody class="divide-y divide-slate-200 text-xs">
               <tr v-if="filteredLicenses.length === 0">
-                <td colspan="4" class="py-10 text-center text-slate-600">
+                <td colspan="5" class="py-10 text-center text-slate-600">
                   Belum ada lisensi yang cocok.
                 </td>
               </tr>
@@ -167,6 +168,16 @@ const {
                   {{ l.customerEmail }}
                 </td>
                 <td class="px-4 font-mono text-slate-600 lg:px-5">{{ l.licenseType }}</td>
+                <td class="px-4 font-mono text-[11px] whitespace-nowrap text-slate-600 lg:px-5">
+                  {{
+                    l.createdAt
+                      ? new Date(l.createdAt).toLocaleString("id-ID", {
+                          dateStyle: "medium",
+                          timeStyle: "short",
+                        })
+                      : "-"
+                  }}
+                </td>
                 <td class="px-4 text-right lg:px-5">
                   <AppBadge variant="signal" :tone="l.status === 'ACTIVE' ? 'success' : 'danger'">{{
                     l.status

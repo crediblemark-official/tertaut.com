@@ -1,7 +1,8 @@
 import { computed, ref, watch, type Ref } from "vue";
 import { apiJson, copyText as copyStr, extractApiError } from "../lib/api";
 
-export type LicenseSortKey = "licenseKey" | "customerEmail" | "licenseType" | "status";
+export type LicenseSortKey =
+  "licenseKey" | "customerEmail" | "licenseType" | "createdAt" | "status";
 
 export function useLicensingPanel(
   appId: () => string,
