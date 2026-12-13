@@ -149,48 +149,41 @@ const link = await tertaut.payments.create(&#123;
     </div>
   </section>
 
-  <!-- Multi-Ecosystem Quickstart -->
+  <!-- Kenapa Tertaut (Conversion & Value Comparison) -->
   <section class="w-full border-b-2 border-slate-950 px-0 sm:px-6 lg:px-8">
     <div class="wa-rail px-4 py-12 sm:px-6 sm:py-16">
       <div class="max-w-2xl">
         <p class="font-mono text-xs font-semibold uppercase tracking-widest text-amber-700">
-          Quickstart Dua Core Fitur
+          Kenapa Developer Memilih Tertaut
         </p>
         <h2 class="mt-2 text-2xl font-extrabold tracking-tight text-slate-950">
-          Pasang Licensing, Package Proxy, &amp; Managed Payment dalam Menit
+          Fokus ke Produk Anda, Bukan Infrastruktur Lisensi &amp; Billing
         </h2>
       </div>
-      <div class="mt-8 grid gap-6 md:grid-cols-2">
-        <div class="min-w-0 overflow-hidden rounded-none border-2 border-slate-950 bg-surface wa-cta-offset">
-          <div class="border-b-2 border-slate-950 bg-slate-50 px-4 py-2.5 font-mono text-xs font-bold text-slate-950">
-            Core 01: Rust Native SDK — tertaut-sdk
-          </div>
-          <pre class="overflow-x-auto bg-slate-950 p-4 font-mono text-xs leading-relaxed text-slate-200"><code>use tertaut_sdk::&#123;TertautClient, TertautConfig&#125;;
-
-let client = TertautClient::new(TertautConfig &#123;
-    server_url: "https://api.tertaut.com".into(),
-    product_id: "app_tauri_pro".into(),
-    public_key_b64: env!("TERTAUT_PUBKEY").into(),
-&#125;);
-let verified = client.verify_offline(&amp;lease, Some(hwid), None)?;</code></pre>
+      <div class="mt-8 grid divide-y-2 divide-slate-950 border-2 border-slate-950 bg-surface sm:grid-cols-2 sm:divide-x-2 sm:divide-y-0">
+        <div class="border-b-2 border-slate-950 p-6 sm:border-b-2">
+          <div class="font-mono text-xs font-extrabold uppercase text-amber-700">Tanpa Tagihan Per API Call</div>
+          <p class="mt-2 text-sm leading-relaxed text-slate-600">
+            Validasi offline Ed25519 berjalan lokal di perangkat pengguna. Trafik validasi harian tidak menguras kuota server atau tagihan bulanan.
+          </p>
         </div>
-        <div class="min-w-0 overflow-hidden rounded-none border-2 border-slate-950 bg-surface wa-cta-offset">
-          <div class="border-b-2 border-slate-950 bg-slate-50 px-4 py-2.5 font-mono text-xs font-bold text-slate-950">
-            Core 02: Managed Payment + Webhook — @tertaut/sdk
-          </div>
-          <pre class="overflow-x-auto bg-slate-950 p-4 font-mono text-xs leading-relaxed text-slate-200"><code>import &#123; Tertaut &#125; from "@tertaut/sdk";
-
-const tertaut = new Tertaut(&#123; apiKey: "mp_test_...", baseUrl: "https://tertaut.com" &#125;);
-const link = await tertaut.payments.create(&#123; orderId: "ORD-01", amount: 50_000, paymentMethod: "qris" &#125;);
-const ok = await Tertaut.verifyWebhookSignature(rawBody, sigHeader, webhookSecret);</code></pre>
+        <div class="border-b-2 border-slate-950 p-6">
+          <div class="font-mono text-xs font-extrabold uppercase text-amber-700">Satu Panel untuk Lisensi &amp; Pembayaran</div>
+          <p class="mt-2 text-sm leading-relaxed text-slate-600">
+            Tidak perlu menggabungkan vendor lisensi terpisah dengan payment gateway. Terbitkan kunci, buat Payment Link, dan pantau saldo dari satu dashboard.
+          </p>
         </div>
-        <div class="min-w-0 overflow-hidden rounded-none border-2 border-slate-950 bg-surface wa-cta-offset md:col-span-2">
-          <div class="border-b-2 border-slate-950 bg-slate-50 px-4 py-2.5 font-mono text-xs font-bold text-slate-950">
-            Core 01: License-Gated Package Proxy — npm / Cargo / Docker
-          </div>
-          <pre class="overflow-x-auto bg-slate-950 p-4 font-mono text-xs leading-relaxed text-slate-200"><code># .npmrc pelanggan komersial
-@vendor:registry=https://api.tertaut.com/proxy/npm/app_ui_kit/
-//api.tertaut.com/proxy/npm/app_ui_kit/:_authToken=TT-XXXX-YYYY-ZZZZ</code></pre>
+        <div class="border-b-2 border-slate-950 p-6 sm:border-b-0">
+          <div class="font-mono text-xs font-extrabold uppercase text-amber-700">Siap Jualan di Indonesia &amp; Global</div>
+          <p class="mt-2 text-sm leading-relaxed text-slate-600">
+            Mendukung harga dual-currency (IDR &amp; USD), kanal pembayaran lokal, webhook HMAC-SHA256, serta pencairan ke rekening bank lokal.
+          </p>
+        </div>
+        <div class="p-6">
+          <div class="font-mono text-xs font-extrabold uppercase text-amber-700">Portal Pelanggan Tanpa Support Manual</div>
+          <p class="mt-2 text-sm leading-relaxed text-slate-600">
+            Pembeli masuk lewat magic-link di <code class="font-mono text-slate-950">/portal</code> untuk melepas HWID perangkat lama, mengunduh rilis terbaru, dan mengambil struk.
+          </p>
         </div>
       </div>
     </div>
