@@ -14,7 +14,7 @@ import PublicLayout from "../layouts/PublicLayout.astro";
           Proteksi &amp; Monetisasi Software <span class="text-amber-600">Tanpa Jebakan Kuota API.</span>
         </h1>
         <p class="mt-5 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base">
-          10 menit pasang, jalan offline tanpa server dengan kriptografi Ed25519 (&lt;1 ms), HWID fingerprinting tahan pembaruan OS, License-Gated Package Proxy, checkout langsung Stripe/Xendit/Mayar.id, serta verifikasi webhook otomatis untuk Polar.sh, Paddle, Creem, dan Midtrans.
+          10 menit pasang, jalan offline tanpa server dengan kriptografi Ed25519 (&lt;1 ms), HWID fingerprinting tahan pembaruan OS, License-Gated Package Proxy, serta Tertaut Managed Payment &amp; Payment Link (QRIS, Virtual Account, E-Wallet, Kartu).
         </p>
         <div class="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
           <a
@@ -64,10 +64,10 @@ let verified = client.verify_offline(&amp;lease, Some(hwid), None)?;</code></pre
         </p>
       </div>
       <div class="px-4 py-8 sm:px-6 sm:py-12">
-        <p class="font-mono text-xs font-semibold text-amber-700">02 / PEMBAYARAN LOKAL &amp; GLOBAL</p>
-        <h2 class="mt-2 text-lg font-extrabold tracking-tight text-slate-950">Lokal (IDR) &amp; Global (USD/EUR)</h2>
+        <p class="font-mono text-xs font-semibold text-amber-700">02 / MANAGED PAYMENT &amp; PAYOUT</p>
+        <h2 class="mt-2 text-lg font-extrabold tracking-tight text-slate-950">Payment Link + Pencairan Bank Lokal</h2>
         <p class="mt-2 text-sm leading-relaxed text-slate-600">
-          Integrasi webhook 1-klik ke Mayar.id, Xendit, Midtrans untuk pasar Indonesia dan Polar.sh, Creem.io, Paddle, Stripe untuk transaksi global.
+          Terima QRIS, Virtual Account, E-Wallet, dan Kartu melalui Payment Link atau SDK, lengkap dengan webhook HMAC-SHA256 dan pencairan dana ke bank lokal.
         </p>
       </div>
       <div class="px-4 py-8 sm:px-6 sm:py-12">
