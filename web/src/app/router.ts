@@ -1,8 +1,9 @@
 import { createMemoryHistory, createRouter, createWebHistory } from "vue-router";
 import { authClient } from "./lib/auth";
-import LoginView from "./views/LoginView.vue";
-import DashboardView from "./views/DashboardView.vue";
-import AdminView from "./views/AdminView.vue";
+
+const LoginView = () => import("./views/LoginView.vue");
+const DashboardView = () => import("./views/DashboardView.vue");
+const AdminView = () => import("./views/AdminView.vue");
 
 export const router = createRouter({
   history: import.meta.env.SSR ? createMemoryHistory() : createWebHistory(),
