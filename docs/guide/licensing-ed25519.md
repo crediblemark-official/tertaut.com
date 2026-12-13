@@ -4,18 +4,21 @@ Tertaut menyediakan engine lisensi kriptografis berbasis **Ed25519** untuk aplik
 
 ---
 
-## 1. Matriks 6 Tipe Lisensi
+## 1. 6 Tipe Lisensi Tertaut
 
-| Tipe (`licenseType`)     | Bahasa Sederhana (Untuk Pengguna / Tim)                                                      | Istilah Teknis & Cara Kerja                                                                                       |
-| :----------------------- | :------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------- |
-| **`node_locked`**        | **Kunci per perangkat:** 1 lisensi hanya aktif di laptop/PC tertentu (mis. maksimal 2–3).    | Terikat ke sidik jari perangkat/HWID (`SHA-256` `hwid_<32 hex>`, fallback BLAKE3 legacy) hingga batas `maxSeats`. |
-| **`floating`**           | **Dipakai bergantian:** Cocok untuk tim; jika 1 orang menutup aplikasi, jatahnya bebas lagi. | Batas pemakaian bersamaan (_concurrent seat_); klien mengirim `/v1/licenses/floating/heartbeat` & `/release`.     |
-| **`perpetual_fallback`** | **Pakai selamanya:** Meski langganan habis, versi lama tetap bisa dipakai terus.             | Tetap aktif selamanya untuk versi yang dirilis sebelum tanggal `maintenance_expires_at`.                          |
-| **`domain_bound`**       | **Khusus 1 website:** Lisensi hanya berlaku di alamat domain tertentu.                       | Terikat ke hostname/domain produksi (`example.com`) lewat pengecekan `currentDomain`.                             |
-| **`server_bound`**       | **Khusus 1 server:** Aplikasi hanya boleh berjalan di mesin/VPS yang didaftarkan.            | Terikat ke sidik jari mesin atau container server.                                                                |
-| **`hardware_feature`**   | **Kunci modul perangkat keras:** Membuka fitur tertentu hanya di perangkat keras khusus.     | Mengikat aktivasi ke identitas perangkat keras spesifik dan _feature flags_.                                      |
+**`node_locked` (Kunci per perangkat):** Model ini mengunci 1 lisensi agar hanya bisa aktif di laptop atau PC tertentu (misalnya maksimal 2 hingga 3 perangkat per pembeli). Secara teknis, aktivasi perangkat diikat ke sidik jari perangkat atau HWID (`SHA-256` dengan format `hwid_<32 hex>`, serta fallback BLAKE3 legacy) hingga batas `maxSeats` terpenuhi.
 
-> **Catatan istilah:** **HWID** (_Hardware ID_) adalah kode sidik jari unik perangkat yang dibuat dari identitas mesin (sudah di-hash, jadi data asli perangkat tidak disimpan). **Signed Lease** adalah file/token izin pakai yang sudah ditandatangani digital (**Ed25519**) agar aplikasi bisa mengecek keasliannya tanpa internet.
+**`floating` (Dipakai bergantian):** Model ini cocok untuk tim atau kantor karena beberapa orang bisa berbagi satu lisensi secara bergantian: jika satu orang menutup aplikasi, jatah pemakaiannya langsung bebas untuk rekan kerja lain. Secara teknis, sistem membatasi jumlah pemakaian bersamaan (_concurrent seat_), sementara aplikasi klien mengirim sinyal rutin ke `/v1/licenses/floating/heartbeat` dan melepas jatah lewat `/release`.
+
+**`perpetual_fallback` (Pakai selamanya untuk versi lama):** Pengguna tetap bisa memakai versi aplikasi yang sudah dibeli meskipun masa langganan pembaruannya berakhir, hanya saja tidak mendapat pembaruan fitur baru setelah itu. Secara teknis, lisensi tetap aktif selamanya untuk versi aplikasi yang dirilis sebelum tanggal `maintenance_expires_at`.
+
+**`domain_bound` (Khusus 1 website):** Lisensi hanya berlaku di alamat situs atau domain tertentu yang didaftarkan, misalnya untuk tema web, plugin CMS, atau aplikasi web self-hosted. Secara teknis, verifikasi memeriksa kecocokan hostname atau domain produksi (`example.com`) melalui parameter `currentDomain`.
+
+**`server_bound` (Khusus 1 server):** Aplikasi hanya diizinkan berjalan di mesin fisik, VPS, atau container server yang sudah didaftarkan. Secara teknis, lisensi diikat ke sidik jari mesin atau identitas container server agar tidak disalin ke server lain tanpa izin.
+
+**`hardware_feature` (Kunci modul perangkat keras):** Model ini membuka fitur atau modul tertentu hanya ketika aplikasi mendeteksi perangkat keras khusus yang terhubung atau terdaftar. Secara teknis, aktivasi mengikat identitas perangkat keras spesifik dengan _feature flags_ di dalam lisensi.
+
+> **Catatan istilah:** **HWID** (_Hardware ID_) adalah kode sidik jari unik perangkat yang dibuat dari identitas mesin (sudah di-hash, jadi data asli perangkat tidak disimpan). **Signed Lease** adalah file atau token izin pakai yang sudah ditandatangani digital (**Ed25519**) agar aplikasi bisa mengecek keasliannya tanpa internet.
 
 ---
 
