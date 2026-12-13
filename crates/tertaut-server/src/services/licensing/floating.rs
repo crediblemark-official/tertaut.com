@@ -32,7 +32,7 @@ pub async fn floating_heartbeat(
     let mut tx = db.begin().await?;
 
     let row = sqlx::query(
-        "SELECT id, app_id, status, max_seats, expires_at FROM licenses WHERE license_key = $1 LIMIT 1 FOR UPDATE",
+        "SELECT id, app_id, status, max_seats, expires_at, license_type FROM licenses WHERE license_key = $1 LIMIT 1 FOR UPDATE",
     )
     .bind(req.license_key.trim())
     .fetch_optional(&mut *tx)
@@ -51,6 +51,13 @@ pub async fn floating_heartbeat(
 
     let license_id: String = row.get("id");
     let max_seats: i32 = row.get("max_seats");
+    let current_type: String = row.get("license_type");
+    if current_type == "node_locked" {
+        sqlx::query("UPDATE licenses SET license_type = 'floating' WHERE id = $1")
+            .bind(&license_id)
+            .execute(&mut *tx)
+            .await?;
+    }
     let ttl = req.ttl_seconds.unwrap_or(300).clamp(30, 86_400);
     let expires_at = Utc::now() + Duration::seconds(ttl);
 

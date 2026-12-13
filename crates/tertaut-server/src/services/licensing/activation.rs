@@ -66,8 +66,30 @@ pub async fn activate_license(
     }
 
     let expires_at: Option<DateTime<Utc>> = row.get("expires_at");
+    let maintenance_expires_at: Option<DateTime<Utc>> = row.get("maintenance_expires_at");
     let license_type_str: String = row.get("license_type");
-    let license_type = parse_license_type(&license_type_str);
+    let mut license_type = parse_license_type(&license_type_str);
+
+    if license_type == LicenseType::NodeLocked {
+        let has_domain = req.domain.as_deref().is_some_and(|d| !d.trim().is_empty());
+        let has_hwid = req
+            .hwid_hash
+            .as_deref()
+            .is_some_and(|h| !h.trim().is_empty());
+        if has_domain && !has_hwid {
+            license_type = LicenseType::DomainBound;
+            sqlx::query("UPDATE licenses SET license_type = 'domain_bound' WHERE id = $1")
+                .bind(&license_id)
+                .execute(&mut *tx)
+                .await?;
+        } else if maintenance_expires_at.is_some() {
+            license_type = LicenseType::PerpetualFallback;
+            sqlx::query("UPDATE licenses SET license_type = 'perpetual_fallback' WHERE id = $1")
+                .bind(&license_id)
+                .execute(&mut *tx)
+                .await?;
+        }
+    }
 
     if license_type != LicenseType::PerpetualFallback
         && let Some(exp) = expires_at
@@ -159,7 +181,6 @@ pub async fn activate_license(
 
     let now = Utc::now();
     let grace_days: i32 = row.get("grace_period_days");
-    let maintenance_expires_at: Option<DateTime<Utc>> = row.get("maintenance_expires_at");
 
     let proj_policy =
         sqlx::query("SELECT lease_ttl_policy, lease_max_days FROM projects WHERE id = $1 LIMIT 1")
