@@ -278,6 +278,13 @@ async fn end_to_end_licensing_webhook_floating_airgap_and_portal() {
     .await;
     assert_eq!(status, StatusCode::OK, "hb resp: {hb}");
     let lease_key = hb["leaseKey"].as_str().unwrap();
+    let inferred_type: String =
+        sqlx::query_scalar("SELECT license_type FROM licenses WHERE license_key = $1")
+            .bind(&license_key)
+            .fetch_one(&db)
+            .await
+            .unwrap();
+    assert_eq!(inferred_type, "floating");
 
     let (status, rel) = json_req(
         &app,

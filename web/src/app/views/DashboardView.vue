@@ -117,6 +117,7 @@ const headerTitle = computed(() => {
           "
           :showSimulateAction="
             state.context.value === 'product' &&
+            state.selectedProduct.value?.mode === 'test' &&
             state.activeWsTab.value === 'licensing' &&
             state.licenseSubTab.value === 'keys'
           "

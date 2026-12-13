@@ -165,7 +165,18 @@ const {
                 <td class="max-w-[160px] truncate px-4 text-slate-700 lg:px-5">
                   {{ l.customerEmail }}
                 </td>
-                <td class="px-4 font-mono text-slate-600 lg:px-5">{{ l.licenseType }}</td>
+                <td class="px-4 font-mono text-slate-600 lg:px-5">
+                  <span
+                    v-if="
+                      (l.activeSeats ?? 0) === 0 &&
+                      (l.activeLeases ?? 0) === 0 &&
+                      l.licenseType === 'node_locked'
+                    "
+                    class="text-slate-400 italic"
+                    >menunggu aktivasi</span
+                  >
+                  <template v-else>{{ l.licenseType }}</template>
+                </td>
                 <td class="px-4 font-mono text-[11px] whitespace-nowrap text-slate-600 lg:px-5">
                   {{
                     l.createdAt

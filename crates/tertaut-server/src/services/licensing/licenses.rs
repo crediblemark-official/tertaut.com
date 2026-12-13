@@ -151,7 +151,8 @@ pub async fn list_licenses_for_builder(
             SELECT l.id, l.app_id, l.mode, l.license_key, l.customer_email, l.status, l.max_seats,
                    l.license_type, l.expires_at, l.maintenance_expires_at, l.domain_binding,
                    l.grace_period_days, l.imported_from, l.created_at,
-                   COUNT(la.id)::BIGINT AS active_seats
+                   COUNT(la.id)::BIGINT AS active_seats,
+                   (SELECT COUNT(*) FROM license_leases ll WHERE ll.license_id = l.id AND ll.expires_at >= NOW())::BIGINT AS active_leases
             FROM licenses l
             JOIN projects p ON p.id = l.app_id
             LEFT JOIN license_activations la ON la.license_id = l.id
@@ -173,7 +174,8 @@ pub async fn list_licenses_for_builder(
             SELECT l.id, l.app_id, l.mode, l.license_key, l.customer_email, l.status, l.max_seats,
                    l.license_type, l.expires_at, l.maintenance_expires_at, l.domain_binding,
                    l.grace_period_days, l.imported_from, l.created_at,
-                   COUNT(la.id)::BIGINT AS active_seats
+                   COUNT(la.id)::BIGINT AS active_seats,
+                   (SELECT COUNT(*) FROM license_leases ll WHERE ll.license_id = l.id AND ll.expires_at >= NOW())::BIGINT AS active_leases
             FROM licenses l
             JOIN projects p ON p.id = l.app_id
             LEFT JOIN license_activations la ON la.license_id = l.id
@@ -202,6 +204,7 @@ pub async fn list_licenses_for_builder(
                 "status": r.get::<String, _>("status"),
                 "maxSeats": r.get::<i32, _>("max_seats"),
                 "activeSeats": r.get::<i64, _>("active_seats"),
+                "activeLeases": r.get::<i64, _>("active_leases"),
                 "licenseType": r.get::<String, _>("license_type"),
                 "expiresAt": r.get::<Option<DateTime<Utc>>, _>("expires_at"),
                 "maintenanceExpiresAt": r.get::<Option<DateTime<Utc>>, _>("maintenance_expires_at"),
