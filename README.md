@@ -18,19 +18,19 @@
 
 ## 📦 Status Publikasi SDK
 
-| Bahasa / Ekosistem  | Paket / Direktori                                      | Registry                                                   | Status                            |
-| :------------------ | :----------------------------------------------------- | :--------------------------------------------------------- | :-------------------------------- |
-| **TypeScript / JS** | `@tertaut/sdk` (`packages/sdk`)                        | [npmjs](https://www.npmjs.com/package/@tertaut/sdk)        | **Published** (`v0.3.0`)          |
-| **Python**          | `tertaut-sdk` (`packages/sdk-python`)                  | [PyPI](https://pypi.org/project/tertaut-sdk/)              | **Published** (`v3.0.1`)          |
-| **Rust (Core)**     | `tertaut-core` (`crates/tertaut-core`)                 | [crates.io](https://crates.io/crates/tertaut-core)         | **Published** (`v3.0.0`)          |
-| **Rust (SDK)**      | `tertaut-sdk` (`crates/tertaut-sdk`)                   | [crates.io](https://crates.io/crates/tertaut-sdk)          | **Published** (`v3.0.0`)          |
-| **Tauri v2**        | `tauri-plugin-tertaut` (`crates/tauri-plugin-tertaut`) | [crates.io](https://crates.io/crates/tauri-plugin-tertaut) | **Published** (`v3.0.0`)          |
-| **C ABI (Native)**  | `tertaut-ffi` (`crates/tertaut-ffi`)                   | GitHub Releases (binary)                                   | **Belum Published** (source only) |
-| **Go**              | `packages/sdk-go`                                      | Go Modules (Git tag)                                       | **Belum Published** (source only) |
-| **.NET / C#**       | `Tertaut.Sdk` (`packages/sdk-dotnet`)                  | NuGet                                                      | **Belum Published** (source only) |
-| **Swift**           | `TertautSDK` (`packages/sdk-swift`)                    | Swift Package Manager                                      | **Belum Published** (source only) |
-| **JVM / Android**   | `packages/sdk-jvm`                                     | Maven Central / JitPack                                    | **Belum Published** (source only) |
-| **C++17 / JUCE**    | `packages/sdk-cpp`                                     | GitHub Releases / CMake                                    | **Belum Published** (source only) |
+| Bahasa / Ekosistem  | Paket / Direktori                                      | Registry                                                   | Status                                                    |
+| :------------------ | :----------------------------------------------------- | :--------------------------------------------------------- | :-------------------------------------------------------- |
+| **TypeScript / JS** | `@tertaut/sdk` (`packages/sdk`)                        | [npmjs](https://www.npmjs.com/package/@tertaut/sdk)        | **Published** (`v0.3.0`)                                  |
+| **Python**          | `tertaut-sdk` (`packages/sdk-python`)                  | [PyPI](https://pypi.org/project/tertaut-sdk/)              | **Published** (`v3.0.1`)                                  |
+| **Rust (Core)**     | `tertaut-core` (`crates/tertaut-core`)                 | [crates.io](https://crates.io/crates/tertaut-core)         | **Published** (`v3.0.0`)                                  |
+| **Rust (SDK)**      | `tertaut-sdk` (`crates/tertaut-sdk`)                   | [crates.io](https://crates.io/crates/tertaut-sdk)          | **Published** (`v3.0.0`)                                  |
+| **Tauri v2**        | `tauri-plugin-tertaut` (`crates/tauri-plugin-tertaut`) | [crates.io](https://crates.io/crates/tauri-plugin-tertaut) | **Published** (`v3.0.0`)                                  |
+| **C ABI (Native)**  | `tertaut-ffi` (`crates/tertaut-ffi`)                   | GitHub Releases (binary)                                   | **Belum Published** (source only)                         |
+| **Go**              | `packages/sdk-go`                                      | Go Modules (Git tag)                                       | **Belum Published** (source only)                         |
+| **.NET / C#**       | `Tertaut.Sdk` (`packages/sdk-dotnet`)                  | NuGet                                                      | **Belum Published** (source only)                         |
+| **Swift**           | `TertautSDK` (`packages/sdk-swift`)                    | Swift Package Manager                                      | **Belum Published** (source only)                         |
+| **JVM (Java 17+)**  | `packages/sdk-jvm`                                     | Maven Central / JitPack                                    | **Belum Published** (source only; Android belum didukung) |
+| **C++17 / JUCE**    | `packages/sdk-cpp`                                     | GitHub Releases / CMake                                    | **Belum Published** (source only)                         |
 
 ---
 
@@ -48,7 +48,7 @@ tertaut/
 ├── packages/
 │   ├── sdk/                    # @tertaut/sdk (TypeScript / WebCrypto)
 │   ├── sdk-python/             # Python SDK (cryptography + blake2b)
-│   ├── sdk-jvm/                # Java 17+ / Kotlin / Android SDK
+│   ├── sdk-jvm/                # Java 17+ / Kotlin JVM SDK (Android belum didukung)
 │   ├── sdk-cpp/                # C++17 / JUCE header wrapper
 │   ├── sdk-dotnet/             # C# / .NET FFI wrapper
 │   ├── sdk-swift/              # Swift FFI wrapper

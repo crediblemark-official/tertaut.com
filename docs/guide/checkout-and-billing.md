@@ -1,6 +1,6 @@
 # Checkout, Kupon & Mode Test/Live
 
-Tertaut menyediakan halaman kasir siap pakai (**Hosted Checkout**) di `/pay/?app={app_id}` lengkap dengan dukungan kupon, multi-plan pricing, simulasi sandbox, dan konektor pembayaran lokal maupun global.
+Tertaut menyediakan halaman kasir siap pakai (**Hosted Checkout**) di `/pay/?app={app_id}` lengkap dengan dukungan kupon, multi-plan pricing, simulasi sandbox, dan Managed Payment.
 
 ---
 
@@ -13,7 +13,7 @@ Di sidebar Dashboard terdapat switcher **`LIVE` / `TEST`**:
 | **API Key**                  | `tt_test_...`                                     | `tt_live_...`                       |
 | **URL Checkout**             | `/pay/?app={app_id}&test=1`                       | `/pay/?app={app_id}`                |
 | **Data Lisensi & Transaksi** | Terpisah di environment test (`TT-TEST-...`)      | Data produksi nyata (`TT-LIVE-...`) |
-| **Simulasi Pembayaran**      | Aktif (dapat diselesaikan 1 klik tanpa uang riil) | Menggunakan gateway / MoR aktif     |
+| **Simulasi Pembayaran**      | Aktif (dapat diselesaikan 1 klik tanpa uang riil) | Menggunakan Managed Payment aktif   |
 
 ---
 
@@ -36,11 +36,52 @@ Di sidebar Dashboard terdapat switcher **`LIVE` / `TEST`**:
 
 ---
 
-## 4. Payment Connector & Merchant of Record (MoR)
+## 4. Managed Payment API
 
-Tertaut mendukung integrasi webhook pembayaran ke `/v1/webhooks/{provider}/{app_id}`:
+Gunakan API ini dari backend Anda untuk membuat payment link tanpa membuka dashboard. Kelola API Key dari **Dashboard → Payment → API & Pengaturan → API Key**. Dashboard hanya menampilkan preview untuk key yang sudah tersimpan; saat memutar key, salin key baru yang ditampilkan karena nilai penuh tidak ditampilkan lagi setelah panel ditutup atau dimuat ulang. Simpan key sebagai secret di backend; jangan pernah menaruhnya di frontend.
 
-- **Gateway Lokal:** `mayar`, `xendit`, `midtrans` (pembuatan sesi langsung mendukung `xendit`, `mayar`, `stripe`).
-- **MoR Global:** `stripe`, `polar`, `paddle`, `creem`.
+Kirim `POST /v1/payments` dengan header `x-api-key`. Untuk key Sandbox gunakan key berawalan `mp_test_`; key Live berawalan `mp_live_`.
 
-Konfigurasikan secret konektor di **Dashboard → Monetization & Billing / Settings**, lalu arahkan webhook dari dashboard provider ke endpoint Tertaut. Saat pembayaran sukses atau refund terjadi, Tertaut otomatis menerbitkan atau mencabut lisensi serta memperbarui entitlement pelanggan.
+```bash
+curl -X POST "$TERTAUT_BASE_URL/v1/payments" \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: $TERTAUT_MANAGED_PAYMENT_API_KEY" \
+  -d '{
+    "order_id": "ORD-2026-001",
+    "amount": 50000,
+    "currency": "IDR",
+    "expires_in_hours": 24,
+    "success_return_url": "https://app.example.com/payment/success",
+    "cancel_return_url": "https://app.example.com/payment/cancel",
+    "payment_method_type_code": "qris"
+  }'
+```
+
+Nominal `amount`, `fee`, dan `net_amount` menggunakan satuan terkecil mata uang (contoh: rupiah untuk IDR). Respons memuat `payment_link_url` untuk dibagikan kepada pembeli:
+
+```json
+{
+  "payment_id": "mpay_...",
+  "order_id": "ORD-2026-001",
+  "amount": 50000,
+  "fee": 2500,
+  "net_amount": 47500,
+  "currency": "IDR",
+  "payment_link_url": "https://tertaut.com/pay-link/?id=mpay_...",
+  "status": "pending",
+  "mode": "sandbox",
+  "expires_at": "2026-12-13T16:00:00Z"
+}
+```
+
+Jika Webhook URL dikonfigurasi, Tertaut mengirim event pembayaran dengan signature HMAC-SHA256 pada header `X-Tertaut-Signature`. Verifikasi signature menggunakan raw request body sebelum memproses event:
+
+```js
+import crypto from "node:crypto";
+
+export function verifyPaymentWebhook(rawBody, signature, secret) {
+  const expected = crypto.createHmac("sha256", secret).update(rawBody).digest();
+  const received = Buffer.from(signature || "", "hex");
+  return received.length === expected.length && crypto.timingSafeEqual(received, expected);
+}
+```
