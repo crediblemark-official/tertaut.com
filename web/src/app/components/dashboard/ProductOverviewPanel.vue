@@ -104,6 +104,14 @@ const {
             value: formatCurrency(priceCents ?? 299000, currency || 'IDR'),
           },
           {
+            id: 'mode',
+            idx: '03',
+            icon: 'zap',
+            label: 'Environment',
+            value: viewMode === 'test' ? 'TEST' : 'LIVE',
+            valueClass: viewMode === 'test' ? 'text-amber-700' : 'text-emerald-700',
+          },
+          {
             id: 'offline',
             idx: '04',
             icon: 'shield',
