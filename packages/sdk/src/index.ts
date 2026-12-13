@@ -12,6 +12,7 @@ import {
   simulateSandboxPayment,
 } from "./modules/checkout";
 import { LicensingModule } from "./modules/licensing";
+import { PaymentsModule } from "./modules/payments";
 import { S2SModule } from "./modules/s2s";
 import { verifyWebhookSignature } from "./utils/crypto";
 import { createTertautError } from "./errors";
@@ -30,6 +31,11 @@ import type {
 
 export * from "./types";
 export * from "./errors";
+export type {
+  CreateManagedPaymentOptions,
+  ManagedPaymentCreateResult,
+  ManagedPaymentRecord,
+} from "./modules/payments";
 export { verifyEd25519LeaseOffline } from "./modules/offlineEd25519";
 export type {
   SignedLicenseLease,
@@ -46,19 +52,21 @@ export class Tertaut {
   public timeoutMs: number;
 
   public licensing: LicensingModule;
+  public payments: PaymentsModule;
   public s2s: S2SModule;
 
   constructor(config: TertautConfig) {
     if (!config || typeof config !== "object") {
       throw new Error("[Tertaut SDK] config is required.");
     }
-    if (!config.apiKey || !/^tt_(live|test|secret)_/.test(config.apiKey)) {
+    if (!config.apiKey || !/^(tt_(live|test|secret)|mp_(live|test))_/.test(config.apiKey)) {
       throw new Error(
-        "[Tertaut SDK] apiKey wajib diisi dengan format tt_live_... / tt_test_... (publishable API key) atau tt_secret_... (server secret key)."
+        "[Tertaut SDK] apiKey wajib diisi dengan format tt_live_... / tt_test_... / tt_secret_... atau mp_live_... / mp_test_..."
       );
     }
-    const isSecretKey = config.apiKey.startsWith("tt_secret_");
-    if (!isSecretKey && !config.appId) {
+    const isSecretOrMpKey =
+      config.apiKey.startsWith("tt_secret_") || config.apiKey.startsWith("mp_");
+    if (!isSecretOrMpKey && !config.appId) {
       throw new Error("[Tertaut SDK] appId is required.");
     }
     if (!config.baseUrl || !/^https?:\/\/\S+$/.test(config.baseUrl)) {
@@ -70,14 +78,15 @@ export class Tertaut {
     this.apiKey = config.apiKey;
     this.appId = config.appId || "";
     this.baseUrl = config.baseUrl.replace(/\/+$/, "");
-    this.environment = isSecretKey
+    this.environment = config.apiKey.startsWith("tt_secret_")
       ? "server"
-      : config.apiKey.startsWith("tt_live_")
+      : config.apiKey.startsWith("tt_live_") || config.apiKey.startsWith("mp_live_")
         ? "production"
         : "sandbox";
     this.timeoutMs = config.timeoutMs || 15_000;
 
     this.licensing = new LicensingModule(this.executor());
+    this.payments = new PaymentsModule(this.executor());
     this.s2s = new S2SModule(this.executor());
   }
 

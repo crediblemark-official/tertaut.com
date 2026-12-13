@@ -1,0 +1,11 @@
+{
+  "name": "tertaut-managed-payment-bun-example",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "bun run index.ts",
+    "test": "bun test",
+    "gen:keys": "bun -e 'const h=()=>crypto.randomUUID().replace(/-/g,\"\"); console.log(`TERTAUT_MP_API_KEY=mp_test_${h()}\\nTERTAUT_WEBHOOK_SECRET=whsec_${h()}\\nTERTAUT_WEBHOOK_TOKEN=whtok_${h()}`)'"
+  }
+}

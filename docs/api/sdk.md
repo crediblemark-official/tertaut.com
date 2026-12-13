@@ -10,17 +10,17 @@ Tertaut menyediakan SDK untuk verifikasi **Ed25519 offline (`<1 ms`)**, fingerpr
 
 ## Ringkasan Paket SDK
 
-| Bahasa / Platform               | Lokasi di Repo                            | Mekanisme Kriptografi                                     |
-| :------------------------------ | :---------------------------------------- | :-------------------------------------------------------- |
-| **Rust (Native)**               | `crates/tertaut-sdk`                      | `tertaut-core` (`ed25519-dalek` + `SHA-256` / `blake3`)   |
-| **Tauri v2 Plugin**             | `crates/tauri-plugin-tertaut`             | Membungkus `tertaut-sdk` + `app_data_dir` lease cache     |
-| **TypeScript / Node / Browser** | `packages/sdk` (`@tertaut/sdk`)           | WebCrypto `crypto.subtle` (`verifyEd25519LeaseOffline`)   |
-| **Python 3.10+**                | `packages/sdk-python`                     | `cryptography` Ed25519 + `SHA-256` HWID portabel          |
-| **JVM / Kotlin / Android**      | `packages/sdk-jvm`                        | JDK 17+ `java.security` Ed25519 (zero dependency)         |
-| **C ABI & C++17 / JUCE**        | `crates/tertaut-ffi` + `packages/sdk-cpp` | `libtertaut_ffi` (`cdylib` / `staticlib`) + `tertaut.hpp` |
-| **Go (cgo)**                    | `packages/sdk-go`                         | Link statis ke `libtertaut_ffi.a`                         |
-| **C# / .NET 8**                 | `packages/sdk-dotnet`                     | P/Invoke ke `tertaut_ffi`                                 |
-| **Swift (macOS / iOS)**         | `packages/sdk-swift`                      | `CTertautFFI` modulemap ke `tertaut_ffi`                  |
+| Bahasa / Platform                 | Lokasi di Repo                            | Mekanisme Kriptografi                                     |
+| :-------------------------------- | :---------------------------------------- | :-------------------------------------------------------- |
+| **Rust (Native)**                 | `crates/tertaut-sdk`                      | `tertaut-core` (`ed25519-dalek` + `SHA-256` / `blake3`)   |
+| **Tauri v2 Plugin**               | `crates/tauri-plugin-tertaut`             | Membungkus `tertaut-sdk` + `app_data_dir` lease cache     |
+| **TypeScript / Node / Browser**   | `packages/sdk` (`@tertaut/sdk`)           | WebCrypto `crypto.subtle` (`verifyEd25519LeaseOffline`)   |
+| **Python 3.10+**                  | `packages/sdk-python`                     | `cryptography` Ed25519 + `SHA-256` HWID portabel          |
+| **JVM / Kotlin (desktop/server)** | `packages/sdk-jvm`                        | JDK 17+ `java.security` Ed25519 (zero dependency)         |
+| **C ABI & C++17 / JUCE**          | `crates/tertaut-ffi` + `packages/sdk-cpp` | `libtertaut_ffi` (`cdylib` / `staticlib`) + `tertaut.hpp` |
+| **Go (cgo)**                      | `packages/sdk-go`                         | Link statis ke `libtertaut_ffi.a`                         |
+| **C# / .NET 8**                   | `packages/sdk-dotnet`                     | P/Invoke ke `tertaut_ffi`                                 |
+| **Swift (macOS / iOS)**           | `packages/sdk-swift`                      | `CTertautFFI` modulemap ke `tertaut_ffi`                  |
 
 ---
 
@@ -39,6 +39,26 @@ const result = await verifyEd25519LeaseOffline(signedLease, {
 if (!result.valid) {
   throw new Error(`Lisensi ditolak: ${result.reason}`);
 }
+```
+
+Atau gunakan **Managed Payment** (`mp_test_...` / `mp_live_...`) untuk membuat Payment Link dan memverifikasi webhook HMAC (`x-tertaut-signature`):
+
+```ts
+import { Tertaut } from "@tertaut/sdk";
+
+const tertaut = new Tertaut({
+  apiKey: "mp_test_xxx",
+  baseUrl: "https://tertaut.com",
+});
+
+const link = await tertaut.payments.create({
+  orderId: "ORD-2026-001",
+  amount: 50_000,
+  currency: "IDR",
+  paymentMethod: "qris",
+});
+
+const isValid = await Tertaut.verifyWebhookSignature(rawBody, sigHeader, webhookSecret);
 ```
 
 ---
@@ -80,7 +100,9 @@ verified = client.verify_offline(res["signedLease"], current_hwid=client.fingerp
 
 ---
 
-## 4. JVM / Kotlin / Android (`packages/sdk-jvm`)
+## 4. JVM / Kotlin desktop dan server (`packages/sdk-jvm`)
+
+Paket ini menargetkan Java 17+ JVM. Paket ini belum mendukung Android karena memakai API `java.net.http` yang tidak tersedia pada Android. Paket Go, .NET, Swift, JVM, dan C++ saat ini tersedia sebagai source di repositori dan belum dipublikasikan ke registry. Cakupan helper HTTP tiap wrapper juga berbeda; lihat API publik di source wrapper sebelum memilihnya.
 
 ```java
 import com.tertaut.sdk.TertautOfflineVerifier;
