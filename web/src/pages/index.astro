@@ -14,14 +14,14 @@ import PublicLayout from "../layouts/PublicLayout.astro";
           Proteksi &amp; Monetisasi Software <span class="text-amber-600">Tanpa Jebakan Kuota API.</span>
         </h1>
         <p class="mt-5 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base">
-          10 menit pasang, jalan offline tanpa server dengan kriptografi Ed25519 (&lt;1 ms), HWID fingerprinting tahan pembaruan OS, License-Gated Package Proxy, serta Tertaut Managed Payment &amp; Payment Link (QRIS, Virtual Account, E-Wallet, Kartu).
+          Pasang dalam hitungan menit. Verifikasi lisensi secara offline dengan Ed25519 (&lt;1 ms), kunci perangkat lewat HWID, distribusikan paket berbayar via Package Proxy, dan buat Payment Link dengan verifikasi webhook HMAC.
         </p>
         <div class="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
           <a
             href="/dashboard/"
             class="inline-flex min-h-[44px] w-full items-center justify-center rounded-none border-2 border-slate-950 bg-slate-950 px-5 py-2.5 text-sm font-bold text-white wa-btn-neo-dark transition hover:bg-slate-900 sm:w-auto"
           >
-            Mulai Gratis (250 Aktivasi)
+            Buka Dashboard
           </a>
           <a
             href="/docs/"
@@ -64,10 +64,10 @@ let verified = client.verify_offline(&amp;lease, Some(hwid), None)?;</code></pre
         </p>
       </div>
       <div class="px-4 py-8 sm:px-6 sm:py-12">
-        <p class="font-mono text-xs font-semibold text-amber-700">02 / MANAGED PAYMENT &amp; PAYOUT</p>
-        <h2 class="mt-2 text-lg font-extrabold tracking-tight text-slate-950">Payment Link + Pencairan Bank Lokal</h2>
+        <p class="font-mono text-xs font-semibold text-amber-700">02 / MANAGED PAYMENT &amp; PORTAL</p>
+        <h2 class="mt-2 text-lg font-extrabold tracking-tight text-slate-950">Payment Link + Portal Pelanggan</h2>
         <p class="mt-2 text-sm leading-relaxed text-slate-600">
-          Terima QRIS, Virtual Account, E-Wallet, dan Kartu melalui Payment Link atau SDK, lengkap dengan webhook HMAC-SHA256 dan pencairan dana ke bank lokal.
+          Buat Payment Link via SDK atau dashboard dengan webhook HMAC-SHA256, pencairan bank lokal, serta portal pelanggan untuk unduh rilis dan struk.
         </p>
       </div>
       <div class="px-4 py-8 sm:px-6 sm:py-12">
@@ -88,7 +88,7 @@ let verified = client.verify_offline(&amp;lease, Some(hwid), None)?;</code></pre
           10 Menit Pasang · Native SDK &amp; Package Proxy
         </p>
         <h2 class="mt-2 text-2xl font-extrabold tracking-tight text-slate-950">
-          Siap untuk Desktop, AI Lokal, Web Self-Hosted, &amp; Registry Komersial
+          Untuk Aplikasi Desktop, AI Lokal, Server On-Premise, &amp; Registry Privat
         </h2>
       </div>
       <div class="mt-8 grid gap-6 md:grid-cols-2">
