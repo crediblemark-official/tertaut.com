@@ -1,6 +1,7 @@
 mod admin;
 mod admin_business;
 mod admin_extended;
+mod admin_managed_payments;
 mod billing;
 pub use billing::run_payout_reconciler;
 mod enterprise;
@@ -201,6 +202,14 @@ fn portal_routes() -> Router<AppState> {
         .route(
             "/v1/portal/licenses",
             get(portal::handle_portal_list_licenses),
+        )
+        .route(
+            "/v1/portal/invoices",
+            get(portal::handle_portal_list_invoices),
+        )
+        .route(
+            "/v1/portal/releases",
+            get(portal::handle_portal_list_releases),
         )
         .route("/v1/portal/logout", post(portal::handle_portal_logout))
         .route(

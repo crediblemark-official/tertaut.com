@@ -178,10 +178,45 @@ pub fn enforce_feature_tier(tier: PlanTier, feature: &str) -> Result<(), AppErro
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
+pub struct ChannelFeeRule {
+    pub mdr_bps: i64,
+    pub fixed_fee_idr: i64,
+    pub processing_fee_idr: i64,
+    pub vat_bps: i64,
+    pub min_amount_idr: i64,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct XenditFeeSchedule {
+    pub qris: ChannelFeeRule,
+    pub va: ChannelFeeRule,
+    pub ewallet: ChannelFeeRule,
+    pub retail: ChannelFeeRule,
+    pub card: ChannelFeeRule,
+    pub disbursement_fee_idr: i64,
+}
+
+impl Default for XenditFeeSchedule {
+    fn default() -> Self {
+        Self {
+            qris: ChannelFeeRule { mdr_bps: 70, fixed_fee_idr: 0, processing_fee_idr: 4_000, vat_bps: 1_100, min_amount_idr: 10_000 },
+            va: ChannelFeeRule { mdr_bps: 0, fixed_fee_idr: 9_000, processing_fee_idr: 4_000, vat_bps: 1_100, min_amount_idr: 20_000 },
+            ewallet: ChannelFeeRule { mdr_bps: 300, fixed_fee_idr: 0, processing_fee_idr: 4_000, vat_bps: 1_100, min_amount_idr: 10_000 },
+            retail: ChannelFeeRule { mdr_bps: 0, fixed_fee_idr: 9_000, processing_fee_idr: 4_000, vat_bps: 1_100, min_amount_idr: 20_000 },
+            card: ChannelFeeRule { mdr_bps: 290, fixed_fee_idr: 2_000, processing_fee_idr: 4_000, vat_bps: 1_100, min_amount_idr: 20_000 },
+            disbursement_fee_idr: 2_775,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
 pub struct PlatformSettings {
     pub mor_fee_bps: i64,
     pub min_payout_idr: i64,
     pub auto_hold_flagged_payout: bool,
+    pub xendit_fee_schedule: XenditFeeSchedule,
 }
 
 impl Default for PlatformSettings {
@@ -190,6 +225,7 @@ impl Default for PlatformSettings {
             mor_fee_bps: 300,
             min_payout_idr: 50_000,
             auto_hold_flagged_payout: true,
+            xendit_fee_schedule: XenditFeeSchedule::default(),
         }
     }
 }
@@ -218,6 +254,11 @@ pub async fn load_platform_settings(db: &PgPool) -> Result<PlatformSettings, App
             "auto_hold_flagged_payout" => {
                 if let Some(b) = val.as_bool() {
                     cfg.auto_hold_flagged_payout = b;
+                }
+            }
+            "xendit_fee_schedule" => {
+                if let Ok(parsed) = serde_json::from_value::<XenditFeeSchedule>(val) {
+                    cfg.xendit_fee_schedule = parsed;
                 }
             }
             _ => {}

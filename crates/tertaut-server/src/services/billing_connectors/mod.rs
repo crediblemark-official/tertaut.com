@@ -7,7 +7,10 @@ use sqlx::{PgPool, Row};
 use uuid::Uuid;
 
 use crate::{error::AppError, services::audit::record_audit_log};
-pub use ledger::{compute_mor_fee_breakdown, compute_mor_fee_cents, record_ledger_entry};
+pub use ledger::{
+    compute_mor_fee_breakdown, compute_mor_fee_cents, compute_mor_fee_for_channel,
+    record_ledger_entry, resolve_xendit_channel_rule,
+};
 pub use signatures::{
     BillingProvider, constant_time_eq, verify_hmac_sha256_hex, verify_midtrans_signature,
     verify_paddle_signature, verify_polar_signature, verify_provider_webhook_signature,
@@ -28,6 +31,7 @@ pub async fn process_provider_webhook(
     provider: BillingProvider,
     app_id: &str,
     external_event_id: &str,
+    mode: &str,
     event_type: &str,
     customer_email: Option<&str>,
     payload: Value,
@@ -43,6 +47,7 @@ pub async fn process_provider_webhook(
         )));
     }
 
+    let is_test = mode == "test";
     let ev_id = format!("wev_{}", Uuid::now_v7());
     let inserted = sqlx::query(
         r#"
@@ -69,18 +74,12 @@ pub async fn process_provider_webhook(
         });
     }
 
-    let is_test = payload
-        .get("testMode")
-        .or_else(|| payload.get("sandbox"))
-        .and_then(|v| v.as_bool())
-        .unwrap_or(false);
     let license_mode = if is_test { "test" } else { "live" };
 
     let normalized = event_type.to_ascii_lowercase();
     if normalized.contains("paid")
         || normalized.contains("completed")
         || normalized.contains("succeeded")
-        || normalized.contains("created")
     {
         let email = customer_email
             .map(str::trim)
@@ -208,13 +207,29 @@ pub async fn process_provider_webhook(
         )
         .await;
 
-        crate::services::checkout_sessions::mark_checkout_session_paid(
-            db,
-            app_id,
-            &email,
-            &license_key,
-        )
-        .await;
+        let transaction_id = payload
+            .pointer("/data/object/metadata/transaction_id")
+            .or_else(|| payload.pointer("/data/metadata/transaction_id"))
+            .and_then(Value::as_str)
+            .filter(|id| !id.is_empty());
+        if let Some(transaction_id) = transaction_id {
+            crate::services::checkout_sessions::mark_checkout_session_paid_by_id(
+                db,
+                transaction_id,
+                app_id,
+                &email,
+                &license_key,
+            )
+            .await;
+        } else {
+            crate::services::checkout_sessions::mark_checkout_session_paid(
+                db,
+                app_id,
+                &email,
+                &license_key,
+            )
+            .await;
+        }
 
         return Ok(WebhookOutcome {
             accepted: true,
@@ -313,7 +328,15 @@ mod tests {
         let sig = hex::encode(mac.finalize().into_bytes());
         assert!(verify_hmac_sha256_hex(secret, body, &sig));
         assert!(!verify_hmac_sha256_hex(secret, body, "deadbeef"));
-        assert_eq!(compute_mor_fee_cents(299_000, "IDR"), 11_470);
+        assert_eq!(compute_mor_fee_cents(299_000, "IDR"), 13_970);
         assert_eq!(compute_mor_fee_cents(2_900, "USD"), 202);
+
+        let sched = crate::services::tier_guard::XenditFeeSchedule::default();
+        // QRIS 100k: (700 + 4000) * 1.11 = 5,217
+        let (qris_psp, _, _) = compute_mor_fee_for_channel(100_000, "IDR", 0, Some("qris"), &sched);
+        assert_eq!(qris_psp, 5_217);
+        // VA 100k: (9000 + 4000) * 1.11 = 14,430
+        let (va_psp, _, _) = compute_mor_fee_for_channel(100_000, "IDR", 0, Some("va"), &sched);
+        assert_eq!(va_psp, 14_430);
     }
 }

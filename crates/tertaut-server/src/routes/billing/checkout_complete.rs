@@ -166,6 +166,7 @@ pub async fn handle_hosted_checkout_complete(
         provider,
         app_id,
         &event_id,
+        "test",
         "payment.succeeded",
         Some(&email),
         json!({
@@ -179,13 +180,67 @@ pub async fn handle_hosted_checkout_complete(
                 "method": method,
                 "priceId": quote.price_id,
                 "couponCode": quote.coupon_code,
-                "customer": { "email": email }
+                "customer": { "email": email },
+                "metadata": { "transaction_id": req.transaction_id }
             }
         }),
     )
     .await?;
 
     if let Some(key) = outcome.license_key.as_deref() {
+        let proj_mp = sqlx::query(
+            "SELECT builder_id, use_managed_payment, name FROM projects WHERE id = $1 LIMIT 1",
+        )
+        .bind(app_id)
+        .fetch_optional(&state.db)
+        .await?;
+        if let Some(pm) = proj_mp
+            && sqlx::Row::get::<bool, _>(&pm, "use_managed_payment")
+        {
+            let builder_id: Uuid = sqlx::Row::get(&pm, "builder_id");
+            let proj_name: String = sqlx::Row::get(&pm, "name");
+            if super::payments::ensure_managed_account(&state.db, builder_id)
+                .await
+                .is_ok()
+            {
+                let fee_cents = crate::services::billing_connectors::compute_mor_fee_cents(
+                    quote.final_amount,
+                    &quote.currency,
+                );
+                let net_cents = (quote.final_amount - fee_cents).max(0);
+                let mpay_id = format!("mpay_{}", Uuid::now_v7());
+                let pay_url = format!(
+                    "{}/pay-link/?id={mpay_id}",
+                    state.config.better_auth_url.trim_end_matches('/')
+                );
+                let _ = sqlx::query(
+                    r#"
+                    INSERT INTO managed_payments
+                        (id, builder_id, order_id, description, customer_email, amount_cents, fee_cents,
+                         net_amount_cents, currency, provider, mode, status, payment_link_url,
+                         source_app_id, source_price_id, source_license_key, expires_at, paid_at)
+                    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'sandbox', 'PAID', $11, $12, $13, $14, NOW(), NOW())
+                    "#,
+                )
+                .bind(&mpay_id)
+                .bind(builder_id)
+                .bind(req.transaction_id.as_deref())
+                .bind(format!("Lisensi: {proj_name}"))
+                .bind(&email)
+                .bind(quote.final_amount)
+                .bind(fee_cents)
+                .bind(net_cents)
+                .bind(&quote.currency)
+                .bind(&method)
+                .bind(&pay_url)
+                .bind(app_id)
+                .bind(quote.price_id.as_deref())
+                .bind(key)
+                .execute(&state.db)
+                .await;
+            }
+        }
+
         let total_seats = quote.max_seats.saturating_mul(quote.quantity).max(1);
         let maint_exp = quote
             .maintenance_days
@@ -220,6 +275,20 @@ pub async fn handle_hosted_checkout_complete(
         .bind(&quote.features)
         .execute(&state.db)
         .await;
+
+        if let Err(err) = crate::routes::entitlements::sync_entitlements_from_webhook(
+            &state.db,
+            app_id,
+            &email,
+            Some(key),
+            quote.price_id.as_deref(),
+            &event_id,
+            &outcome.action,
+        )
+        .await
+        {
+            tracing::warn!(app_id, error = %err, "failed to sync entitlements after checkout complete");
+        }
 
         if let Some(credits) = quote.credits_grant {
             let total_credits = credits.saturating_mul(i64::from(quote.quantity));

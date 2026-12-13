@@ -75,7 +75,7 @@ pub async fn handle_checkout_status(
         "amount": row.get::<i64, _>("amount_cents"),
         "currency": row.get::<String, _>("currency"),
         "checkoutUrl": row.get::<Option<String>, _>("checkout_url"),
-        "mode": if mode == "sandbox" { "sandbox" } else { "live" },
+        "mode": if mode == "sandbox" { "sandbox" } else if mode == "test" { "test" } else { "live" },
         "paidAt": paid_at.map(|d| d.to_rfc3339()),
     })))
 }

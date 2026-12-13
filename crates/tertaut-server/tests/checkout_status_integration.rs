@@ -75,8 +75,8 @@ async fn checkout_status_goes_from_pending_to_paid_with_license_key() {
     .expect("insert builder");
 
     sqlx::query(
-        "INSERT INTO projects (id, api_key, test_api_key, builder_id, name, slug, mode, app_type) \
-         VALUES ($1, $2, $3, $4, 'Checkout Status App', $5, 'test', 'desktop_onprem')",
+        "INSERT INTO projects (id, api_key, test_api_key, builder_id, name, slug, mode, app_type, use_managed_payment) \
+         VALUES ($1, $2, $3, $4, 'Checkout Status App', $5, 'test', 'desktop_onprem', TRUE)",
     )
     .bind(&app_id)
     .bind(format!("tt_live_{suffix}"))

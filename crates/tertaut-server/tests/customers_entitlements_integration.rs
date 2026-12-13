@@ -2,9 +2,7 @@ use axum::{
     body::{Body, to_bytes},
     http::{Request, StatusCode},
 };
-use hmac::{Hmac, Mac};
 use serde_json::{Value, json};
-use sha2::Sha256;
 use sqlx::postgres::PgPoolOptions;
 use tertaut_core::{
     OfflineVerifyContext, SignedLicenseLease, verify_lease_offline, verifying_key_from_b64,
@@ -70,6 +68,7 @@ async fn customers_entitlements_webhook_sync_and_lease_ttl_policy() {
     let app_id = format!("app_ent_{}", &Uuid::new_v4().simple().to_string()[..8]);
     let builder_id = Uuid::new_v4();
     let api_key = format!("tt_live_{}", Uuid::new_v4().simple());
+    let test_api_key = format!("tt_test_{}", Uuid::new_v4().simple());
 
     sqlx::query(
         "INSERT INTO builders (id, api_key, email, name) VALUES ($1, $2, $3, 'Ent Test') ON CONFLICT DO NOTHING",
@@ -83,12 +82,13 @@ async fn customers_entitlements_webhook_sync_and_lease_ttl_policy() {
 
     sqlx::query(
         r#"
-        INSERT INTO projects (id, api_key, builder_id, name, slug, mode, app_type, product_mode, billing_track, lease_ttl_policy, lease_max_days)
-        VALUES ($1, $2, $3, 'Ent App', $4, 'live', 'desktop_onprem', 'hybrid', 'managed_mor', 'sync_subscription', 7)
+        INSERT INTO projects (id, api_key, test_api_key, builder_id, name, slug, mode, app_type, product_mode, billing_track, lease_ttl_policy, lease_max_days)
+        VALUES ($1, $2, $3, $4, 'Ent App', $5, 'live', 'desktop_onprem', 'hybrid', 'managed_mor', 'sync_subscription', 7)
         "#,
     )
     .bind(&app_id)
     .bind(&api_key)
+    .bind(&test_api_key)
     .bind(builder_id)
     .bind(format!("ent-slug-{}", Uuid::new_v4().simple()))
     .execute(&db)
@@ -147,44 +147,25 @@ async fn customers_entitlements_webhook_sync_and_lease_ttl_policy() {
     .await
     .unwrap();
 
-    // HTTP Webhook roundtrip with HMAC signature -> syncs customer & entitlement
-    let webhook_secret = "whsec_ent_test_123";
-    sqlx::query(
-        "INSERT INTO billing_connectors (id, builder_id, provider, track, webhook_secret, enabled) VALUES ($1, $2, 'mayar', 'indonesia', $3, TRUE)",
-    )
-    .bind(format!("bc_{}", Uuid::now_v7()))
-    .bind(builder_id)
-    .bind(webhook_secret)
-    .execute(&db)
-    .await
-    .unwrap();
-
-    let wh_evt_id = format!("evt_http_{}", &Uuid::new_v4().simple().to_string()[..8]);
+    // Sandbox checkout complete roundtrip -> syncs customer & entitlement
     let wh_email = format!("wh_{}@acme.test", &Uuid::new_v4().simple().to_string()[..8]);
     let wh_body = json!({
-        "id": wh_evt_id,
-        "type": "payment.completed",
-        "data": {
-            "amount": 149000,
-            "currency": "IDR",
-            "customer": { "email": wh_email },
-            "metadata": { "price_id": price_id }
-        }
+        "appId": app_id,
+        "customerEmail": wh_email,
+        "priceId": price_id,
+        "testMode": true,
     });
-    let mut mac = Hmac::<Sha256>::new_from_slice(webhook_secret.as_bytes()).unwrap();
-    mac.update(wh_body.to_string().as_bytes());
-    let sig_hex = hex::encode(mac.finalize().into_bytes());
 
     let (wh_status, wh_resp, _) = json_req_with_headers(
         &app,
         "POST",
-        &format!("/v1/webhooks/mayar/{app_id}"),
+        "/v1/checkout/complete",
         Some(wh_body),
-        &[("x-tertaut-signature", &sig_hex)],
+        &[("x-tertaut-api-key", &test_api_key)],
     )
     .await;
-    assert_eq!(wh_status, StatusCode::OK, "http webhook: {wh_resp}");
-    assert_eq!(wh_resp["action"], "issued");
+    assert_eq!(wh_status, StatusCode::OK, "checkout complete: {wh_resp}");
+    assert!(wh_resp["licenseKey"].as_str().is_some());
 
     let (wh_cus_status, wh_cus_info, _) = json_req_with_headers(
         &app,
@@ -271,14 +252,6 @@ async fn customers_entitlements_webhook_sync_and_lease_ttl_policy() {
     assert_eq!(info2["entitlements"][0]["status"], "REVOKED");
 
     // Cleanup
-    let _ = sqlx::query("DELETE FROM billing_webhook_events WHERE external_event_id = $1")
-        .bind(&wh_evt_id)
-        .execute(&db)
-        .await;
-    let _ = sqlx::query("DELETE FROM billing_connectors WHERE builder_id = $1")
-        .bind(builder_id)
-        .execute(&db)
-        .await;
     let _ = sqlx::query("DELETE FROM license_activations WHERE license_id = $1")
         .bind(&lic_id)
         .execute(&db)
@@ -604,6 +577,12 @@ async fn authenticated_vendor_crud_for_entitlements_offerings_and_customers() {
         "update profile: {prof_upd_val}"
     );
     assert_eq!(prof_upd_val["profile"]["businessName"], "Studio Nusantara");
+
+    sqlx::query("UPDATE projects SET use_managed_payment = TRUE WHERE id = $1")
+        .bind(&app_id)
+        .execute(&db)
+        .await
+        .unwrap();
 
     let (chk_prod_st, chk_prod_val, _) = json_req_with_headers(
         &app,

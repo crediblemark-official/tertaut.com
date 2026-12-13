@@ -16,7 +16,7 @@ use crate::{
     state::AppState,
 };
 
-async fn extract_portal_session_email(
+pub(super) async fn extract_portal_session_email(
     db: &PgPool,
     headers: &HeaderMap,
 ) -> Result<(String, String), AppError> {

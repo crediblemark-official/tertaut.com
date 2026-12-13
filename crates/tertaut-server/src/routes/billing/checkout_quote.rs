@@ -15,11 +15,11 @@ use crate::{
 };
 
 pub(crate) struct CheckoutQuote {
-    pub builder_id: Uuid,
     pub product_name: String,
     pub product_mode: String,
     pub project_api_key: String,
     pub project_test_api_key: String,
+    pub use_managed_payment: bool,
     pub price_id: Option<String>,
     pub pricing_model: String,
     pub billing_interval: Option<String>,
@@ -47,7 +47,7 @@ pub(crate) async fn resolve_checkout_quote(
     coupon_code: Option<&str>,
 ) -> Result<CheckoutQuote, AppError> {
     let proj = sqlx::query(
-        "SELECT id, builder_id, api_key, test_api_key, name, COALESCE(mode, 'live') AS mode, price_cents, currency FROM projects WHERE id = $1 LIMIT 1",
+        "SELECT id, api_key, test_api_key, name, COALESCE(mode, 'live') AS mode, price_cents, currency, use_managed_payment FROM projects WHERE id = $1 LIMIT 1",
     )
     .bind(app_id)
     .fetch_optional(db)
@@ -56,11 +56,11 @@ pub(crate) async fn resolve_checkout_quote(
 
     check_product_and_account_active(db, app_id).await?;
 
-    let builder_id: Uuid = proj.get("builder_id");
     let product_name: String = proj.get("name");
     let product_mode: String = proj.get("mode");
     let project_api_key: String = proj.get("api_key");
     let project_test_api_key: String = proj.get("test_api_key");
+    let use_managed_payment: bool = proj.get("use_managed_payment");
     let default_price_cents: i64 = proj.get("price_cents");
     let default_currency: String = proj.get("currency");
     let qty = quantity.unwrap_or(1).clamp(1, 100);
@@ -226,11 +226,11 @@ pub(crate) async fn resolve_checkout_quote(
 
     let final_amount = (list_amount - discount_amount).max(0);
     Ok(CheckoutQuote {
-        builder_id,
         product_name: resolved_name,
         product_mode,
         project_api_key,
         project_test_api_key,
+        use_managed_payment,
         price_id: resolved_price_id,
         pricing_model,
         billing_interval,
@@ -255,7 +255,7 @@ pub async fn handle_get_checkout_product(
     Path(app_id): Path<String>,
 ) -> Result<Json<Value>, AppError> {
     let row = sqlx::query(
-        "SELECT id, builder_id, name, slug, COALESCE(mode, 'live') AS mode, price_cents, currency FROM projects WHERE id = $1 LIMIT 1",
+        "SELECT id, builder_id, name, slug, COALESCE(mode, 'live') AS mode, price_cents, currency, use_managed_payment FROM projects WHERE id = $1 LIMIT 1",
     )
     .bind(app_id.trim())
     .fetch_optional(&state.db)
@@ -267,16 +267,9 @@ pub async fn handle_get_checkout_product(
     let builder_id: Uuid = row.get("builder_id");
     let product_mode: String = row.get("mode");
     let product_is_test = product_mode.eq_ignore_ascii_case("test");
-    let effective_test_mode = state.config.sandbox_mode || product_is_test;
+    let effective_test_mode = product_is_test;
     let viewer_is_member = is_session_product_member(&state.db, &session, app_id.trim()).await;
     let can_test_checkout = effective_test_mode || viewer_is_member;
-    let providers: Vec<String> = sqlx::query_scalar(
-        "SELECT provider FROM billing_connectors WHERE builder_id = $1 AND enabled = TRUE AND api_key <> ''",
-    )
-    .bind(builder_id)
-    .fetch_all(&state.db)
-    .await?;
-
     let price_rows = sqlx::query(
         r#"
         SELECT id, app_id, name, pricing_model, billing_interval, amount_idr, amount_usd_cents,
@@ -316,12 +309,12 @@ pub async fn handle_get_checkout_product(
         "name": row.get::<String, _>("name"),
         "slug": row.get::<String, _>("slug"),
         "productMode": product_mode,
+        "checkoutSource": if row.get::<bool, _>("use_managed_payment") { "managed_payment" } else { "none" },
         "priceCents": row.get::<i64, _>("price_cents"),
         "currency": row.get::<String, _>("currency"),
         "sandboxMode": state.config.sandbox_mode,
         "effectiveTestMode": effective_test_mode,
         "canTestCheckout": can_test_checkout,
-        "enabledProviders": providers,
         "prices": prices,
         "vendorBranding": vendor_branding,
     })))

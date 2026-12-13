@@ -13,7 +13,10 @@ use super::admin::assert_admin;
 use crate::{
     auth::AppAuthSchema,
     error::AppError,
-    services::{audit::record_audit_log, tier_guard::load_platform_settings},
+    services::{
+        audit::record_audit_log,
+        tier_guard::{XenditFeeSchedule, load_platform_settings},
+    },
     state::AppState,
 };
 
@@ -46,6 +49,7 @@ pub struct UpdatePlatformSettingsReq {
     pub mor_fee_bps: Option<i64>,
     pub min_payout_idr: Option<i64>,
     pub auto_hold_flagged_payout: Option<bool>,
+    pub xendit_fee_schedule: Option<XenditFeeSchedule>,
 }
 
 async fn handle_admin_list_transactions(
@@ -354,6 +358,38 @@ async fn handle_admin_update_settings(
             "INSERT INTO platform_settings (key, value, updated_at) VALUES ('auto_hold_flagged_payout', $1, NOW()) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()",
         )
         .bind(json!(hold))
+        .execute(&state.db)
+        .await?;
+    }
+
+    if let Some(ref sched) = req.xendit_fee_schedule {
+        for (name, r) in [
+            ("qris", &sched.qris),
+            ("va", &sched.va),
+            ("ewallet", &sched.ewallet),
+            ("retail", &sched.retail),
+            ("card", &sched.card),
+        ] {
+            if !(0..=2000).contains(&r.mdr_bps)
+                || !(0..=5000).contains(&r.vat_bps)
+                || r.fixed_fee_idr < 0
+                || r.processing_fee_idr < 0
+                || r.min_amount_idr < 0
+            {
+                return Err(AppError::BadRequest(format!(
+                    "aturan biaya channel {name} tidak valid"
+                )));
+            }
+        }
+        if sched.disbursement_fee_idr < 0 {
+            return Err(AppError::BadRequest(
+                "disbursementFeeIdr tidak boleh negatif".into(),
+            ));
+        }
+        sqlx::query(
+            "INSERT INTO platform_settings (key, value, updated_at) VALUES ('xendit_fee_schedule', $1, NOW()) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()",
+        )
+        .bind(json!(sched))
         .execute(&state.db)
         .await?;
     }

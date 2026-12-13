@@ -23,7 +23,6 @@ pub struct CreateProductRequest {
     pub slug: String,
     pub app_type: Option<String>,
     pub product_mode: Option<String>,
-    pub billing_track: Option<String>,
     pub price_cents: Option<i64>,
     pub currency: Option<String>,
     pub plan_name: Option<String>,
@@ -40,11 +39,11 @@ pub struct UpdateProductRequest {
     pub mode: Option<String>,
     pub app_type: Option<String>,
     pub product_mode: Option<String>,
-    pub billing_track: Option<String>,
     pub lease_ttl_policy: Option<String>,
     pub lease_max_days: Option<i32>,
     pub price_cents: Option<i64>,
     pub currency: Option<String>,
+    pub use_managed_payment: Option<bool>,
 }
 
 pub async fn create_product(
@@ -65,7 +64,7 @@ pub async fn create_product(
         "saas_web" | "mobile_app" | "ai_api" => "saas_entitlement",
         _ => "hybrid",
     });
-    let billing_track = req.billing_track.as_deref().unwrap_or("managed_mor");
+    let billing_track = "managed_mor";
     let price_cents = req.price_cents.unwrap_or(299_000).max(0);
     let currency = req
         .currency
@@ -275,7 +274,7 @@ pub async fn list_products_for_builder(
     builder_id: Uuid,
 ) -> Result<Vec<serde_json::Value>, AppError> {
     let rows = sqlx::query(
-        "SELECT id, name, slug, mode, app_type, product_mode, billing_track, lease_ttl_policy, lease_max_days, price_cents, currency, api_key, test_api_key, created_at FROM projects WHERE builder_id = $1 ORDER BY created_at DESC LIMIT 100",
+        "SELECT id, name, slug, mode, app_type, product_mode, billing_track, lease_ttl_policy, lease_max_days, price_cents, currency, api_key, test_api_key, use_managed_payment, created_at FROM projects WHERE builder_id = $1 ORDER BY created_at DESC LIMIT 100",
     )
     .bind(builder_id)
     .fetch_all(db)
@@ -300,6 +299,8 @@ pub async fn list_products_for_builder(
                 "currency": r.get::<String, _>("currency"),
                 "apiKeyPreview": mask_api_key(&api_key),
                 "testApiKeyPreview": mask_api_key(&test_api_key),
+                "useManagedPayment": r.get::<bool, _>("use_managed_payment"),
+                "checkoutSource": if r.get::<bool, _>("use_managed_payment") { "managed_payment" } else { "none" },
                 "createdAt": r.get::<DateTime<Utc>, _>("created_at"),
             })
         })
@@ -368,13 +369,13 @@ pub async fn update_product(
             price_cents = COALESCE($4, price_cents),
             currency = COALESCE($5, currency),
             product_mode = COALESCE($6, product_mode),
-            billing_track = COALESCE($7, billing_track),
-            lease_ttl_policy = COALESCE($8, lease_ttl_policy),
-            lease_max_days = COALESCE($9, lease_max_days),
-            mode = COALESCE($10, mode),
+            lease_ttl_policy = COALESCE($7, lease_ttl_policy),
+            lease_max_days = COALESCE($8, lease_max_days),
+            mode = COALESCE($9, mode),
+            use_managed_payment = COALESCE($10, use_managed_payment),
             updated_at = NOW()
         WHERE id = $1
-        RETURNING id, name, slug, mode, app_type, product_mode, billing_track, lease_ttl_policy, lease_max_days, price_cents, currency
+        RETURNING id, name, slug, mode, app_type, product_mode, billing_track, lease_ttl_policy, lease_max_days, price_cents, currency, use_managed_payment
         "#,
     )
     .bind(app_id)
@@ -387,10 +388,10 @@ pub async fn update_product(
             .map(|c| c.trim().to_ascii_uppercase()),
     )
     .bind(req.product_mode.as_deref())
-    .bind(req.billing_track.as_deref())
     .bind(req.lease_ttl_policy.as_deref())
     .bind(req.lease_max_days.map(|d| d.clamp(1, 365)))
     .bind(normalized_mode.as_deref())
+    .bind(req.use_managed_payment)
     .fetch_optional(db)
     .await?
     .ok_or_else(|| AppError::NotFound("product not found".into()))?;
@@ -407,6 +408,8 @@ pub async fn update_product(
         "leaseMaxDays": row.get::<i32, _>("lease_max_days"),
         "priceCents": row.get::<i64, _>("price_cents"),
         "currency": row.get::<String, _>("currency"),
+        "useManagedPayment": row.get::<bool, _>("use_managed_payment"),
+        "checkoutSource": if row.get::<bool, _>("use_managed_payment") { "managed_payment" } else { "none" },
     }))
 }
 

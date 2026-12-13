@@ -378,6 +378,7 @@ pub fn admin_routes() -> Router<AppState> {
         )
         .merge(super::admin_business::admin_business_routes())
         .merge(super::admin_extended::admin_extended_routes())
+        .merge(super::admin_managed_payments::admin_managed_payment_routes())
 }
 
 #[cfg(test)]

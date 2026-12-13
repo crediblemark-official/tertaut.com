@@ -109,6 +109,31 @@ pub async fn mark_checkout_session_paid(
     }
 }
 
+pub async fn mark_checkout_session_paid_by_id(
+    db: &PgPool,
+    transaction_id: &str,
+    app_id: &str,
+    customer_email: &str,
+    license_key: &str,
+) {
+    let result = sqlx::query(
+        r#"
+        UPDATE checkout_sessions
+        SET status = 'PAID', license_key = $4, paid_at = NOW()
+        WHERE id = $1 AND app_id = $2 AND customer_email = $3 AND status = 'PENDING'
+        "#,
+    )
+    .bind(transaction_id)
+    .bind(app_id)
+    .bind(customer_email.to_ascii_lowercase())
+    .bind(license_key)
+    .execute(db)
+    .await;
+    if let Err(error) = result {
+        tracing::warn!(transaction_id, app_id, error = %error, "failed to mark exact checkout session paid");
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -1,13 +1,12 @@
 pub mod account_plan;
 pub mod account_profile;
-pub mod billing_connectors;
-pub mod billing_webhooks;
 pub mod checkout_complete;
 pub mod checkout_quote;
 pub mod checkout_session;
 pub mod checkout_status;
 pub mod ledger_payouts;
 pub mod package_proxy;
+pub mod payments;
 pub mod payout_disburse;
 pub mod plan_checkout;
 pub mod plan_webhooks;
@@ -21,14 +20,13 @@ use axum::{
 
 pub use account_plan::*;
 pub use account_profile::*;
-pub use billing_connectors::*;
-pub use billing_webhooks::*;
 pub use checkout_complete::*;
 pub use checkout_quote::*;
 pub use checkout_session::*;
 pub use checkout_status::*;
 pub use ledger_payouts::*;
 pub use package_proxy::*;
+pub use payments::*;
 pub use payout_disburse::*;
 pub use plan_checkout::*;
 pub use plan_webhooks::*;
@@ -112,20 +110,8 @@ pub fn billing_routes() -> Router<AppState> {
             post(handle_hosted_checkout_complete),
         )
         .route(
-            "/v1/billing-connectors",
-            get(handle_list_billing_connectors).post(handle_upsert_billing_connector),
-        )
-        .route(
-            "/v1/billing-connectors/{provider}",
-            delete(handle_delete_billing_connector),
-        )
-        .route(
             "/v1/webhooks/platform/{provider}",
             post(handle_platform_subscription_webhook),
-        )
-        .route(
-            "/v1/webhooks/{provider}/{app_id}",
-            post(handle_billing_webhook),
         )
         .route(
             "/v1/proxy-upstreams",
@@ -138,5 +124,34 @@ pub fn billing_routes() -> Router<AppState> {
         .route(
             "/proxy/{ecosystem}/{app_id}/{*subpath}",
             get(handle_package_proxy).head(handle_package_proxy),
+        )
+        .route(
+            "/v1/payments",
+            get(handle_list_payments).post(handle_create_payment),
+        )
+        .route("/v1/payments/{payment_id}", get(handle_get_payment))
+        .route(
+            "/v1/payments/{payment_id}/simulate",
+            post(handle_simulate_payment),
+        )
+        .route(
+            "/v1/managed-payment/account",
+            get(handle_get_managed_account).patch(handle_update_managed_account),
+        )
+        .route(
+            "/v1/managed-payment/rotate-key",
+            post(handle_rotate_managed_key),
+        )
+        .route(
+            "/v1/managed-payment/webhook-test",
+            post(handle_test_managed_webhook),
+        )
+        .route(
+            "/v1/managed-payment/public/{payment_id}",
+            get(handle_get_public_payment),
+        )
+        .route(
+            "/v1/managed-payment/public/{payment_id}/complete",
+            post(handle_complete_public_payment),
         )
 }

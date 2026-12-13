@@ -97,11 +97,13 @@ async fn end_to_end_licensing_webhook_floating_airgap_and_portal() {
     .await
     .unwrap();
 
+    let test_key = format!("tt_test_{}", Uuid::new_v4().simple());
     sqlx::query(
-        "INSERT INTO projects (id, api_key, builder_id, name, slug, mode, app_type) VALUES ($1, $2, $3, 'Int App', $4, 'live', 'desktop_onprem')",
+        "INSERT INTO projects (id, api_key, test_api_key, builder_id, name, slug, mode, app_type) VALUES ($1, $2, $3, $4, 'Int App', $5, 'live', 'desktop_onprem')",
     )
     .bind(&test_app_id)
     .bind(format!("tt_live_{}", Uuid::new_v4().simple()))
+    .bind(&test_key)
     .bind(test_builder_id)
     .bind(format!("slug-{}", Uuid::new_v4().simple()))
     .execute(&db)
@@ -127,6 +129,12 @@ async fn end_to_end_licensing_webhook_floating_airgap_and_portal() {
     .execute(&db)
     .await
     .unwrap();
+
+    sqlx::query("UPDATE projects SET use_managed_payment = TRUE WHERE id = $1")
+        .bind(&test_app_id)
+        .execute(&db)
+        .await
+        .unwrap();
 
     let (status, chk_prod) = json_req(
         &app,
@@ -157,56 +165,27 @@ async fn end_to_end_licensing_webhook_floating_airgap_and_portal() {
     assert_eq!(cp_res["discountAmount"], 60000);
     assert_eq!(cp_res["finalAmount"], 240000);
 
-    // 4. Dual-Track Webhook (Mayar) requires configured connector + valid signature, auto-issues license & deduplicates replay
-    let webhook_secret = "whsec_integration_mayar_test";
-    sqlx::query(
-        "INSERT INTO billing_connectors (id, builder_id, provider, track, webhook_secret, api_key, enabled) VALUES ($1, $2, 'mayar', 'local_id', $3, '', TRUE)",
-    )
-    .bind(format!("bcn_{}", Uuid::now_v7()))
-    .bind(test_builder_id)
-    .bind(webhook_secret)
-    .execute(&db)
-    .await
-    .unwrap();
-
-    let ext_evt = format!("evt_mayar_{}", Uuid::new_v4().simple());
+    // 4. Sandbox checkout complete auto-issues license with configured seats
     let customer_email = format!(
         "buyer_{}@example.com",
         &Uuid::new_v4().simple().to_string()[..8]
     );
-    let webhook_body = json!({
-        "id": ext_evt,
-        "type": "payment.completed",
-        "data": { "amount": 299000, "currency": "IDR", "customer": { "email": customer_email }, "metadata": { "priceId": price_id } }
+    let complete_body = json!({
+        "appId": test_app_id,
+        "customerEmail": customer_email,
+        "priceId": price_id,
+        "testMode": true,
     });
-    let webhook_raw = webhook_body.to_string();
-
-    // Unsigned webhook must be rejected
-    let (status, _) = json_req(
-        &app,
-        "POST",
-        &format!("/v1/webhooks/mayar/{test_app_id}"),
-        Some(webhook_body.clone()),
-    )
-    .await;
-    assert_eq!(status, StatusCode::UNAUTHORIZED);
-
-    use hmac::{Hmac, Mac};
-    use sha2::{Digest, Sha256};
-    let mut mac = Hmac::<Sha256>::new_from_slice(webhook_secret.as_bytes()).unwrap();
-    mac.update(webhook_raw.as_bytes());
-    let sig_hex = hex::encode(mac.finalize().into_bytes());
 
     let (status, wh1) = json_req_with_headers(
         &app,
         "POST",
-        &format!("/v1/webhooks/mayar/{test_app_id}"),
-        Some(webhook_body.clone()),
-        &[("x-tertaut-signature", &sig_hex)],
+        "/v1/checkout/complete",
+        Some(complete_body),
+        &[("x-tertaut-api-key", &test_key)],
     )
     .await;
-    assert_eq!(status, StatusCode::OK, "webhook response: {wh1}");
-    assert_eq!(wh1["action"], "issued");
+    assert_eq!(status, StatusCode::OK, "checkout complete response: {wh1}");
     let license_key = wh1["licenseKey"].as_str().unwrap().to_string();
 
     let issued_max_seats: i32 =
@@ -216,17 +195,6 @@ async fn end_to_end_licensing_webhook_floating_airgap_and_portal() {
             .await
             .unwrap();
     assert_eq!(issued_max_seats, 5);
-
-    let (status, wh2) = json_req_with_headers(
-        &app,
-        "POST",
-        &format!("/v1/webhooks/mayar/{test_app_id}"),
-        Some(webhook_body),
-        &[("x-tertaut-signature", &sig_hex)],
-    )
-    .await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(wh2["deduplicated"], true);
 
     // 5. Activate license & verify Ed25519 lease offline in Rust core
     let hwid = "hwid_integration_001";
@@ -572,6 +540,7 @@ async fn end_to_end_licensing_webhook_floating_airgap_and_portal() {
     // 11. Reseller self-serve issue via x-tertaut-reseller-key & commission_bps
     let reseller_id = format!("rsl_int_{}", &Uuid::new_v4().simple().to_string()[..8]);
     let reseller_raw_key = format!("rsl_key_int_{}", Uuid::new_v4().simple());
+    use sha2::{Digest, Sha256};
     let reseller_key_hash = hex::encode(Sha256::digest(reseller_raw_key.as_bytes()));
     sqlx::query(
         "INSERT INTO reseller_orgs (id, parent_builder_id, name, contact_email, tier_level, allocated_seats, api_key_hash, commission_bps) VALUES ($1, $2, 'Partner Int', 'partner@example.com', 1, 10, $3, 2500)",
@@ -679,10 +648,6 @@ async fn end_to_end_licensing_webhook_floating_airgap_and_portal() {
         .await;
     let _ = sqlx::query("DELETE FROM builders WHERE id = $1")
         .bind(test_builder_id)
-        .execute(&db)
-        .await;
-    let _ = sqlx::query("DELETE FROM billing_webhook_events WHERE external_event_id = $1")
-        .bind(&ext_evt)
         .execute(&db)
         .await;
 }

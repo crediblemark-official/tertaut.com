@@ -397,6 +397,11 @@ async fn checkout_live_vs_test_mode_enforcement() {
     .await;
     assert_eq!(st, StatusCode::OK);
     let app_id = prod_res["id"].as_str().unwrap().to_string();
+    sqlx::query("UPDATE projects SET use_managed_payment = TRUE WHERE id = $1")
+        .bind(&app_id)
+        .execute(&db)
+        .await
+        .unwrap();
 
     // 1. Live product + live server: anonymous viewer cannot trigger testMode
     let (st, meta_anon, _) = json_req(

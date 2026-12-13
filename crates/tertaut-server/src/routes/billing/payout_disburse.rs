@@ -11,8 +11,9 @@ use uuid::Uuid;
 use crate::{
     error::AppError,
     services::{
-        audit::record_audit_log, billing_connectors::constant_time_eq,
-        tier_guard::check_builder_payout_allowed,
+        audit::record_audit_log,
+        billing_connectors::constant_time_eq,
+        tier_guard::{check_builder_payout_allowed, load_platform_settings},
     },
     state::AppState,
 };
@@ -189,13 +190,28 @@ pub async fn execute_payout_disbursement(
             }
         };
 
+        let settings = load_platform_settings(&state.db).await.unwrap_or_default();
+        let disb_fee = settings.xendit_fee_schedule.disbursement_fee_idr.max(0);
+        let disburse_amount = amount_cents - disb_fee;
+        if disburse_amount <= 0 {
+            let _ = sqlx::query(
+                "UPDATE payout_requests SET status = 'PENDING', updated_at = NOW() WHERE id = $1",
+            )
+            .bind(payout_id)
+            .execute(&state.db)
+            .await;
+            return Err(AppError::BadRequest(format!(
+                "nominal payout harus lebih besar dari biaya transfer Xendit Rp {disb_fee}"
+            )));
+        }
+
         let resp = match state
             .http
             .post("https://api.xendit.co/disbursements")
             .basic_auth(xendit_key, Some(""))
             .json(&json!({
                 "external_id": payout_id.to_string(),
-                "amount": amount_cents,
+                "amount": disburse_amount,
                 "bank_code": bank_code,
                 "account_holder_name": holder,
                 "account_number": acct,

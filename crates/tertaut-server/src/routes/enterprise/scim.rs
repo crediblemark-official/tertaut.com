@@ -1,6 +1,6 @@
 use axum::{
     Json,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::HeaderMap,
 };
 use better_auth::integrations::axum::{CurrentSession, OptionalSession};
@@ -206,12 +206,22 @@ pub async fn handle_scim_list_users(
     session: OptionalSession<AppAuthSchema>,
     State(state): State<AppState>,
     headers: HeaderMap,
+    Query(query): Query<ScimListQuery>,
 ) -> Result<Json<Value>, AppError> {
     let builder_id = resolve_scim_builder(&state.db, &session, &headers).await?;
+    let start_index = query.start_index.unwrap_or(1).max(1);
+    let count = query.count.unwrap_or(100).clamp(1, 100);
+    let total: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM scim_directory_users WHERE builder_id = $1")
+            .bind(builder_id)
+            .fetch_one(&state.db)
+            .await?;
     let rows = sqlx::query(
-        "SELECT id, user_name, display_name, active FROM scim_directory_users WHERE builder_id = $1 ORDER BY created_at DESC LIMIT 100",
+        "SELECT id, user_name, display_name, active FROM scim_directory_users WHERE builder_id = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3",
     )
     .bind(builder_id)
+    .bind(count as i64)
+    .bind((start_index - 1) as i64)
     .fetch_all(&state.db)
     .await?;
 
@@ -230,9 +240,18 @@ pub async fn handle_scim_list_users(
 
     Ok(Json(json!({
         "schemas": ["urn:ietf:params:scim:api:messages:2.0:ListResponse"],
-        "totalResults": resources.len(),
+        "totalResults": total,
+        "startIndex": start_index,
+        "itemsPerPage": resources.len(),
         "Resources": resources
     })))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScimListQuery {
+    start_index: Option<u32>,
+    count: Option<u32>,
 }
 
 #[derive(Deserialize)]
@@ -258,7 +277,7 @@ pub async fn handle_scim_create_user(
     let name = req.display_name.unwrap_or_else(|| email.clone());
     let active = req.active.unwrap_or(true);
 
-    sqlx::query(
+    let row = sqlx::query(
         r#"
         INSERT INTO scim_directory_users (id, builder_id, user_name, display_name, active)
         VALUES ($1, $2, $3, $4, $5)
@@ -266,6 +285,7 @@ pub async fn handle_scim_create_user(
         SET display_name = EXCLUDED.display_name,
             active = EXCLUDED.active,
             updated_at = NOW()
+        RETURNING id
         "#,
     )
     .bind(&id)
@@ -273,10 +293,11 @@ pub async fn handle_scim_create_user(
     .bind(&email)
     .bind(&name)
     .bind(active)
-    .execute(&state.db)
+    .fetch_one(&state.db)
     .await?;
+    let id: String = row.get("id");
 
-    let _ = sync_scim_user_to_auth(&state.db, &email, &name, active).await;
+    sync_scim_user_to_auth(&state.db, &email, &name, active).await?;
 
     Ok(Json(json!({
         "schemas": ["urn:ietf:params:scim:schemas:core:2.0:User"],
@@ -289,9 +310,17 @@ pub async fn handle_scim_create_user(
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct ScimUpdateUserReq {
-    display_name: Option<String>,
-    active: Option<bool>,
+pub struct ScimPatchReq {
+    schemas: Option<Vec<String>>,
+    operations: Vec<ScimPatchOperation>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScimPatchOperation {
+    op: String,
+    path: Option<String>,
+    value: Option<Value>,
 }
 
 pub async fn handle_scim_patch_user(
@@ -299,9 +328,74 @@ pub async fn handle_scim_patch_user(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(scim_user_id): Path<String>,
-    Json(req): Json<ScimUpdateUserReq>,
+    Json(req): Json<ScimPatchReq>,
 ) -> Result<Json<Value>, AppError> {
     let builder_id = resolve_scim_builder(&state.db, &session, &headers).await?;
+    if req.operations.is_empty()
+        || req.schemas.as_ref().is_some_and(|schemas| {
+            !schemas
+                .iter()
+                .any(|schema| schema == "urn:ietf:params:scim:api:messages:2.0:PatchOp")
+        })
+    {
+        return Err(AppError::BadRequest(
+            "SCIM PatchOp request tidak valid".into(),
+        ));
+    }
+    let mut display_name: Option<String> = None;
+    let mut active: Option<bool> = None;
+    for operation in req.operations {
+        let op = operation.op.to_ascii_lowercase();
+        if !matches!(op.as_str(), "add" | "replace" | "remove") {
+            return Err(AppError::BadRequest(
+                "SCIM PatchOp hanya mendukung add, replace, dan remove".into(),
+            ));
+        }
+        let value = operation.value.unwrap_or(Value::Null);
+        let mut apply = |key: &str, value: &Value| -> Result<(), AppError> {
+            match key.to_ascii_lowercase().as_str() {
+                "displayname" => {
+                    if op == "remove" {
+                        display_name = Some(String::new());
+                    } else if let Some(v) = value.as_str() {
+                        display_name = Some(v.to_string());
+                    } else {
+                        return Err(AppError::BadRequest(
+                            "nilai displayName SCIM harus berupa string".into(),
+                        ));
+                    }
+                }
+                "active" => {
+                    if op == "remove" {
+                        active = Some(false);
+                    } else if let Some(v) = value.as_bool() {
+                        active = Some(v);
+                    } else {
+                        return Err(AppError::BadRequest(
+                            "nilai active SCIM harus berupa boolean".into(),
+                        ));
+                    }
+                }
+                _ => {
+                    return Err(AppError::BadRequest(
+                        "atribut SCIM PatchOp tidak didukung".into(),
+                    ));
+                }
+            }
+            Ok(())
+        };
+        if let Some(path) = operation.path {
+            apply(path.trim(), &value)?;
+        } else if let Some(object) = value.as_object() {
+            for (key, value) in object {
+                apply(key, value)?;
+            }
+        } else {
+            return Err(AppError::BadRequest(
+                "SCIM PatchOp tanpa path memerlukan nilai object".into(),
+            ));
+        }
+    }
     let row = sqlx::query(
         r#"
         UPDATE scim_directory_users
@@ -314,8 +408,8 @@ pub async fn handle_scim_patch_user(
     )
     .bind(&scim_user_id)
     .bind(builder_id)
-    .bind(req.display_name.as_deref())
-    .bind(req.active)
+    .bind(display_name.as_deref())
+    .bind(active)
     .fetch_optional(&state.db)
     .await?
     .ok_or_else(|| AppError::NotFound("SCIM user tidak ditemukan".into()))?;
@@ -323,7 +417,7 @@ pub async fn handle_scim_patch_user(
     let user_name: String = row.get("user_name");
     let display_name: String = row.get("display_name");
     let is_active: bool = row.get("active");
-    let _ = sync_scim_user_to_auth(&state.db, &user_name, &display_name, is_active).await;
+    sync_scim_user_to_auth(&state.db, &user_name, &display_name, is_active).await?;
 
     Ok(Json(json!({
         "schemas": ["urn:ietf:params:scim:schemas:core:2.0:User"],
@@ -351,6 +445,6 @@ pub async fn handle_scim_delete_user(
     let Some(deleted_email) = email else {
         return Err(AppError::NotFound("SCIM user tidak ditemukan".into()));
     };
-    let _ = sync_scim_user_to_auth(&state.db, &deleted_email, &deleted_email, false).await;
+    sync_scim_user_to_auth(&state.db, &deleted_email, &deleted_email, false).await?;
     Ok(Json(json!({ "deleted": true, "id": scim_user_id })))
 }

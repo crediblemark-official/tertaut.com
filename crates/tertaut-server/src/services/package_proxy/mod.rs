@@ -1,7 +1,7 @@
 pub mod ssrf;
 
 use axum::{
-    body::Body,
+    body::{Body, Bytes},
     http::{HeaderMap, HeaderValue, Method, StatusCode},
     response::Response,
 };
@@ -146,29 +146,11 @@ pub async fn proxy_package_request(
         .await
         .map_err(|e| AppError::Internal(anyhow::anyhow!("upstream proxy error: {e}")))?;
 
-    let content_len = upstream_resp.content_length().unwrap_or(0);
-    if content_len > MAX_PROXY_BODY_BYTES as u64 {
+    let content_len = upstream_resp.content_length();
+    if content_len.is_some_and(|len| len > MAX_PROXY_BODY_BYTES as u64) {
         return Err(AppError::BadRequest(
             "upstream artifact exceeds 512 MB limit".into(),
         ));
-    }
-
-    if let (Some(bid), true) = (owner_id, content_len > 0 && method != Method::HEAD) {
-        let month_key = chrono::Utc::now().format("%Y-%m").to_string();
-        let _ = sqlx::query(
-            r#"
-            INSERT INTO distribution_usage_monthly (builder_id, month_key, bytes_transferred, updated_at)
-            VALUES ($1, $2, $3, NOW())
-            ON CONFLICT (builder_id, month_key) DO UPDATE
-            SET bytes_transferred = distribution_usage_monthly.bytes_transferred + EXCLUDED.bytes_transferred,
-                updated_at = NOW()
-            "#,
-        )
-        .bind(bid)
-        .bind(&month_key)
-        .bind(content_len as i64)
-        .execute(db)
-        .await;
     }
 
     let status_code =
@@ -191,7 +173,33 @@ pub async fn proxy_package_request(
     let body = if method == Method::HEAD {
         Body::empty()
     } else {
-        Body::from_stream(upstream_resp.bytes_stream())
+        let stream = upstream_resp.bytes_stream();
+        let db = db.clone();
+        let owner_id = owner_id;
+        let month_key = chrono::Utc::now().format("%Y-%m").to_string();
+        let transferred = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
+        let stream = futures_util::StreamExt::then(stream, move |chunk| {
+            let db = db.clone();
+            let month_key = month_key.clone();
+            let transferred = transferred.clone();
+            async move {
+                let bytes = chunk.map_err(std::io::Error::other)?;
+                let total = transferred
+                    .fetch_add(bytes.len() as u64, std::sync::atomic::Ordering::Relaxed)
+                    .saturating_add(bytes.len() as u64);
+                if total > MAX_PROXY_BODY_BYTES as u64 {
+                    return Err(std::io::Error::other(
+                        "upstream artifact exceeds 512 MB limit",
+                    ));
+                }
+                if let Some(bid) = owner_id {
+                    let _ =
+                        record_distribution_bytes(&db, bid, &month_key, bytes.len() as i64).await;
+                }
+                Ok::<Bytes, std::io::Error>(bytes)
+            }
+        });
+        Body::from_stream(stream)
     };
 
     let mut resp = Response::new(body);
@@ -212,6 +220,29 @@ pub async fn proxy_package_request(
         }
     }
     Ok(resp)
+}
+
+async fn record_distribution_bytes(
+    db: &PgPool,
+    builder_id: uuid::Uuid,
+    month_key: &str,
+    bytes: i64,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        r#"
+        INSERT INTO distribution_usage_monthly (builder_id, month_key, bytes_transferred, updated_at)
+        VALUES ($1, $2, $3, NOW())
+        ON CONFLICT (builder_id, month_key) DO UPDATE
+        SET bytes_transferred = distribution_usage_monthly.bytes_transferred + EXCLUDED.bytes_transferred,
+            updated_at = NOW()
+        "#,
+    )
+    .bind(builder_id)
+    .bind(month_key)
+    .bind(bytes)
+    .execute(db)
+    .await?;
+    Ok(())
 }
 
 #[cfg(test)]

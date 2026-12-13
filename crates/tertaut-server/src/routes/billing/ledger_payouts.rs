@@ -85,29 +85,53 @@ pub async fn handle_get_payouts(
     let builder_id = access.builder_id;
     let user_id = builder_id.to_string();
 
-    let settled_cents: i64 = sqlx::query_scalar(
+    let settled_licensing: i64 = sqlx::query_scalar(
         r#"
         SELECT COALESCE(SUM(ble.net_amount_cents), 0)::BIGINT
         FROM billing_ledger_entries ble
         JOIN projects p ON p.id = ble.app_id
-        WHERE p.builder_id = $1 AND ble.is_test = FALSE AND ble.created_at <= NOW() - INTERVAL '1 day'
+        WHERE p.builder_id = $1 AND ble.is_test = FALSE AND (ble.created_at <= NOW() - INTERVAL '1 day' OR ble.net_amount_cents < 0)
         "#,
     )
     .bind(builder_id)
     .fetch_one(&state.db)
     .await?;
 
-    let pending_cents: i64 = sqlx::query_scalar(
+    let settled_mp: i64 = sqlx::query_scalar(
         r#"
-        SELECT COALESCE(SUM(ble.net_amount_cents), 0)::BIGINT
-        FROM billing_ledger_entries ble
-        JOIN projects p ON p.id = ble.app_id
-        WHERE p.builder_id = $1 AND ble.is_test = FALSE AND ble.created_at > NOW() - INTERVAL '1 day'
+        SELECT COALESCE(SUM(net_amount_cents), 0)::BIGINT
+        FROM managed_payments
+        WHERE builder_id = $1 AND source_app_id IS NULL AND mode = 'live' AND status = 'PAID' AND held = FALSE AND paid_at <= NOW() - INTERVAL '1 day'
         "#,
     )
     .bind(builder_id)
     .fetch_one(&state.db)
     .await?;
+    let settled_cents = settled_licensing + settled_mp;
+
+    let pending_licensing: i64 = sqlx::query_scalar(
+        r#"
+        SELECT COALESCE(SUM(ble.net_amount_cents), 0)::BIGINT
+        FROM billing_ledger_entries ble
+        JOIN projects p ON p.id = ble.app_id
+        WHERE p.builder_id = $1 AND ble.is_test = FALSE AND ble.net_amount_cents > 0 AND ble.created_at > NOW() - INTERVAL '1 day'
+        "#,
+    )
+    .bind(builder_id)
+    .fetch_one(&state.db)
+    .await?;
+
+    let pending_mp: i64 = sqlx::query_scalar(
+        r#"
+        SELECT COALESCE(SUM(net_amount_cents), 0)::BIGINT
+        FROM managed_payments
+        WHERE builder_id = $1 AND source_app_id IS NULL AND mode = 'live' AND status = 'PAID' AND held = FALSE AND paid_at > NOW() - INTERVAL '1 day'
+        "#,
+    )
+    .bind(builder_id)
+    .fetch_one(&state.db)
+    .await?;
+    let pending_cents = pending_licensing + pending_mp;
 
     let withdrawn_cents: i64 = sqlx::query_scalar(
         "SELECT COALESCE(SUM(amount_cents), 0)::BIGINT FROM payout_requests WHERE user_id = $1 AND status IN ('PENDING', 'PROCESSING', 'PAID')",
@@ -205,17 +229,29 @@ pub async fn handle_request_payout(
         .execute(&mut *tx)
         .await?;
 
-    let settled_cents: i64 = sqlx::query_scalar(
+    let settled_licensing: i64 = sqlx::query_scalar(
         r#"
         SELECT COALESCE(SUM(ble.net_amount_cents), 0)::BIGINT
         FROM billing_ledger_entries ble
         JOIN projects p ON p.id = ble.app_id
-        WHERE p.builder_id = $1 AND ble.is_test = FALSE AND ble.created_at <= NOW() - INTERVAL '1 day'
+        WHERE p.builder_id = $1 AND ble.is_test = FALSE AND (ble.created_at <= NOW() - INTERVAL '1 day' OR ble.net_amount_cents < 0)
         "#,
     )
     .bind(builder_id)
     .fetch_one(&mut *tx)
     .await?;
+
+    let settled_mp: i64 = sqlx::query_scalar(
+        r#"
+        SELECT COALESCE(SUM(net_amount_cents), 0)::BIGINT
+        FROM managed_payments
+        WHERE builder_id = $1 AND source_app_id IS NULL AND mode = 'live' AND status = 'PAID' AND held = FALSE AND paid_at <= NOW() - INTERVAL '1 day'
+        "#,
+    )
+    .bind(builder_id)
+    .fetch_one(&mut *tx)
+    .await?;
+    let settled_cents = settled_licensing + settled_mp;
 
     let withdrawn_cents: i64 = sqlx::query_scalar(
         "SELECT COALESCE(SUM(amount_cents), 0)::BIGINT FROM payout_requests WHERE user_id = $1 AND status IN ('PENDING', 'PROCESSING', 'PAID')",

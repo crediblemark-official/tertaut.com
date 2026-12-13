@@ -33,26 +33,26 @@ fn starter_tier_and_3_axis_limits() {
 
 #[test]
 fn mor_fee_breakdown_splits_psp_and_platform_margin() {
-    // 100,000 IDR on Free (3% = 3,000) + PSP (~0.7% = 700 -> floor 2,500)
+    // 100,000 IDR on Free (3% = 3,000) + PSP (1.5% = 1,500 -> floor 5,000)
     let (psp_free, plat_free, tot_free) =
         compute_mor_fee_breakdown(100_000, "IDR", PlanTier::Free.mor_platform_fee_bps());
-    assert_eq!(psp_free, 2_500);
+    assert_eq!(psp_free, 5_000);
     assert_eq!(plat_free, 3_000);
-    assert_eq!(tot_free, 5_500);
+    assert_eq!(tot_free, 8_000);
 
     // 100,000 IDR on Starter (1.5% = 1,500)
     let (psp_starter, plat_starter, tot_starter) =
         compute_mor_fee_breakdown(100_000, "IDR", PlanTier::Starter.mor_platform_fee_bps());
-    assert_eq!(psp_starter, 2_500);
+    assert_eq!(psp_starter, 5_000);
     assert_eq!(plat_starter, 1_500);
-    assert_eq!(tot_starter, 4_000);
+    assert_eq!(tot_starter, 6_500);
 
     // 100,000 IDR on IndiePro (0% platform fee)
     let (psp_pro, plat_pro, tot_pro) =
         compute_mor_fee_breakdown(100_000, "IDR", PlanTier::IndiePro.mor_platform_fee_bps());
-    assert_eq!(psp_pro, 2_500);
+    assert_eq!(psp_pro, 5_000);
     assert_eq!(plat_pro, 0);
-    assert_eq!(tot_pro, 2_500);
+    assert_eq!(tot_pro, 5_000);
 }
 
 #[tokio::test]
