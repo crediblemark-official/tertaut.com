@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import { apiJson, extractApiError } from "../../lib/api";
 import AppIcon from "../AppIcon.vue";
 import AppButton from "../common/AppButton.vue";
+import KpiStatCard from "../common/KpiStatCard.vue";
 import PlanCatalogSection from "./pricing/PlanCatalogSection.vue";
 
 const props = defineProps<{
@@ -46,40 +47,31 @@ onMounted(loadAll);
 <template>
   <section class="divide-y-2 divide-slate-950 bg-slate-100/60">
     <!-- 4-Card Bento KPI Grid -->
-    <div class="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 lg:grid-cols-4 lg:p-6">
-      <div class="border-2 border-slate-950 bg-surface p-4 wa-cta-offset">
-        <div class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
-          Paket Harga Aktif (SKU)
-        </div>
-        <div class="mt-2 font-mono text-2xl font-extrabold tabular-nums text-slate-950 sm:text-3xl">
-          {{ prices.length }}
-        </div>
-        <div class="mt-1.5 font-mono text-[11px] text-slate-600">Katalog harga produk</div>
-      </div>
-
-      <div class="border-2 border-slate-950 bg-surface p-4 wa-cta-offset">
-        <div class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
-          Cakupan Mata Uang
-        </div>
-        <div class="mt-2 font-mono text-2xl font-extrabold tabular-nums text-slate-950 sm:text-3xl">
-          {{ idrCount }} IDR · {{ usdCount }} USD
-        </div>
-        <div class="mt-1.5 font-mono text-[11px] text-slate-600">Dual-currency siap jual</div>
-      </div>
-
-      <div class="border-2 border-slate-950 bg-surface p-4 wa-cta-offset">
-        <div class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
-          Model Penagihan
-        </div>
-        <div class="mt-2 font-mono text-2xl font-extrabold tabular-nums text-slate-950 sm:text-3xl">
-          {{ recurringCount }} / {{ Math.max(0, prices.length - recurringCount) }}
-        </div>
-        <div class="mt-1.5 font-mono text-[11px] text-slate-600">Langganan / Sekali bayar</div>
-      </div>
+    <div
+      class="flex snap-x snap-mandatory scroll-pl-4 gap-3.5 overflow-x-auto bg-slate-100/80 p-4 sm:grid sm:grid-cols-2 sm:overflow-visible lg:grid-cols-4 lg:p-6"
+    >
+      <KpiStatCard
+        label="Paket Harga Aktif (SKU)"
+        :value="prices.length"
+        hint="Katalog harga produk"
+        snapMobile
+      />
+      <KpiStatCard
+        label="Cakupan Mata Uang"
+        :value="`${idrCount} IDR · ${usdCount} USD`"
+        hint="Dual-currency siap jual"
+        snapMobile
+      />
+      <KpiStatCard
+        label="Model Penagihan"
+        :value="`${recurringCount} / ${Math.max(0, prices.length - recurringCount)}`"
+        hint="Langganan / Sekali bayar"
+        snapMobile
+      />
 
       <div
         v-if="checkoutSource === 'managed_payment'"
-        class="flex flex-col justify-between gap-2 border-2 border-slate-950 bg-amber-300 p-4 wa-cta-offset"
+        class="flex min-h-[124px] min-w-[78%] shrink-0 snap-start flex-col justify-between gap-2 border-2 border-slate-950 bg-amber-300 p-4 wa-cta-offset sm:min-w-0"
       >
         <div>
           <div class="flex items-center justify-between gap-2">
@@ -107,7 +99,7 @@ onMounted(loadAll);
 
       <div
         v-else
-        class="flex flex-col justify-between gap-3 border-2 border-dashed border-slate-400 bg-surface p-4"
+        class="flex min-h-[124px] min-w-[78%] shrink-0 snap-start flex-col justify-between gap-3 border-2 border-dashed border-slate-400 bg-surface p-4 sm:min-w-0"
       >
         <div>
           <div class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-700">

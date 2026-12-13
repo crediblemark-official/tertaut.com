@@ -4,6 +4,7 @@ import { useI18n } from "../../../composables/useI18n";
 import { formatCurrency, formatTableDate } from "../../../lib/api";
 import AppBadge from "../../common/AppBadge.vue";
 import AppButton from "../../common/AppButton.vue";
+import KpiStatCard from "../../common/KpiStatCard.vue";
 import RequestPayoutSheet from "./RequestPayoutSheet.vue";
 
 const { t } = useI18n();
@@ -22,58 +23,35 @@ const emit = defineEmits<{
 
 <template>
   <section class="divide-y-2 divide-slate-950 bg-slate-100/60">
-    <!-- 3-Card Neo-Brutalist KPI Grid -->
+    <!-- 4-Card Neo-Brutalist KPI Grid -->
     <div
-      class="flex snap-x snap-mandatory scroll-pl-4 gap-3.5 overflow-x-auto p-4 sm:grid sm:grid-cols-2 sm:overflow-visible lg:grid-cols-4 lg:p-6"
+      class="flex snap-x snap-mandatory scroll-pl-4 gap-3.5 overflow-x-auto bg-slate-100/80 p-4 sm:grid sm:grid-cols-2 sm:overflow-visible lg:grid-cols-4 lg:p-6"
     >
-      <div
-        class="min-w-[78%] shrink-0 snap-start border-2 border-slate-950 bg-amber-300 p-4 wa-cta-offset sm:min-w-0"
-      >
-        <div class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-950">
-          {{ t("payout.availableSaldo") }}
-        </div>
-        <div class="mt-2 font-mono text-2xl font-extrabold tabular-nums text-slate-950 sm:text-3xl">
-          {{ formatCurrency(props.payoutSummary?.availableCents ?? 0, "IDR") }}
-        </div>
-        <div class="mt-1.5 font-mono text-[11px] font-bold text-slate-900">
-          {{ t("payout.readySub") }}
-        </div>
-      </div>
-      <div
-        class="min-w-[78%] shrink-0 snap-start border-2 border-slate-950 bg-surface p-4 wa-cta-offset sm:min-w-0"
-      >
-        <div class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
-          {{ t("payout.heldSaldo") }} (24h)
-        </div>
-        <div class="mt-2 font-mono text-2xl font-extrabold tabular-nums text-slate-950 sm:text-3xl">
-          {{ formatCurrency(props.payoutSummary?.pendingSettlementCents ?? 0, "IDR") }}
-        </div>
-        <div class="mt-1.5 font-mono text-[11px] text-slate-600">{{ t("payout.clearingSub") }}</div>
-      </div>
-      <div
-        class="min-w-[78%] shrink-0 snap-start border-2 border-slate-950 bg-surface p-4 wa-cta-offset sm:min-w-0"
-      >
-        <div class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
-          Total Dicairkan
-        </div>
-        <div class="mt-2 font-mono text-2xl font-extrabold tabular-nums text-slate-950 sm:text-3xl">
-          {{ formatCurrency(props.payoutSummary?.withdrawnCents ?? 0, "IDR") }}
-        </div>
-        <div class="mt-1.5 font-mono text-[11px] text-slate-600">Akumulasi payout</div>
-      </div>
-      <div
-        class="min-w-[78%] shrink-0 snap-start border-2 border-slate-950 bg-surface p-4 wa-cta-offset sm:min-w-0"
-      >
-        <div class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
-          Entri Ledger
-        </div>
-        <div class="mt-2 font-mono text-2xl font-extrabold tabular-nums text-slate-950 sm:text-3xl">
-          {{ (ledgerEntries || []).length }}
-        </div>
-        <div class="mt-1.5 font-mono text-[11px] text-slate-600">
-          {{ (props.payoutSummary?.payouts || []).length }} pengajuan payout
-        </div>
-      </div>
+      <KpiStatCard
+        :label="t('payout.availableSaldo')"
+        :value="formatCurrency(props.payoutSummary?.availableCents ?? 0, 'IDR')"
+        :hint="t('payout.readySub')"
+        highlight
+        snapMobile
+      />
+      <KpiStatCard
+        :label="`${t('payout.heldSaldo')} (24h)`"
+        :value="formatCurrency(props.payoutSummary?.pendingSettlementCents ?? 0, 'IDR')"
+        :hint="t('payout.clearingSub')"
+        snapMobile
+      />
+      <KpiStatCard
+        label="Total Dicairkan"
+        :value="formatCurrency(props.payoutSummary?.withdrawnCents ?? 0, 'IDR')"
+        hint="Akumulasi payout"
+        snapMobile
+      />
+      <KpiStatCard
+        label="Entri Ledger"
+        :value="(ledgerEntries || []).length"
+        :hint="`${(props.payoutSummary?.payouts || []).length} pengajuan payout`"
+        snapMobile
+      />
     </div>
 
     <!-- Full-Width Toolbar + Tables -->

@@ -2,6 +2,7 @@
 import { onMounted, ref, watch } from "vue";
 import { apiJson, extractApiError, formatCurrency, formatTableDate } from "../../lib/api";
 import AppBadge from "../common/AppBadge.vue";
+import KpiStatCard from "../common/KpiStatCard.vue";
 
 const props = defineProps<{
   appId: string;
@@ -41,48 +42,33 @@ onMounted(loadTransactions);
 <template>
   <section class="divide-y-2 divide-slate-950 bg-slate-100/60">
     <div
-      class="flex snap-x snap-mandatory scroll-pl-4 gap-3.5 overflow-x-auto p-4 sm:grid sm:grid-cols-2 sm:overflow-visible lg:grid-cols-4 lg:p-6"
+      class="flex snap-x snap-mandatory scroll-pl-4 gap-3.5 overflow-x-auto bg-slate-100/80 p-4 sm:grid sm:grid-cols-2 sm:overflow-visible lg:grid-cols-4 lg:p-6"
     >
-      <div
-        class="min-w-[76%] shrink-0 snap-start border-2 border-slate-950 bg-surface p-4 wa-cta-offset sm:min-w-0"
-      >
-        <div class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
-          Total Transaksi
-        </div>
-        <div class="mt-2 font-mono text-2xl font-extrabold tabular-nums text-slate-950">
-          {{ summary.count }}
-        </div>
-      </div>
-      <div
-        class="min-w-[76%] shrink-0 snap-start border-2 border-slate-950 bg-surface p-4 wa-cta-offset sm:min-w-0"
-      >
-        <div class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
-          Total GMV
-        </div>
-        <div class="mt-2 font-mono text-2xl font-extrabold tabular-nums text-slate-950">
-          {{ formatCurrency(summary.totalGrossCents, "IDR") }}
-        </div>
-      </div>
-      <div
-        class="min-w-[76%] shrink-0 snap-start border-2 border-slate-950 bg-surface p-4 wa-cta-offset sm:min-w-0"
-      >
-        <div class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
-          Total Fee
-        </div>
-        <div class="mt-2 font-mono text-2xl font-extrabold tabular-nums text-slate-950">
-          {{ formatCurrency(summary.totalFeeCents, "IDR") }}
-        </div>
-      </div>
-      <div
-        class="min-w-[76%] shrink-0 snap-start border-2 border-slate-950 bg-amber-300 p-4 wa-cta-offset sm:min-w-0"
-      >
-        <div class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-950">
-          Pendapatan Bersih
-        </div>
-        <div class="mt-2 font-mono text-2xl font-extrabold tabular-nums text-slate-950">
-          {{ formatCurrency(summary.totalNetCents, "IDR") }}
-        </div>
-      </div>
+      <KpiStatCard
+        label="Total Transaksi"
+        :value="summary.count"
+        hint="Order tercatat"
+        snapMobile
+      />
+      <KpiStatCard
+        label="Total GMV"
+        :value="formatCurrency(summary.totalGrossCents, 'IDR')"
+        hint="Nilai kotor transaksi"
+        snapMobile
+      />
+      <KpiStatCard
+        label="Total Fee"
+        :value="formatCurrency(summary.totalFeeCents, 'IDR')"
+        hint="Biaya gateway & platform"
+        snapMobile
+      />
+      <KpiStatCard
+        label="Pendapatan Bersih"
+        :value="formatCurrency(summary.totalNetCents, 'IDR')"
+        hint="Akumulasi bersih"
+        highlight
+        snapMobile
+      />
     </div>
 
     <div class="bg-surface">
