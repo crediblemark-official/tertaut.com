@@ -444,6 +444,18 @@
       "status": "stable"
     },
     {
+      "name": "ManagedPaymentTable",
+      "file": "web/src/app/components/dashboard/payments/ManagedPaymentTable.vue",
+      "kind": "data",
+      "status": "stable"
+    },
+    {
+      "name": "ManagedPaymentWebhookTab",
+      "file": "web/src/app/components/dashboard/payments/ManagedPaymentWebhookTab.vue",
+      "kind": "domain",
+      "status": "stable"
+    },
+    {
       "name": "ManagedPaymentKpiRail",
       "file": "web/src/app/components/dashboard/payments/ManagedPaymentKpiRail.vue",
       "kind": "data",

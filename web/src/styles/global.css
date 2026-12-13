@@ -127,7 +127,9 @@ pre {
 
 .wa-fade-enter-active,
 .wa-fade-leave-active {
-  transition: opacity 140ms ease, transform 140ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition:
+    opacity 140ms ease,
+    transform 140ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 .wa-fade-enter-from {
   opacity: 0;
@@ -139,10 +141,14 @@ pre {
 }
 
 .wa-toast-enter-active {
-  transition: opacity 180ms ease, transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition:
+    opacity 180ms ease,
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 .wa-toast-leave-active {
-  transition: opacity 130ms ease, transform 130ms ease;
+  transition:
+    opacity 130ms ease,
+    transform 130ms ease;
 }
 .wa-toast-enter-from,
 .wa-toast-leave-to {
@@ -156,7 +162,9 @@ pre {
 }
 .wa-modal-enter-active .wa-modal-panel,
 .wa-modal-leave-active .wa-modal-panel {
-  transition: opacity 180ms ease, transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition:
+    opacity 180ms ease,
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 .wa-modal-enter-from,
 .wa-modal-leave-to {

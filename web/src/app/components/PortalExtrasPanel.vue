@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { formatCurrency } from "../lib/api";
+import { onMounted, ref } from "vue";
+import { apiJson, formatCurrency } from "../lib/api";
 import AppBadge from "./common/AppBadge.vue";
 import AppButton from "./common/AppButton.vue";
 
@@ -27,10 +28,23 @@ export interface PortalRelease {
   createdAt: string;
 }
 
-defineProps<{
-  invoices: PortalInvoice[];
-  releases: PortalRelease[];
+const props = defineProps<{
+  sessionToken: string;
 }>();
+
+const invoices = ref<PortalInvoice[]>([]);
+const releases = ref<PortalRelease[]>([]);
+
+onMounted(async () => {
+  if (!props.sessionToken) return;
+  const headers = { Authorization: `Bearer ${props.sessionToken}` };
+  const [invRes, relRes] = await Promise.all([
+    apiJson<any>("/v1/portal/invoices", { headers }).catch(() => ({ invoices: [] })),
+    apiJson<any>("/v1/portal/releases", { headers }).catch(() => ({ releases: [] })),
+  ]);
+  invoices.value = invRes.invoices || [];
+  releases.value = relRes.releases || [];
+});
 
 function safeUrl(raw: string): string | null {
   try {

@@ -1,6 +1,6 @@
 import { computed, onMounted, ref } from "vue";
 import type { AdminTab } from "../lib/dashboardNav";
-import { DEFAULT_XENDIT_FEE_SCHEDULE } from "../lib/xenditFeeTypes";
+import { DEFAULT_XENDIT_FEE_SCHEDULE, INITIAL_ADMIN_OVERVIEW } from "../lib/xenditFeeTypes";
 import { apiJson } from "../lib/api";
 import { authClient } from "../lib/auth";
 import { useAdminActions } from "./useAdminActions";
@@ -19,17 +19,7 @@ export function useAdminPanel() {
   const disburseTarget = ref<any | null>(null);
   const toast = ref<{ message: string; variant: "success" | "error" } | null>(null);
 
-  const overview = ref({
-    buildersCount: 0,
-    productsCount: 0,
-    activeLicensesCount: 0,
-    pendingPayoutsCount: 0,
-    pendingPayoutsCents: 0,
-    totalGrossCents: 0,
-    totalPlatformFeeCents: 0,
-    sandboxMode: false,
-    auditLogs: [] as any[],
-  });
+  const overview = ref({ ...INITIAL_ADMIN_OVERVIEW, auditLogs: [] as any[] });
   const payouts = ref<any[]>([]);
   const builders = ref<any[]>([]);
   const transactions = ref<any[]>([]);

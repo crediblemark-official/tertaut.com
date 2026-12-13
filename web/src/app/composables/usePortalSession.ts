@@ -15,22 +15,7 @@ export function usePortalSession() {
   const message = ref("");
   const error = ref("");
   const licenses = ref<LicenseItem[]>([]);
-  const invoices = ref<any[]>([]);
-  const releases = ref<any[]>([]);
   const brandName = ref<string | null>(null);
-
-  async function loadExtras(tok: string) {
-    try {
-      const [invRes, relRes] = await Promise.all([
-        apiJson<any>("/v1/portal/invoices", { headers: { Authorization: `Bearer ${tok}` } }),
-        apiJson<any>("/v1/portal/releases", { headers: { Authorization: `Bearer ${tok}` } }),
-      ]);
-      invoices.value = invRes.invoices || [];
-      releases.value = relRes.releases || [];
-    } catch {
-      // non-fatal for portal extras
-    }
-  }
   const confirmUnlinkId = ref<string | null>(null);
   const copiedKeyId = ref<string | null>(null);
 
@@ -43,7 +28,6 @@ export function usePortalSession() {
       email.value = data.email || email.value;
       licenses.value = data.licenses || [];
       step.value = "portal";
-      void loadExtras(tok);
     } catch {
       sessionStorage.removeItem(PORTAL_TOKEN_KEY);
       sessionStorage.removeItem(PORTAL_EMAIL_KEY);
@@ -70,7 +54,6 @@ export function usePortalSession() {
       if (sessionToken.value) {
         sessionStorage.setItem(PORTAL_TOKEN_KEY, sessionToken.value);
         sessionStorage.setItem(PORTAL_EMAIL_KEY, email.value);
-        void loadExtras(sessionToken.value);
       }
       if (window.location.search.includes("token=")) {
         window.history.replaceState({}, "", "/portal/");
@@ -85,13 +68,8 @@ export function usePortalSession() {
 
   onMounted(async () => {
     try {
-      const res = await fetch("/v1/portal/branding");
-      if (res.ok) {
-        const data = await res.json();
-        if (data.customDomain && data.productName) {
-          brandName.value = data.productName;
-        }
-      }
+      const data = await apiJson<any>("/v1/portal/branding");
+      if (data.customDomain && data.productName) brandName.value = data.productName;
     } catch {
       // ignore branding fallback
     }
@@ -181,8 +159,6 @@ export function usePortalSession() {
     sessionStorage.removeItem(PORTAL_EMAIL_KEY);
     sessionToken.value = "";
     licenses.value = [];
-    invoices.value = [];
-    releases.value = [];
     token.value = "";
     message.value = "";
     error.value = "";
@@ -192,13 +168,12 @@ export function usePortalSession() {
   return {
     email,
     token,
+    sessionToken,
     step,
     loading,
     message,
     error,
     licenses,
-    invoices,
-    releases,
     brandName,
     confirmUnlinkId,
     copiedKeyId,

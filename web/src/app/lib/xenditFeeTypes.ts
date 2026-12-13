@@ -41,3 +41,15 @@ export const DEFAULT_XENDIT_FEE_SCHEDULE: XenditFeeSchedule = {
   },
   disbursementFeeIdr: 2775,
 };
+
+export const INITIAL_ADMIN_OVERVIEW = {
+  buildersCount: 0,
+  productsCount: 0,
+  activeLicensesCount: 0,
+  pendingPayoutsCount: 0,
+  pendingPayoutsCents: 0,
+  totalGrossCents: 0,
+  totalPlatformFeeCents: 0,
+  sandboxMode: false,
+  auditLogs: [] as any[],
+};

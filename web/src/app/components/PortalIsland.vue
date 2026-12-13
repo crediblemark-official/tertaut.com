@@ -9,13 +9,12 @@ import { usePortalSession } from "../composables/usePortalSession";
 const {
   email,
   token,
+  sessionToken,
   step,
   loading,
   message,
   error,
   licenses,
-  invoices,
-  releases,
   brandName,
   confirmUnlinkId,
   copiedKeyId,
@@ -204,7 +203,7 @@ function statusTone(status: string): "success" | "danger" | "warning" {
         </div>
       </div>
 
-      <PortalExtrasPanel v-if="step === 'portal'" :invoices="invoices" :releases="releases" />
+      <PortalExtrasPanel v-if="step === 'portal'" :sessionToken="sessionToken" />
     </div>
   </section>
 </template>
