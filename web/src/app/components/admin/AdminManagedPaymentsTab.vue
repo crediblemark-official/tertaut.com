@@ -172,6 +172,7 @@ onMounted(load);
             <th class="px-4 lg:px-6">{{ t("admin.mpColPayment") }}</th>
             <th class="px-4 lg:px-6">{{ t("admin.mpColAmount") }}</th>
             <th class="px-4 lg:px-6">{{ t("admin.mpColStatus") }}</th>
+            <th class="px-4 lg:px-6">{{ t("admin.mpColDate") }}</th>
             <th class="px-4 text-right lg:px-6">{{ t("admin.mpColAction") }}</th>
           </tr>
         </thead>
@@ -197,6 +198,16 @@ onMounted(load);
                 <AppBadge v-if="p.held" tone="danger">HELD</AppBadge>
               </div>
               <p v-if="p.heldReason" class="mt-0.5 text-[11px] text-rose-700">{{ p.heldReason }}</p>
+            </td>
+            <td class="px-4 font-mono text-[11px] whitespace-nowrap text-slate-600 lg:px-6">
+              {{
+                p.createdAt
+                  ? new Date(p.createdAt).toLocaleString("id-ID", {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    })
+                  : "-"
+              }}
             </td>
             <td class="px-4 text-right lg:px-6">
               <AppButton

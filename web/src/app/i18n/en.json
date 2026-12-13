@@ -252,6 +252,7 @@
     "mpColAmount": "Amount",
     "mpColStatus": "Mode / Status",
     "mpColAction": "Action",
+    "mpColDate": "Date",
     "xenditFee": {
       "title": "Xendit Channel Fee Schedule (IDR)",
       "hint": "Edit MDR (bps: 70 = 0.7%), fixed fee, processing fee, VAT (bps: 1100 = 11%), and minimum transaction amount.",
@@ -292,6 +293,7 @@
     "colAmount": "Amount",
     "colNet": "Net",
     "colStatus": "Status",
+    "colDate": "Date",
     "colAction": "Action",
     "copyLink": "Copy Link",
     "simPaid": "Sim Paid",

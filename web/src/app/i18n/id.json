@@ -252,6 +252,7 @@
     "mpColAmount": "Nominal",
     "mpColStatus": "Mode / Status",
     "mpColAction": "Aksi",
+    "mpColDate": "Tanggal",
     "xenditFee": {
       "title": "Skema Biaya Channel Xendit (IDR)",
       "hint": "Edit MDR (bps: 70 = 0.7%), biaya tetap, processing fee, PPN (bps: 1100 = 11%), dan batas minimal transaksi.",
@@ -292,6 +293,7 @@
     "colAmount": "Nominal",
     "colNet": "Net",
     "colStatus": "Status",
+    "colDate": "Tanggal",
     "colAction": "Aksi",
     "copyLink": "Salin Link",
     "simPaid": "Sim Paid",

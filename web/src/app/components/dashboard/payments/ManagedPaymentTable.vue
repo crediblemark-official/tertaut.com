@@ -22,6 +22,14 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+
+function formatDate(raw?: string | null): string {
+  if (!raw) return "-";
+  const d = new Date(raw);
+  return Number.isNaN(d.getTime())
+    ? "-"
+    : d.toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" });
+}
 </script>
 
 <template>
@@ -85,6 +93,7 @@ const { t } = useI18n();
             <th class="px-4 lg:px-6">{{ t("managedPayment.colAmount") }}</th>
             <th class="px-4 lg:px-6">{{ t("managedPayment.colNet") }}</th>
             <th class="px-4 lg:px-6">{{ t("managedPayment.colStatus") }}</th>
+            <th class="px-4 lg:px-6">{{ t("managedPayment.colDate") }}</th>
             <th class="px-4 text-right lg:px-6">{{ t("managedPayment.colAction") }}</th>
           </tr>
         </thead>
@@ -120,6 +129,9 @@ const { t } = useI18n();
               >
                 {{ p.status.toUpperCase() }}
               </AppBadge>
+            </td>
+            <td class="px-4 font-mono text-[11px] whitespace-nowrap text-slate-600 lg:px-6">
+              {{ formatDate(p.paidAt || p.createdAt) }}
             </td>
             <td class="px-4 text-right lg:px-6">
               <div class="inline-flex flex-wrap justify-end gap-1.5">
