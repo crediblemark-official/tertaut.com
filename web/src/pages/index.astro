@@ -5,16 +5,16 @@ import PublicLayout from "../layouts/PublicLayout.astro";
 <PublicLayout>
   <!-- Hero -->
   <section class="w-full border-b-2 border-slate-950 px-0 sm:px-6 lg:px-8">
-    <div class="wa-rail grid gap-10 px-4 py-14 sm:px-6 sm:py-20 lg:grid-cols-12 lg:items-center">
+    <div class="wa-rail grid gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-12 lg:items-center">
       <div class="min-w-0 lg:col-span-7">
         <p class="font-mono text-xs font-semibold uppercase tracking-widest text-amber-700">
-          Ed25519 Offline-First · Rust Core · Lokal &amp; Global
+          Ed25519 Offline-First · Rust Core · Managed Payment
         </p>
-        <h1 class="mt-4 text-3xl font-extrabold tracking-tight text-slate-950 sm:text-5xl sm:leading-[1.12]">
+        <h1 class="mt-4 text-3xl font-extrabold tracking-tight text-slate-950 sm:text-5xl sm:leading-[1.1]">
           Proteksi &amp; Monetisasi Software <span class="text-amber-600">Tanpa Jebakan Kuota API.</span>
         </h1>
         <p class="mt-5 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base">
-          Pasang dalam hitungan menit. Verifikasi lisensi secara offline dengan Ed25519 (&lt;1 ms), kunci perangkat lewat HWID, distribusikan paket berbayar via Package Proxy, dan buat Payment Link dengan verifikasi webhook HMAC.
+          Verifikasi lisensi secara offline dengan Ed25519 (&lt;1 ms), kunci perangkat lewat HWID, distribusikan paket berbayar via Package Proxy, dan buat Payment Link dengan verifikasi webhook HMAC.
         </p>
         <div class="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
           <a
@@ -51,6 +51,26 @@ let verified = client.verify_offline(&amp;lease, Some(hwid), None)?;</code></pre
         </div>
       </div>
     </div>
+
+    <!-- Hero Metric Rail -->
+    <div class="wa-rail grid grid-cols-2 divide-x-2 divide-y-2 divide-slate-950 border-t-2 border-slate-950 bg-surface sm:grid-cols-4 sm:divide-y-0">
+      <div class="px-4 py-4 sm:px-6">
+        <div class="font-mono text-lg font-extrabold text-slate-950 sm:text-xl">&lt;1 ms</div>
+        <div class="mt-0.5 text-xs text-slate-600">Verifikasi Ed25519 offline</div>
+      </div>
+      <div class="px-4 py-4 sm:px-6">
+        <div class="font-mono text-lg font-extrabold text-slate-950 sm:text-xl">250</div>
+        <div class="mt-0.5 text-xs text-slate-600">Aktivasi gratis di produksi</div>
+      </div>
+      <div class="px-4 py-4 sm:px-6">
+        <div class="font-mono text-lg font-extrabold text-slate-950 sm:text-xl">8 SDK</div>
+        <div class="mt-0.5 text-xs text-slate-600">Rust, TS, Python, JVM, Go, C++, .NET, Swift</div>
+      </div>
+      <div class="px-4 py-4 sm:px-6">
+        <div class="font-mono text-lg font-extrabold text-slate-950 sm:text-xl">IDR + MoR</div>
+        <div class="mt-0.5 text-xs text-slate-600">Payment Link + pencairan lokal</div>
+      </div>
+    </div>
   </section>
 
   <!-- Core Pillars (Hairline Grid) -->
@@ -80,12 +100,47 @@ let verified = client.verify_offline(&amp;lease, Some(hwid), None)?;</code></pre
     </div>
   </section>
 
+  <!-- Alur Kerja Produksi (3 Langkah) -->
+  <section class="w-full border-b-2 border-slate-950 bg-amber-50/40 px-0 sm:px-6 lg:px-8">
+    <div class="wa-rail px-4 py-12 sm:px-6 sm:py-14">
+      <p class="font-mono text-xs font-bold uppercase tracking-widest text-amber-700">
+        Alur Integrasi End-to-End
+      </p>
+      <h2 class="mt-2 text-2xl font-extrabold tracking-tight text-slate-950">
+        Dari Checkout hingga Verifikasi Perangkat
+      </h2>
+      <div class="mt-8 grid divide-y-2 divide-slate-950 border-2 border-slate-950 bg-surface md:grid-cols-3 md:divide-x-2 md:divide-y-0">
+        <div class="p-5">
+          <div class="font-mono text-xs font-extrabold text-amber-700">LANGKAH 01</div>
+          <h3 class="mt-2 text-sm font-extrabold text-slate-950">Terbitkan Payment Link atau Lisensi</h3>
+          <p class="mt-1.5 text-xs leading-relaxed text-slate-600">
+            Panggil <code class="font-mono text-slate-950">tertaut.payments.create()</code> atau terbitkan kunci lisensi dari dashboard untuk produk desktop, CLI, maupun SaaS.
+          </p>
+        </div>
+        <div class="p-5">
+          <div class="font-mono text-xs font-extrabold text-amber-700">LANGKAH 02</div>
+          <h3 class="mt-2 text-sm font-extrabold text-slate-950">Verifikasi HMAC &amp; Ed25519 Offline</h3>
+          <p class="mt-1.5 text-xs leading-relaxed text-slate-600">
+            Server Anda memverifikasi <code class="font-mono text-slate-950">x-tertaut-signature</code>, sedangkan aplikasi klien mengecek signed lease dalam &lt;1 ms tanpa internet.
+          </p>
+        </div>
+        <div class="p-5">
+          <div class="font-mono text-xs font-extrabold text-amber-700">LANGKAH 03</div>
+          <h3 class="mt-2 text-sm font-extrabold text-slate-950">Portal Mandiri &amp; Pencairan Dana</h3>
+          <p class="mt-1.5 text-xs leading-relaxed text-slate-600">
+            Pembeli mengunduh rilis, melihat struk, dan melepas HWID di <code class="font-mono text-slate-950">/portal</code>; developer menarik saldo ke bank lokal setelah kliring T+1.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- Multi-Ecosystem Quickstart -->
   <section class="w-full border-b-2 border-slate-950 px-0 sm:px-6 lg:px-8">
     <div class="wa-rail px-4 py-12 sm:px-6 sm:py-16">
       <div class="max-w-2xl">
         <p class="font-mono text-xs font-semibold uppercase tracking-widest text-amber-700">
-          10 Menit Pasang · Native SDK &amp; Package Proxy
+          Native SDK &amp; Package Proxy
         </p>
         <h2 class="mt-2 text-2xl font-extrabold tracking-tight text-slate-950">
           Untuk Aplikasi Desktop, AI Lokal, Server On-Premise, &amp; Registry Privat
@@ -94,7 +149,7 @@ let verified = client.verify_offline(&amp;lease, Some(hwid), None)?;</code></pre
       <div class="mt-8 grid gap-6 md:grid-cols-2">
         <div class="min-w-0 overflow-hidden rounded-none border-2 border-slate-950 bg-surface wa-cta-offset">
           <div class="border-b-2 border-slate-950 bg-slate-50 px-4 py-2.5 font-mono text-xs font-bold text-slate-950">
-            TypeScript / Node / Electron — @tertaut/sdk
+            TypeScript / Node / Bun — @tertaut/sdk
           </div>
           <pre class="overflow-x-auto bg-slate-950 p-4 font-mono text-xs leading-relaxed text-slate-200"><code>import &#123; verifyEd25519LeaseOffline &#125; from "@tertaut/sdk";
 
@@ -105,6 +160,16 @@ const res = await verifyEd25519LeaseOffline(lease, &#123;
 if (!res.valid) throw new Error(res.reason);</code></pre>
         </div>
         <div class="min-w-0 overflow-hidden rounded-none border-2 border-slate-950 bg-surface wa-cta-offset">
+          <div class="border-b-2 border-slate-950 bg-slate-50 px-4 py-2.5 font-mono text-xs font-bold text-slate-950">
+            Managed Payment + Webhook — @tertaut/sdk
+          </div>
+          <pre class="overflow-x-auto bg-slate-950 p-4 font-mono text-xs leading-relaxed text-slate-200"><code>import &#123; Tertaut &#125; from "@tertaut/sdk";
+
+const tertaut = new Tertaut(&#123; apiKey: "mp_test_...", baseUrl: "https://tertaut.com" &#125;);
+const link = await tertaut.payments.create(&#123; orderId: "ORD-01", amount: 50_000, paymentMethod: "qris" &#125;);
+const ok = await Tertaut.verifyWebhookSignature(rawBody, sigHeader, webhookSecret);</code></pre>
+        </div>
+        <div class="min-w-0 overflow-hidden rounded-none border-2 border-slate-950 bg-surface wa-cta-offset md:col-span-2">
           <div class="border-b-2 border-slate-950 bg-slate-50 px-4 py-2.5 font-mono text-xs font-bold text-slate-950">
             License-Gated Package Proxy — npm / Cargo / Docker
           </div>
@@ -117,7 +182,7 @@ if (!res.valid) throw new Error(res.reason);</code></pre>
   </section>
 
   <!-- 6 Sektor Target -->
-  <section class="w-full bg-surface px-0 sm:px-6 lg:px-8">
+  <section class="w-full border-b-2 border-slate-950 bg-surface px-0 sm:px-6 lg:px-8">
     <div class="wa-rail px-4 py-12 sm:px-6 sm:py-16">
       <p class="font-mono text-xs font-bold uppercase tracking-widest text-amber-700">
         6 Kategori Produk &amp; Industri
@@ -150,6 +215,32 @@ if (!res.valid) throw new Error(res.reason);</code></pre>
           <h3 class="text-sm font-bold text-slate-950">6. Android B2B/POS &amp; Embedded IoT</h3>
           <p class="mt-1.5 text-sm leading-relaxed text-slate-600">Aktivasi offline untuk kiosk/POS &amp; feature-on-demand pada perangkat keras ARM/Linux embedded.</p>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Closing CTA Band -->
+  <section class="w-full bg-slate-950 px-0 text-white sm:px-6 lg:px-8">
+    <div class="wa-rail flex flex-col justify-between gap-6 px-4 py-12 sm:px-6 sm:py-16 md:flex-row md:items-center md:border-x md:border-slate-800">
+      <div class="max-w-xl">
+        <p class="font-mono text-xs font-bold uppercase tracking-widest text-amber-400">Siap Dipakai di Produksi</p>
+        <h2 class="mt-2 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+          Mulai dengan 250 aktivasi gratis dan 1 GB Package Proxy.
+        </h2>
+      </div>
+      <div class="flex flex-col gap-3 sm:flex-row">
+        <a
+          href="/dashboard/"
+          class="inline-flex min-h-[44px] items-center justify-center border-2 border-amber-300 bg-amber-300 px-5 py-2.5 text-sm font-extrabold text-slate-950 transition hover:bg-amber-400"
+        >
+          Buka Dashboard
+        </a>
+        <a
+          href="/pricing/"
+          class="inline-flex min-h-[44px] items-center justify-center border-2 border-slate-700 bg-slate-900 px-5 py-2.5 text-sm font-bold text-white transition hover:border-slate-500"
+        >
+          Lihat Harga
+        </a>
       </div>
     </div>
   </section>
