@@ -5,16 +5,16 @@ import PublicLayout from "../layouts/PublicLayout.astro";
 <PublicLayout>
   <!-- Hero -->
   <section class="w-full border-b-2 border-slate-950 px-0 sm:px-6 lg:px-8">
-    <div class="wa-rail grid gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-12 lg:items-center">
-      <div class="min-w-0 lg:col-span-7">
+    <div class="wa-rail grid gap-8 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-12 lg:items-center lg:gap-10">
+      <div class="min-w-0 lg:col-span-6">
         <p class="font-mono text-xs font-semibold uppercase tracking-widest text-amber-700">
           2 Core Engine · Ed25519 Licensing &amp; Managed Payment
         </p>
         <h1 class="mt-4 text-3xl font-extrabold tracking-tight text-slate-950 sm:text-5xl sm:leading-[1.1]">
-          Lisensi Software &amp; Payment Link dalam <span class="text-amber-600">Satu Infrastruktur.</span>
+          Lisensi &amp; Payment Link dalam <span class="text-amber-600">Satu Infrastruktur.</span>
         </h1>
-        <p class="mt-5 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base">
-          Lindungi aplikasi dengan verifikasi Ed25519 offline (&lt;1 ms), HWID binding, dan Package Proxy — sekaligus terima pembayaran lewat Payment Link, webhook HMAC, dan pencairan bank lokal.
+        <p class="mt-5 max-w-xl text-sm leading-relaxed text-slate-600 sm:text-base">
+          Verifikasi lisensi offline Ed25519 (&lt;1 ms), HWID binding, dan Package Proxy, sekaligus terima pembayaran via Payment Link, webhook HMAC, dan pencairan bank lokal.
         </p>
         <div class="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
           <a
@@ -32,17 +32,17 @@ import PublicLayout from "../layouts/PublicLayout.astro";
         </div>
       </div>
 
-      <div class="min-w-0 lg:col-span-5">
+      <div class="min-w-0 lg:col-span-6">
         <div class="overflow-hidden rounded-none border-2 border-slate-950 bg-slate-950 wa-cta-offset">
           <div class="flex items-center justify-between border-b border-slate-800 px-4 py-2.5 text-xs text-slate-400">
-            <span class="font-mono">@tertaut/sdk — Licensing + Payment</span>
+            <span class="font-mono">@tertaut/sdk · Licensing + Payment</span>
             <span class="font-mono text-amber-400">2-in-1 SDK</span>
           </div>
           <pre class="overflow-x-auto p-4 font-mono text-xs leading-relaxed text-slate-200"><code>// 1. Verifikasi lisensi offline (&lt;1 ms)
-const lease = await verifyEd25519LeaseOffline(signedLease, &#123;
-  publicKeyB64: process.env.TERTAUT_PUBKEY!,
-  currentHwid: deviceHwid,
-&#125;);
+const lease = await verifyEd25519LeaseOffline(
+  signedLease,
+  &#123; publicKeyB64: PUBKEY, currentHwid: hwid &#125;,
+);
 
 // 2. Buat Payment Link (QRIS / VA / E-Wallet)
 const link = await tertaut.payments.create(&#123;
