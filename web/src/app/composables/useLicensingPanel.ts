@@ -18,11 +18,8 @@ export function useLicensingPanel(
   const selectedId = ref<string | null>(null);
   const revoking = ref(false);
   const inlineEmail = ref("");
-  const inlineType = ref("node_locked");
   const inlineSeats = ref(3);
   const inlineExpiryDays = ref<number | undefined>(undefined);
-  const inlineDomain = ref("");
-  const showAdvanced = ref(false);
   const issuing = ref(false);
   const activations = ref<any[]>([]);
   const loadingActivations = ref(false);
@@ -101,18 +98,15 @@ export function useLicensingPanel(
         body: JSON.stringify({
           appId: appId(),
           customerEmail: inlineEmail.value.trim(),
-          licenseType: inlineType.value,
           maxSeats: inlineSeats.value || 3,
           expiresInDays:
             inlineExpiryDays.value && inlineExpiryDays.value > 0
               ? inlineExpiryDays.value
               : undefined,
-          domainBinding: inlineDomain.value.trim() || undefined,
           mode: envMode(),
         }),
       });
       inlineEmail.value = "";
-      inlineDomain.value = "";
       selectedId.value = data.id;
       onToast(`Lisensi ${data.licenseKey} diterbitkan`);
       onRefresh();
@@ -180,11 +174,8 @@ export function useLicensingPanel(
     closeInspector,
     revoking,
     inlineEmail,
-    inlineType,
     inlineSeats,
     inlineExpiryDays,
-    inlineDomain,
-    showAdvanced,
     issuing,
     activations,
     loadingActivations,

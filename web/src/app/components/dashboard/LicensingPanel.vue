@@ -31,10 +31,8 @@ const {
   closeInspector,
   revoking,
   inlineEmail,
-  inlineType,
   inlineSeats,
   inlineExpiryDays,
-  inlineDomain,
   issuing,
   activations,
   loadingActivations,
@@ -209,16 +207,12 @@ const {
     <IssueLicenseSheet
       :open="Boolean(issueModalOpen)"
       :email="inlineEmail"
-      :licenseType="inlineType"
       :seats="inlineSeats"
       :expiryDays="inlineExpiryDays"
-      :domain="inlineDomain"
       :issuing="issuing"
       @update:email="(v) => (inlineEmail = v)"
-      @update:licenseType="(v) => (inlineType = v)"
       @update:seats="(v) => (inlineSeats = v)"
       @update:expiryDays="(v) => (inlineExpiryDays = v)"
-      @update:domain="(v) => (inlineDomain = v)"
       @close="emit('closeIssueModal')"
       @submit="
         async () => {
