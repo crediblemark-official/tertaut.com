@@ -43,7 +43,6 @@ const {
 <template>
   <div class="divide-y-2 divide-slate-950 bg-slate-100/60">
     <TelemetryStrip
-      :cols="3"
       :items="
         [
           {
@@ -70,6 +69,14 @@ const {
             value: String(totalUsedSeats),
             valueClass: 'text-emerald-700',
             sub: '// Diterbitkan ke klien akhir',
+          },
+          {
+            id: 'remaining',
+            idx: '04',
+            icon: 'shield',
+            label: 'Seat Tersisa',
+            value: String(Math.max(0, totalAllocatedSeats - totalUsedSeats)),
+            sub: '// Siap didelegasikan',
           },
         ] satisfies TelemetryCell[]
       "

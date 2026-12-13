@@ -36,7 +36,12 @@ const productNameById = computed<Record<string, string>>(() => {
 <template>
   <section class="divide-y-2 divide-slate-950 bg-slate-100/60">
     <!-- 4-Card Bento KPI Grid -->
-    <LicensingKpiRail :productsCount="products.length" :totalActive="totalActive" />
+    <LicensingKpiRail
+      :productsCount="products.length"
+      :totalActive="totalActive"
+      :totalLicenses="licenses.length"
+      :inactiveLicenses="licenses.length - totalActive"
+    />
 
     <!-- Asymmetric 8/4 Neo-Brutalist Workspace Grid -->
     <div class="grid grid-cols-1 gap-6 p-4 lg:grid-cols-12 lg:p-6">

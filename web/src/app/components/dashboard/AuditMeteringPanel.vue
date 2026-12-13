@@ -60,7 +60,7 @@ function formatTs(raw?: string) {
       </div>
       <div
         v-else
-        class="flex snap-x snap-mandatory overflow-x-auto divide-x-2 divide-slate-950 border-y-2 border-slate-950 sm:grid sm:grid-cols-3 sm:overflow-visible"
+        class="flex snap-x snap-mandatory overflow-x-auto divide-x-2 divide-slate-950 border-y-2 border-slate-950 sm:grid sm:grid-cols-2 lg:grid-cols-4 sm:overflow-visible"
       >
         <div
           v-for="m in meteringMetrics"

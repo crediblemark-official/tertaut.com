@@ -138,7 +138,7 @@ function signOut() {
       <div v-else>
         <!-- Horizontal Snap Rail on Mobile, Hairline Grid on Desktop -->
         <div
-          class="flex snap-x snap-mandatory overflow-x-auto divide-x-2 divide-slate-950 border-b-2 border-slate-950 sm:grid sm:grid-cols-3 sm:overflow-visible"
+          class="flex snap-x snap-mandatory overflow-x-auto divide-x-2 divide-slate-950 border-b-2 border-slate-950 sm:grid sm:grid-cols-2 lg:grid-cols-4 sm:overflow-visible"
         >
           <div class="min-w-[65%] shrink-0 snap-start px-4 py-4 sm:min-w-0 sm:px-6">
             <p class="font-mono text-[10px] font-bold uppercase text-slate-600">Mitra</p>
@@ -160,6 +160,13 @@ function signOut() {
               {{ (Number(reseller.commissionBps || 0) / 100).toFixed(1) }}%
             </p>
             <p class="font-mono text-xs text-amber-800">{{ reseller.commissionBps }} bps</p>
+          </div>
+          <div class="min-w-[65%] shrink-0 snap-start px-4 py-4 sm:min-w-0 sm:px-6">
+            <p class="font-mono text-[10px] font-bold uppercase text-slate-600">Entri Komisi</p>
+            <p class="mt-1 font-mono text-sm font-bold text-slate-950">
+              {{ (commissionLedger?.entries || []).length }}
+            </p>
+            <p class="text-xs text-slate-600">{{ products.length }} produk tersedia</p>
           </div>
         </div>
 

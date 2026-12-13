@@ -41,7 +41,7 @@ onMounted(loadTransactions);
 <template>
   <section class="divide-y-2 divide-slate-950 bg-slate-100/60">
     <div
-      class="flex snap-x snap-mandatory scroll-pl-4 gap-3.5 overflow-x-auto p-4 sm:grid sm:grid-cols-3 sm:overflow-visible lg:p-6"
+      class="flex snap-x snap-mandatory scroll-pl-4 gap-3.5 overflow-x-auto p-4 sm:grid sm:grid-cols-2 sm:overflow-visible lg:grid-cols-4 lg:p-6"
     >
       <div
         class="min-w-[76%] shrink-0 snap-start border-2 border-slate-950 bg-surface p-4 wa-cta-offset sm:min-w-0"
@@ -61,6 +61,16 @@ onMounted(loadTransactions);
         </div>
         <div class="mt-2 font-mono text-2xl font-extrabold tabular-nums text-slate-950">
           {{ formatCurrency(summary.totalGrossCents, "IDR") }}
+        </div>
+      </div>
+      <div
+        class="min-w-[76%] shrink-0 snap-start border-2 border-slate-950 bg-surface p-4 wa-cta-offset sm:min-w-0"
+      >
+        <div class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
+          Total Fee
+        </div>
+        <div class="mt-2 font-mono text-2xl font-extrabold tabular-nums text-slate-950">
+          {{ formatCurrency(summary.totalFeeCents, "IDR") }}
         </div>
       </div>
       <div
