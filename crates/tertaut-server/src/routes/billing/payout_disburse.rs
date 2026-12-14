@@ -205,16 +205,27 @@ pub async fn execute_payout_disbursement(
             )));
         }
 
+        let normalized_bank = bank_code.to_ascii_uppercase();
+        let channel_code = if normalized_bank.starts_with("ID_") {
+            normalized_bank
+        } else {
+            format!("ID_{normalized_bank}")
+        };
+
         let resp = match state
             .http
-            .post("https://api.xendit.co/disbursements")
+            .post("https://api.xendit.co/v2/payouts")
+            .header("Idempotency-key", payout_id.to_string())
             .basic_auth(xendit_key, Some(""))
             .json(&json!({
-                "external_id": payout_id.to_string(),
+                "reference_id": payout_id.to_string(),
+                "channel_code": channel_code,
+                "channel_properties": {
+                    "account_holder_name": holder,
+                    "account_number": acct,
+                },
                 "amount": disburse_amount,
-                "bank_code": bank_code,
-                "account_holder_name": holder,
-                "account_number": acct,
+                "currency": "IDR",
                 "description": req.description.as_deref().unwrap_or("Tertaut MoR Payout"),
             }))
             .send()
@@ -316,8 +327,10 @@ pub async fn sync_reseller_commission_for_payout(
 
 fn map_xendit_disbursement_status(raw: &str) -> Option<&'static str> {
     match raw.trim().to_ascii_uppercase().as_str() {
-        "COMPLETED" => Some("PAID"),
-        "FAILED" => Some("FAILED"),
+        "SUCCEEDED" | "COMPLETED" | "PAYOUT.SUCCEEDED" | "V3_PAYOUT.SUCCEEDED" => Some("PAID"),
+        "FAILED" | "CANCELLED" | "REVERSED" | "PAYOUT.FAILED" | "V3_PAYOUT.FAILED" => {
+            Some("FAILED")
+        }
         _ => None,
     }
 }
@@ -345,13 +358,21 @@ pub async fn handle_xendit_disbursement_webhook(
         return Err(AppError::Unauthorized("invalid x-callback-token".into()));
     }
 
-    let external_id = payload
-        .get("external_id")
+    let data = payload.get("data").unwrap_or(&payload);
+    let external_id = data
+        .get("reference_id")
+        .or_else(|| data.get("external_id"))
+        .or_else(|| payload.get("external_id"))
         .and_then(|v| v.as_str())
-        .ok_or_else(|| AppError::BadRequest("external_id wajib ada".into()))?;
+        .ok_or_else(|| AppError::BadRequest("reference_id/external_id wajib ada".into()))?;
     let payout_id = Uuid::parse_str(external_id)
-        .map_err(|_| AppError::BadRequest("external_id bukan UUID payout yang valid".into()))?;
-    let raw_status = payload.get("status").and_then(|v| v.as_str()).unwrap_or("");
+        .map_err(|_| AppError::BadRequest("reference_id bukan UUID payout yang valid".into()))?;
+    let raw_status = data
+        .get("status")
+        .or_else(|| payload.get("status"))
+        .or_else(|| payload.get("event"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
     let Some(new_status) = map_xendit_disbursement_status(raw_status) else {
         return Ok(Json(
             json!({ "ok": true, "ignored": true, "status": raw_status }),
@@ -418,10 +439,7 @@ pub async fn run_payout_reconciler(
         for row in rows {
             let payout_id: Uuid = row.get("id");
             let user_id: String = row.get("user_id");
-            let url = format!(
-                "https://api.xendit.co/disbursements?external_id={}",
-                payout_id
-            );
+            let url = format!("https://api.xendit.co/v2/payouts?reference_id={payout_id}");
             let Ok(resp) = http.get(&url).basic_auth(&secret, Some("")).send().await else {
                 continue;
             };
@@ -431,7 +449,12 @@ pub async fn run_payout_reconciler(
             let Ok(body) = resp.json::<Value>().await else {
                 continue;
             };
-            let item = body.as_array().and_then(|arr| arr.first()).unwrap_or(&body);
+            let item = body
+                .get("data")
+                .and_then(|v| v.as_array())
+                .and_then(|arr| arr.first())
+                .or_else(|| body.as_array().and_then(|arr| arr.first()))
+                .unwrap_or(&body);
             let raw_status = item.get("status").and_then(|v| v.as_str()).unwrap_or("");
             if let Some(new_status) = map_xendit_disbursement_status(raw_status) {
                 let res = sqlx::query(
