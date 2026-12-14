@@ -102,27 +102,34 @@ async function deleteProduct() {
 
       <AppInput id="gen-name" v-model="name" label="Nama Produk" required />
 
-      <div class="grid gap-3 sm:grid-cols-3">
-        <div class="space-y-1.5">
-          <label for="gen-type" class="block text-xs font-semibold text-slate-700"
-            >Tipe Produk</label
-          >
-          <select
-            id="gen-type"
-            v-model="appType"
-            class="min-h-[44px] w-full rounded-none border border-[1.5px] border-slate-950 bg-surface px-3 text-sm text-slate-950 focus:border-amber-600 focus:outline-none"
-          >
-            <option value="desktop_onprem">Desktop / Plugin / AI Lokal</option>
-            <option value="saas_web">Web / SaaS / Self-Hosted</option>
-          </select>
-        </div>
+      <div class="space-y-1.5">
+        <label
+          for="gen-type"
+          class="block font-mono text-[11px] font-bold uppercase tracking-wider text-slate-900"
+          >Tipe Produk</label
+        >
+        <select
+          id="gen-type"
+          v-model="appType"
+          class="min-h-[44px] w-full rounded-none border-[1.5px] border-slate-950 bg-surface pl-3 pr-8 text-sm text-slate-950 focus:bg-amber-50/40 focus:outline-none"
+        >
+          <option value="desktop_onprem">Desktop / Plugin / AI Lokal</option>
+          <option value="saas_web">Web / SaaS / Self-Hosted</option>
+        </select>
+      </div>
+
+      <div class="grid gap-3 sm:grid-cols-2">
         <AppInput id="gen-price" v-model="priceCents" type="number" label="Harga Default" mono />
         <div class="space-y-1.5">
-          <label for="gen-cur" class="block text-xs font-semibold text-slate-700">Mata Uang</label>
+          <label
+            for="gen-cur"
+            class="block font-mono text-[11px] font-bold uppercase tracking-wider text-slate-900"
+            >Mata Uang</label
+          >
           <select
             id="gen-cur"
             v-model="currency"
-            class="min-h-[44px] w-full rounded-none border border-[1.5px] border-slate-950 bg-surface px-3 text-sm text-slate-950 focus:border-amber-600 focus:outline-none"
+            class="min-h-[44px] w-full rounded-none border-[1.5px] border-slate-950 bg-surface pl-3 pr-8 text-sm text-slate-950 focus:bg-amber-50/40 focus:outline-none"
           >
             <option value="IDR">IDR</option>
             <option value="USD">USD (cents)</option>
