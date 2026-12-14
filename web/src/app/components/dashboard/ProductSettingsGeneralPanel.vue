@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
-import { apiJson, copyText, extractApiError } from "../../lib/api";
+import { ref, watch } from "vue";
+import { apiJson, extractApiError } from "../../lib/api";
 import AppIcon from "../AppIcon.vue";
 import AppBadge from "../common/AppBadge.vue";
 import AppButton from "../common/AppButton.vue";
@@ -28,26 +28,8 @@ const name = ref(props.product.name);
 const appType = ref(props.product.appType);
 const priceCents = ref(props.product.priceCents ?? 299000);
 const currency = ref(props.product.currency || "IDR");
-const checkoutSource = ref<"none" | "managed_payment">(
-  props.product.useManagedPayment ? "managed_payment" : "none"
-);
 const saving = ref(false);
 const confirmDelete = ref(false);
-
-const s2sSnippet = computed(
-  () => `// Panggil di webhook handler Stripe / Polar.sh / Paddle Anda:
-const lic = await tertaut.s2s.licenses.issue({
-  appId: "${props.product.id}",
-  customerEmail: buyerEmail,
-  seats: 3,
-});`
-);
-
-async function copyS2sSnippet() {
-  if (await copyText(s2sSnippet.value)) {
-    emit("toast", "Snippet Server-to-Server disalin");
-  }
-}
 const deleting = ref(false);
 
 watch(
@@ -57,7 +39,6 @@ watch(
     appType.value = p.appType;
     priceCents.value = p.priceCents ?? 299000;
     currency.value = p.currency || "IDR";
-    checkoutSource.value = p.useManagedPayment ? "managed_payment" : "none";
     confirmDelete.value = false;
   }
 );
@@ -74,7 +55,6 @@ async function saveGeneral() {
         appType: appType.value,
         priceCents: priceCents.value,
         currency: currency.value,
-        useManagedPayment: checkoutSource.value === "managed_payment",
       }),
     });
     emit("toast", "Pengaturan produk diperbarui");
@@ -147,60 +127,6 @@ async function deleteProduct() {
             <option value="IDR">IDR</option>
             <option value="USD">USD (cents)</option>
           </select>
-        </div>
-      </div>
-
-      <div class="space-y-3 border-2 border-slate-950 bg-slate-50 p-3">
-        <div>
-          <label for="checkout-source" class="block text-xs font-bold text-slate-950"
-            >Sumber checkout Lisensi</label
-          >
-          <p class="mt-1 text-xs text-slate-600">
-            Lisensi tetap dapat dipakai tanpa checkout. Pilih sumber jika ingin menjualnya melalui
-            pembayaran.
-          </p>
-        </div>
-        <select
-          id="checkout-source"
-          v-model="checkoutSource"
-          class="min-h-[44px] w-full rounded-none border-2 border-slate-950 bg-surface px-3 text-sm text-slate-950"
-        >
-          <option value="none">Mandiri (Server-to-Server / Pakai PG Sendiri)</option>
-          <option value="managed_payment">Managed Payment</option>
-        </select>
-        <div
-          v-if="checkoutSource === 'managed_payment'"
-          class="border-l-2 border-amber-500 pl-3 text-xs text-slate-600"
-        >
-          Checkout produk ini memakai Payment. Konfigurasi dan mode Payment dikelola terpisah.
-        </div>
-        <div v-else class="space-y-2.5 border border-slate-300 bg-surface p-3 text-xs">
-          <p class="leading-relaxed text-slate-700">
-            Pakai <strong>Stripe, Polar.sh, Paddle</strong>, atau sistem pembayaran sendiri? Tagih
-            pembeli di PG Anda, lalu terbitkan lisensi otomatis dari webhook backend lewat
-            <code class="font-mono font-semibold text-slate-950">POST /v1/licenses/issue</code>.
-          </p>
-          <pre
-            class="overflow-x-auto border border-slate-950 bg-slate-950 p-2.5 font-mono text-[11px] leading-relaxed text-slate-100"
-          ><code>{{ s2sSnippet }}</code></pre>
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <button
-              type="button"
-              @click="copyS2sSnippet"
-              class="inline-flex min-h-[34px] items-center gap-1.5 border border-slate-950 bg-amber-300 px-2.5 py-1 font-mono text-[11px] font-bold text-slate-950 hover:bg-amber-200"
-            >
-              <AppIcon name="copy" :size="12" />
-              <span>Salin Snippet</span>
-            </button>
-            <a
-              href="/docs/api/server-to-server/"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="font-mono text-[11px] font-bold text-amber-700 underline hover:text-slate-950"
-            >
-              Baca Docs Server-to-Server →
-            </a>
-          </div>
         </div>
       </div>
 
