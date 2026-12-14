@@ -266,7 +266,7 @@ async fn handle_admin_list_builders(
         LEFT JOIN vendor_subscriptions vs ON vs.user_id = b.id::text
         LEFT JOIN projects p ON p.builder_id = b.id
         LEFT JOIN licenses l ON l.app_id = p.id
-        LEFT JOIN activations a ON a.license_id = l.id
+        LEFT JOIN license_activations a ON a.license_id = l.id
         GROUP BY b.id, b.email, b.name, b.account_status, b.suspended_reason, b.created_at, vs.plan_tier, vs.status
         ORDER BY b.created_at DESC
         LIMIT 100

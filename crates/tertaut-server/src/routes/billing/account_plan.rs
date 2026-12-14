@@ -279,14 +279,17 @@ pub async fn handle_account_plan_checkout_status(
     }
 
     if !paid {
-        let db_tier: Option<String> = sqlx::query_scalar(
-            "SELECT plan_tier FROM vendor_subscriptions WHERE user_id = $1 AND status = 'active' LIMIT 1",
-        )
-        .bind(&user_id)
-        .fetch_optional(&state.db)
-        .await?;
-        if db_tier.as_deref() == Some(normalized) {
-            paid = true;
+        if let Some(ref_id) = q.reference_id.as_deref().filter(|s| !s.trim().is_empty()) {
+            let db_matched: Option<String> = sqlx::query_scalar(
+                "SELECT plan_tier FROM vendor_subscriptions WHERE user_id = $1 AND status = 'active' AND external_subscription_id = $2 LIMIT 1",
+            )
+            .bind(&user_id)
+            .bind(ref_id.trim())
+            .fetch_optional(&state.db)
+            .await?;
+            if db_matched.as_deref() == Some(normalized) {
+                paid = true;
+            }
         }
     } else {
         sqlx::query(
