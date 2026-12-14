@@ -4,6 +4,7 @@ import { usePolarEmbed } from "../../../lib/polarEmbed";
 import { EWALLETS, OTCS, VA_BANKS } from "../../../lib/planCheckoutTypes";
 import { copyText } from "../../../lib/api";
 import AppButton from "../../common/AppButton.vue";
+import AppSelect from "../../common/AppSelect.vue";
 
 defineProps<{
   modal: PlanCheckoutModalState;
@@ -22,7 +23,7 @@ const emit = defineEmits<{
 
 <template>
   <div
-    class="flex flex-col justify-between rounded-none border-2 border-slate-950 bg-slate-50 p-4 md:col-span-7"
+    class="flex h-full flex-col justify-between rounded-none border-2 border-slate-950 bg-slate-50 p-4 md:col-span-7"
   >
     <div>
       <div
@@ -33,147 +34,121 @@ const emit = defineEmits<{
       </div>
 
       <div v-if="modal.method === 'qris'" class="flex flex-col items-center py-2 text-center">
-        <div class="rounded-none border-2 border-slate-950 bg-surface p-2.5">
-          <img v-if="modal.qrDataUrl" :src="modal.qrDataUrl" alt="QRIS Tertaut" class="h-44 w-44" />
-        </div>
-        <p class="mt-3 text-xs font-medium text-slate-700">
-          Scan QRIS via aplikasi bank atau e-wallet.
-        </p>
+        <img
+          v-if="modal.qrDataUrl"
+          :src="modal.qrDataUrl"
+          alt="QRIS Tertaut"
+          class="h-56 w-56 sm:h-60 sm:w-60"
+        />
       </div>
 
-      <div
-        v-else-if="modal.method === 'va'"
-        class="divide-y divide-slate-200 rounded-none border-2 border-slate-950 bg-surface"
-      >
-        <div v-for="b in VA_BANKS" :key="b.code">
-          <button
-            type="button"
-            :disabled="busy"
-            @click="modal.bankCode !== b.code && emit('selectMethod', modal.planTier, 'va', b.code)"
-            class="flex min-h-[44px] w-full items-center justify-between px-3.5 py-2 text-left transition"
-            :class="
-              modal.bankCode === b.code
-                ? 'bg-amber-50 font-semibold text-slate-950'
-                : 'text-slate-700'
-            "
+      <div v-else-if="modal.method === 'va'" class="space-y-3">
+        <AppSelect
+          id="checkout-va-bank"
+          label="Pilih Bank Virtual Account"
+          mono
+          :disabled="busy"
+          :modelValue="modal.bankCode"
+          @update:modelValue="(code) => emit('selectMethod', modal.planTier, 'va', code)"
+        >
+          <option v-for="b in VA_BANKS" :key="b.code" :value="b.code">
+            {{ b.code }} · {{ b.name }}
+          </option>
+        </AppSelect>
+
+        <div
+          class="flex items-center justify-between rounded-none border-2 border-slate-950 bg-surface p-4"
+        >
+          <div>
+            <p class="font-mono text-[10px] font-bold uppercase text-slate-600">
+              VA {{ modal.bankCode }}
+            </p>
+            <p class="mt-1 font-mono text-lg font-extrabold text-slate-950">
+              {{ busy ? "Membuat nomor..." : modal.accountNumber || "Belum tersedia" }}
+            </p>
+          </div>
+          <AppButton
+            v-if="modal.accountNumber && !busy"
+            variant="secondary"
+            size="sm"
+            @click="copyText(modal.accountNumber)"
           >
-            <span class="font-mono text-xs font-bold">{{ b.code }} · {{ b.name }}</span>
-          </button>
-          <div
-            v-if="modal.bankCode === b.code"
-            class="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-3.5 py-3"
-          >
-            <div>
-              <p class="font-mono text-[10px] font-bold uppercase text-slate-600">
-                VA {{ b.code }}
-              </p>
-              <p class="mt-0.5 font-mono text-base font-bold text-slate-950">
-                {{ busy ? "Membuat nomor..." : modal.accountNumber || "Belum tersedia" }}
-              </p>
-            </div>
+            Salin
+          </AppButton>
+        </div>
+      </div>
+
+      <div v-else-if="modal.method === 'ewallet'" class="space-y-3">
+        <AppSelect
+          id="checkout-ewallet"
+          label="Pilih E-Wallet"
+          mono
+          :disabled="busy"
+          :modelValue="modal.channelCode"
+          @update:modelValue="(code) => emit('selectMethod', modal.planTier, 'ewallet', code)"
+        >
+          <option v-for="ew in EWALLETS" :key="ew.code" :value="ew.code">
+            {{ ew.code }} · {{ ew.name }}
+          </option>
+        </AppSelect>
+
+        <div class="space-y-3 rounded-none border-2 border-slate-950 bg-surface p-4">
+          <div v-if="modal.channelCode === 'OVO'" class="flex gap-2">
+            <input
+              :value="ewalletPhone"
+              @input="emit('update:ewalletPhone', ($event.target as HTMLInputElement).value)"
+              type="tel"
+              placeholder="081234567890"
+              class="min-h-[44px] min-w-0 flex-1 rounded-none border-2 border-slate-950 bg-surface px-3 font-mono text-xs"
+            />
             <AppButton
-              v-if="modal.accountNumber && !busy"
               variant="secondary"
               size="sm"
-              @click="copyText(modal.accountNumber)"
+              :disabled="busy"
+              @click="emit('selectMethod', modal.planTier, 'ewallet', 'OVO')"
             >
-              Salin
+              Kirim
             </AppButton>
           </div>
+          <a v-if="modal.actionUrl" :href="modal.actionUrl" target="_blank" rel="noopener">
+            <AppButton size="sm">Buka {{ modal.channelCode }} &rarr;</AppButton>
+          </a>
         </div>
       </div>
 
-      <div
-        v-else-if="modal.method === 'ewallet'"
-        class="divide-y divide-slate-200 rounded-none border-2 border-slate-950 bg-surface"
-      >
-        <div v-for="ew in EWALLETS" :key="ew.code">
-          <button
-            type="button"
-            :disabled="busy"
-            @click="
-              modal.channelCode !== ew.code &&
-              emit('selectMethod', modal.planTier, 'ewallet', ew.code)
-            "
-            class="flex min-h-[44px] w-full items-center justify-between px-3.5 py-2 text-left transition"
-            :class="
-              modal.channelCode === ew.code
-                ? 'bg-amber-50 font-semibold text-slate-950'
-                : 'text-slate-700'
-            "
-          >
-            <span class="font-mono text-xs font-bold">{{ ew.code }} · {{ ew.name }}</span>
-          </button>
-          <div
-            v-if="modal.channelCode === ew.code"
-            class="space-y-2 border-t border-slate-200 bg-slate-50 px-3.5 py-3"
-          >
-            <div v-if="ew.code === 'OVO'" class="flex gap-2">
-              <input
-                :value="ewalletPhone"
-                @input="emit('update:ewalletPhone', ($event.target as HTMLInputElement).value)"
-                type="tel"
-                placeholder="081234567890"
-                class="min-h-[44px] min-w-0 flex-1 rounded-none border-2 border-slate-950 bg-surface px-3 font-mono text-xs"
-              />
-              <AppButton
-                variant="secondary"
-                size="sm"
-                :disabled="busy"
-                @click="emit('selectMethod', modal.planTier, 'ewallet', 'OVO')"
-              >
-                Kirim
-              </AppButton>
-            </div>
-            <a v-if="modal.actionUrl" :href="modal.actionUrl" target="_blank" rel="noopener">
-              <AppButton size="sm">Buka {{ ew.code }} &rarr;</AppButton>
-            </a>
-          </div>
-        </div>
-      </div>
+      <div v-else-if="modal.method === 'otc'" class="space-y-3">
+        <AppSelect
+          id="checkout-otc"
+          label="Pilih Gerai Retail"
+          mono
+          :disabled="busy"
+          :modelValue="modal.channelCode"
+          @update:modelValue="(code) => emit('selectMethod', modal.planTier, 'otc', code)"
+        >
+          <option v-for="otc in OTCS" :key="otc.code" :value="otc.code">
+            {{ otc.code }} · {{ otc.name }}
+          </option>
+        </AppSelect>
 
-      <div
-        v-else-if="modal.method === 'otc'"
-        class="divide-y divide-slate-200 rounded-none border border-slate-200 bg-surface"
-      >
-        <div v-for="otc in OTCS" :key="otc.code">
-          <button
-            type="button"
-            :disabled="busy"
-            @click="
-              modal.channelCode !== otc.code &&
-              emit('selectMethod', modal.planTier, 'otc', otc.code)
-            "
-            class="flex min-h-[44px] w-full items-center justify-between px-3.5 py-2 text-left transition"
-            :class="
-              modal.channelCode === otc.code
-                ? 'bg-amber-50 font-semibold text-slate-950'
-                : 'text-slate-700'
-            "
-          >
-            <span class="font-mono text-xs font-bold">{{ otc.code }} · {{ otc.name }}</span>
-          </button>
-          <div
-            v-if="modal.channelCode === otc.code"
-            class="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-3.5 py-3"
-          >
-            <div>
-              <p class="font-mono text-[10px] font-bold uppercase text-slate-600">
-                Kode {{ otc.code }}
-              </p>
-              <p class="mt-0.5 font-mono text-base font-bold text-slate-950">
-                {{ busy ? "Membuat kode..." : modal.paymentCode || "Belum tersedia" }}
-              </p>
-            </div>
-            <AppButton
-              v-if="modal.paymentCode && !busy"
-              variant="secondary"
-              size="sm"
-              @click="copyText(modal.paymentCode)"
-            >
-              Salin
-            </AppButton>
+        <div
+          class="flex items-center justify-between rounded-none border-2 border-slate-950 bg-surface p-4"
+        >
+          <div>
+            <p class="font-mono text-[10px] font-bold uppercase text-slate-600">
+              Kode {{ modal.channelCode }}
+            </p>
+            <p class="mt-1 font-mono text-lg font-extrabold text-slate-950">
+              {{ busy ? "Membuat kode..." : modal.paymentCode || "Belum tersedia" }}
+            </p>
           </div>
+          <AppButton
+            v-if="modal.paymentCode && !busy"
+            variant="secondary"
+            size="sm"
+            @click="copyText(modal.paymentCode)"
+          >
+            Salin
+          </AppButton>
         </div>
       </div>
 

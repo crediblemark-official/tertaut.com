@@ -25,6 +25,7 @@ const {
   checkoutBusy,
   ewalletPhone,
   closeCheckoutModal,
+  backToRegion,
   startPlanCheckout,
   simulateModalPayment,
   selectPlan,
@@ -57,6 +58,7 @@ const {
       :busy="checkoutBusy"
       v-model:ewalletPhone="ewalletPhone"
       @close="closeCheckoutModal"
+      @back="backToRegion"
       @selectMethod="startPlanCheckout"
       @simulate="simulateModalPayment"
     />

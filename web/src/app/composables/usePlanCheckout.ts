@@ -1,8 +1,8 @@
 import { onUnmounted, ref } from "vue";
 import QRCode from "qrcode";
-import { useI18n } from "./useI18n";
 import { apiJson, extractApiError } from "../lib/api";
-import type { PlanCheckoutModalState } from "../lib/planCheckoutTypes";
+import { usePolarEmbed } from "../lib/polarEmbed";
+import { PLAN_CHECKOUT_META, type PlanCheckoutModalState } from "../lib/planCheckoutTypes";
 export type { PlanCheckoutModalState };
 
 export function usePlanCheckout(
@@ -13,6 +13,7 @@ export function usePlanCheckout(
   const checkoutModal = ref<PlanCheckoutModalState | null>(null);
   const checkoutBusy = ref(false);
   const ewalletPhone = ref("081234567890");
+  const { embedBusy, openPolarEmbed } = usePolarEmbed();
   let pollTimer: ReturnType<typeof setInterval> | null = null;
 
   function stopPolling() {
@@ -27,6 +28,16 @@ export function usePlanCheckout(
   function closeCheckoutModal() {
     stopPolling();
     checkoutModal.value = null;
+  }
+
+  function backToRegion() {
+    stopPolling();
+    if (!checkoutModal.value) return;
+    checkoutModal.value = {
+      ...checkoutModal.value,
+      step: "region",
+      errorMsg: undefined,
+    };
   }
 
   async function startPlanCheckout(
@@ -64,7 +75,7 @@ export function usePlanCheckout(
       }
       let qrDataUrl = "";
       if (res?.mode === "qris" && res?.qrString) {
-        qrDataUrl = await QRCode.toDataURL(res.qrString, { width: 240, margin: 2 });
+        qrDataUrl = await QRCode.toDataURL(res.qrString, { width: 360, margin: 1 });
       }
       const modeMismatch =
         res?.mode &&
@@ -75,6 +86,7 @@ export function usePlanCheckout(
 
       checkoutModal.value = {
         open: true,
+        step: method === "polar" ? "global" : "local",
         planTier: res.planTier || planTier,
         label: res.label || planTier,
         amountIdr: Number(res.amountIdr || 0),
@@ -98,6 +110,19 @@ export function usePlanCheckout(
           ? "Backend belum di-restart dengan handler channel terbaru. Silakan restart server Rust Anda."
           : undefined,
       };
+
+      if (method === "polar" && res?.checkoutUrl) {
+        try {
+          await openPolarEmbed(res.checkoutUrl);
+        } catch (embedErr: any) {
+          if (checkoutModal.value) {
+            checkoutModal.value.errorMsg = extractApiError(
+              embedErr?.message,
+              "Gagal membuka Polar Embedded Checkout"
+            );
+          }
+        }
+      }
 
       pollTimer = setInterval(async () => {
         if (!checkoutModal.value || checkoutModal.value.paid) {
@@ -124,26 +149,14 @@ export function usePlanCheckout(
       }, 3000);
     } catch (e: any) {
       const errMsg = extractApiError(e?.message, "Gagal membuat sesi checkout");
-      const fallbackMap: Record<
-        string,
-        { label: string; amountIdr: number; amountUsdCents: number }
-      > = {
-        starter: { label: "Tertaut Starter ($9/bln)", amountIdr: 149_000, amountUsdCents: 900 },
-        indie_pro: {
-          label: "Tertaut Indie / Pro ($29/bln)",
-          amountIdr: 479_000,
-          amountUsdCents: 2900,
-        },
-        scale: { label: "Tertaut Scale ($99/bln)", amountIdr: 1_599_000, amountUsdCents: 9900 },
-        enterprise: {
-          label: "Tertaut Enterprise ($399/bln)",
-          amountIdr: 6_399_000,
-          amountUsdCents: 39900,
-        },
+      const fb = PLAN_CHECKOUT_META[planTier] || {
+        label: planTier,
+        amountIdr: 0,
+        amountUsdCents: 0,
       };
-      const fb = fallbackMap[planTier] || { label: planTier, amountIdr: 0, amountUsdCents: 0 };
       checkoutModal.value = {
         open: true,
+        step: method === "polar" ? "global" : "local",
         planTier,
         label: checkoutModal.value?.label || fb.label,
         amountIdr: checkoutModal.value?.amountIdr || fb.amountIdr,
@@ -211,20 +224,34 @@ export function usePlanCheckout(
       }
       return;
     }
-    const { locale } = useI18n();
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
-    const isIndonesianTz = ["Asia/Jakarta", "Asia/Makassar", "Asia/Jayapura"].includes(tz);
-    const defaultMethod: PlanCheckoutModalState["method"] =
-      locale.value === "en" || !isIndonesianTz ? "polar" : "qris";
-    await startPlanCheckout(planTier, defaultMethod);
+    const meta = PLAN_CHECKOUT_META[planTier] || {
+      label: planTier,
+      amountIdr: 0,
+      amountUsdCents: 0,
+    };
+    stopPolling();
+    checkoutModal.value = {
+      open: true,
+      step: "region",
+      planTier,
+      label: meta.label,
+      amountIdr: meta.amountIdr,
+      amountUsdCents: meta.amountUsdCents,
+      method: "qris",
+      bankCode: "BNI",
+      channelCode: "OVO",
+      paid: false,
+    };
   }
 
   return {
     switchingPlan,
     checkoutModal,
     checkoutBusy,
+    embedBusy,
     ewalletPhone,
     closeCheckoutModal,
+    backToRegion,
     startPlanCheckout,
     simulateModalPayment,
     selectPlan,

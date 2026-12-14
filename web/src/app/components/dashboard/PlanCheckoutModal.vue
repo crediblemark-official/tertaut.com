@@ -15,6 +15,7 @@ defineProps<{
 
 const emit = defineEmits<{
   close: [];
+  back: [];
   selectMethod: [planTier: string, method: PlanCheckoutModalState["method"], subCode?: string];
   simulate: [];
   "update:ewalletPhone": [val: string];
@@ -31,11 +32,15 @@ const LOCAL_METHODS: Array<{ id: PlanCheckoutModalState["method"]; label: string
 </script>
 
 <template>
-  <BottomSheet :open="Boolean(modal?.open)" maxWidth="3xl" @close="emit('close')">
+  <BottomSheet
+    :open="Boolean(modal?.open)"
+    :maxWidth="modal?.step === 'local' ? '3xl' : 'lg'"
+    @close="emit('close')"
+  >
     <template #header>
       <div class="flex items-center gap-2.5">
         <BrandLogo :size="22" />
-        <AppBadge v-if="modal?.sandboxMode" tone="warning">TEST</AppBadge>
+        <AppBadge v-if="modal?.sandboxMode" tone="warning">SANDBOX</AppBadge>
       </div>
     </template>
 
@@ -51,62 +56,110 @@ const LOCAL_METHODS: Array<{ id: PlanCheckoutModalState["method"]; label: string
         <AppButton class="mt-4" @click="emit('close')">Selesai</AppButton>
       </div>
 
+      <!-- Screen 1: Pilih Wilayah / Metode Utama -->
+      <div v-else-if="modal.step === 'region'" class="space-y-4">
+        <div class="border-b border-slate-200 pb-3">
+          <p class="font-mono text-[10px] font-bold uppercase tracking-wider text-amber-700">
+            Upgrade Langganan
+          </p>
+          <h3 class="mt-0.5 text-base font-extrabold text-slate-950">{{ modal.label }}</h3>
+        </div>
+
+        <p class="font-mono text-[11px] font-bold uppercase tracking-wider text-slate-600">
+          Pilih metode pembayaran
+        </p>
+
+        <div class="space-y-3">
+          <button
+            type="button"
+            :disabled="busy"
+            @click="emit('selectMethod', modal.planTier, 'qris')"
+            class="flex w-full items-center justify-between gap-4 border-2 border-slate-950 bg-surface p-4 text-left transition hover:bg-amber-50 disabled:cursor-not-allowed disabled:opacity-60 wa-btn-neo"
+          >
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span
+                  class="border border-slate-950 bg-amber-300 px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-slate-950"
+                >
+                  ID
+                </span>
+                <span class="text-sm font-extrabold text-slate-950">Pembayaran Lokal (IDR)</span>
+              </div>
+              <p class="mt-1 text-xs text-slate-600">
+                QRIS, Virtual Account, E-Wallet, Gerai Retail, Kartu
+              </p>
+            </div>
+            <div class="shrink-0 text-right">
+              <span class="block font-mono text-sm font-extrabold text-slate-950">
+                {{ formatCurrency(modal.amountIdr, "IDR") }}
+              </span>
+              <span class="font-mono text-[11px] font-bold text-amber-700">&rarr;</span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            :disabled="busy"
+            @click="emit('selectMethod', modal.planTier, 'polar')"
+            class="flex w-full items-center justify-between gap-4 border-2 border-slate-950 bg-surface p-4 text-left transition hover:bg-amber-50 disabled:cursor-not-allowed disabled:opacity-60 wa-btn-neo"
+          >
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span
+                  class="border border-slate-950 bg-slate-950 px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-white"
+                >
+                  GL
+                </span>
+                <span class="text-sm font-extrabold text-slate-950">Pembayaran Global (USD)</span>
+              </div>
+              <p class="mt-1 text-xs text-slate-600">
+                {{
+                  busy
+                    ? "Membuka Polar Embedded Checkout..."
+                    : "Polar.sh · Kartu Kredit/Debit, Apple Pay, Google Pay"
+                }}
+              </p>
+            </div>
+            <div class="shrink-0 text-right">
+              <span
+                v-if="modal.amountUsdCents"
+                class="block font-mono text-sm font-extrabold text-slate-950"
+              >
+                {{ formatCurrency(modal.amountUsdCents, "USD") }}
+              </span>
+              <span class="font-mono text-[11px] font-bold text-amber-700">&rarr;</span>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Screen 2: Lokal atau Global Fallback -->
       <div v-else class="space-y-4">
         <div
-          class="flex flex-col justify-between gap-3 border-2 border-slate-950 bg-slate-50 p-3.5 sm:flex-row sm:items-center"
+          class="flex flex-wrap items-center justify-between gap-3 border-2 border-slate-950 bg-slate-50 px-3.5 py-2.5"
         >
-          <div class="min-w-0">
-            <p class="font-mono text-[10px] font-bold uppercase tracking-wider text-amber-700">
-              Upgrade Langganan
-            </p>
-            <div class="mt-0.5 flex flex-wrap items-baseline gap-x-2.5">
-              <h3 class="text-sm font-extrabold text-slate-950">{{ modal.label }}</h3>
-              <span class="font-mono text-sm font-extrabold text-slate-950">
-                {{
-                  modal.method === "polar" && modal.amountUsdCents
-                    ? formatCurrency(modal.amountUsdCents, "USD")
-                    : formatCurrency(modal.amountIdr, "IDR")
-                }}
-              </span>
-            </div>
-          </div>
-
-          <div class="grid shrink-0 grid-cols-2 border-2 border-slate-950 bg-surface">
-            <button
-              type="button"
-              :disabled="busy"
-              @click="
-                modal.method !== 'polar' ? null : emit('selectMethod', modal.planTier, 'qris')
-              "
-              class="min-h-[38px] px-3 py-1.5 font-mono text-[11px] font-extrabold uppercase tracking-wider transition"
-              :class="
-                modal.method !== 'polar'
-                  ? 'bg-slate-950 text-white'
-                  : 'text-slate-700 hover:bg-amber-50'
-              "
-            >
-              Lokal (IDR)
-            </button>
-            <button
-              type="button"
-              :disabled="busy"
-              @click="
-                modal.method === 'polar' ? null : emit('selectMethod', modal.planTier, 'polar')
-              "
-              class="min-h-[38px] border-l-2 border-slate-950 px-3 py-1.5 font-mono text-[11px] font-extrabold uppercase tracking-wider transition"
-              :class="
-                modal.method === 'polar'
-                  ? 'bg-slate-950 text-white'
-                  : 'text-slate-700 hover:bg-amber-50'
-              "
-            >
-              Global (USD)
-            </button>
+          <button
+            type="button"
+            :disabled="busy"
+            @click="emit('back')"
+            class="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold text-slate-800 hover:text-amber-700 disabled:opacity-50"
+          >
+            &larr; Kembali ke pilihan wilayah
+          </button>
+          <div class="flex items-baseline gap-2.5">
+            <span class="text-xs font-extrabold text-slate-950">{{ modal.label }}</span>
+            <span class="font-mono text-xs font-extrabold text-slate-950">
+              {{
+                modal.step === "global" && modal.amountUsdCents
+                  ? formatCurrency(modal.amountUsdCents, "USD")
+                  : formatCurrency(modal.amountIdr, "IDR")
+              }}
+            </span>
           </div>
         </div>
 
         <CheckoutChannelPanel
-          v-if="modal.method === 'polar'"
+          v-if="modal.step === 'global'"
           :modal="modal"
           :busy="busy"
           :ewalletPhone="ewalletPhone"
@@ -115,7 +168,7 @@ const LOCAL_METHODS: Array<{ id: PlanCheckoutModalState["method"]; label: string
           @update:ewalletPhone="(v) => emit('update:ewalletPhone', v)"
         />
 
-        <div v-else class="grid grid-cols-1 gap-4 md:grid-cols-12">
+        <div v-else class="grid grid-cols-1 gap-4 md:grid-cols-12 md:items-stretch">
           <div class="grid grid-cols-2 gap-2 md:col-span-5 md:grid-cols-1 md:content-start">
             <button
               v-for="m in LOCAL_METHODS"
