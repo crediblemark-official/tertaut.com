@@ -215,15 +215,17 @@ pub async fn handle_platform_subscription_webhook(
     body: Bytes,
 ) -> Result<Json<Value>, AppError> {
     let provider = BillingProvider::parse(&provider_str)?;
-    let Some(secret) = state
-        .config
-        .server_api_key
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-    else {
+    let configured_secret = match provider {
+        BillingProvider::Polar => state
+            .config
+            .polar_webhook_secret
+            .as_deref()
+            .or(state.config.server_api_key.as_deref()),
+        _ => state.config.server_api_key.as_deref(),
+    };
+    let Some(secret) = configured_secret.map(str::trim).filter(|s| !s.is_empty()) else {
         return Err(AppError::Unauthorized(
-            "TERTAUT_API_KEY belum dikonfigurasi untuk verifikasi webhook langganan platform"
+            "POLAR_WEBHOOK_SECRET / TERTAUT_API_KEY belum dikonfigurasi untuk verifikasi webhook"
                 .into(),
         ));
     };

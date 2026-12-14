@@ -16,6 +16,9 @@ pub struct Config {
     pub server_api_key: Option<String>,
     pub platform_xendit_secret_key: Option<String>,
     pub platform_xendit_webhook_token: Option<String>,
+    pub polar_access_token: Option<String>,
+    pub polar_api_base: String,
+    pub polar_webhook_secret: Option<String>,
     pub google_client_id: Option<String>,
     pub google_client_secret: Option<String>,
     pub sandbox_mode: bool,
@@ -126,6 +129,23 @@ impl Config {
                 .filter(|s| !s.trim().is_empty()),
             platform_xendit_webhook_token: env::var("PLATFORM_XENDIT_WEBHOOK_TOKEN")
                 .or_else(|_| env::var("XENDIT_WEBHOOK_VERIFICATION_TOKEN"))
+                .ok()
+                .filter(|s| !s.trim().is_empty()),
+            polar_access_token: env::var("POLAR_ACCESS_TOKEN")
+                .ok()
+                .filter(|s| !s.trim().is_empty()),
+            polar_api_base: env::var("POLAR_API_BASE")
+                .ok()
+                .map(|s| s.trim().trim_end_matches('/').to_string())
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| {
+                    if sandbox_mode {
+                        "https://sandbox-api.polar.sh/v1".into()
+                    } else {
+                        "https://api.polar.sh/v1".into()
+                    }
+                }),
+            polar_webhook_secret: env::var("POLAR_WEBHOOK_SECRET")
                 .ok()
                 .filter(|s| !s.trim().is_empty()),
             google_client_id: env::var("GOOGLE_CLIENT_ID")

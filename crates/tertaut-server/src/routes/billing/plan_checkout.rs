@@ -5,7 +5,11 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::{
-    auth::AppAuthSchema, error::AppError, routes::products::resolve_builder_id, state::AppState,
+    auth::AppAuthSchema,
+    error::AppError,
+    routes::products::resolve_builder_id,
+    services::billing_connectors::{create_polar_checkout, ensure_polar_product},
+    state::AppState,
 };
 
 #[derive(Deserialize)]
@@ -45,6 +49,54 @@ pub async fn handle_create_account_plan_checkout(
         .unwrap_or("qris")
         .trim()
         .to_ascii_lowercase();
+
+    if method == "polar" {
+        let Some(polar_token) = state.config.polar_access_token.as_deref() else {
+            return Err(AppError::Forbidden(
+                "POLAR_ACCESS_TOKEN belum dikonfigurasi untuk checkout internasional Polar.sh"
+                    .into(),
+            ));
+        };
+        let payer_email: String = sqlx::query_scalar("SELECT email FROM builders WHERE id = $1")
+            .bind(builder_id)
+            .fetch_optional(&state.db)
+            .await?
+            .unwrap_or_else(|| "vendor@tertaut.com".to_string());
+        let (product_id, amount_usd_cents, polar_label) = ensure_polar_product(
+            &state.http,
+            &state.config.polar_api_base,
+            polar_token,
+            normalized,
+        )
+        .await?;
+        let base_url = state.config.better_auth_url.trim_end_matches('/');
+        let success_url =
+            format!("{base_url}/dashboard/account?plan_upgraded={normalized}&checkout_id={{CHECKOUT_ID}}");
+        let (checkout_id, checkout_url) = create_polar_checkout(
+            &state.http,
+            &state.config.polar_api_base,
+            polar_token,
+            &product_id,
+            &user_id,
+            &payer_email,
+            normalized,
+            &success_url,
+        )
+        .await?;
+
+        return Ok(Json(json!({
+            "ok": true,
+            "provider": "polar",
+            "mode": "polar",
+            "sandboxMode": state.config.sandbox_mode,
+            "planTier": normalized,
+            "label": polar_label,
+            "amountIdr": amount_idr,
+            "amountUsdCents": amount_usd_cents,
+            "referenceId": checkout_id,
+            "checkoutUrl": checkout_url,
+        })));
+    }
 
     let Some(xendit_key) = state.config.platform_xendit_secret_key.as_deref() else {
         if state.config.sandbox_mode {

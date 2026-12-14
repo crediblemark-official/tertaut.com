@@ -1,4 +1,5 @@
 pub mod ledger;
+pub mod polar_platform;
 pub mod signatures;
 
 use serde::Serialize;
@@ -10,6 +11,9 @@ use crate::{error::AppError, services::audit::record_audit_log};
 pub use ledger::{
     compute_mor_fee_breakdown, compute_mor_fee_cents, compute_mor_fee_for_channel,
     record_ledger_entry, resolve_xendit_channel_rule,
+};
+pub use polar_platform::{
+    create_polar_checkout, ensure_polar_product, get_polar_checkout_paid, polar_plan_spec,
 };
 pub use signatures::{
     BillingProvider, constant_time_eq, verify_hmac_sha256_hex, verify_midtrans_signature,

@@ -27,6 +27,7 @@ const METHODS: Array<{ id: PlanCheckoutModalState["method"]; label: string; sub:
   { id: "otc", label: "Gerai Retail", sub: "Alfamart, Indomaret" },
   { id: "card", label: "Kartu", sub: "Visa, Mastercard, JCB" },
   { id: "paylater", label: "Akulaku", sub: "Cicilan PayLater" },
+  { id: "polar", label: "Global (Polar.sh)", sub: "USD · Card, Apple Pay, PayPal" },
 ];
 </script>
 
@@ -61,7 +62,11 @@ const METHODS: Array<{ id: PlanCheckoutModalState["method"]; label: string; sub:
             <div class="mt-2.5 flex items-baseline justify-between border-t border-slate-200 pt-2">
               <span class="font-mono text-[10px] text-slate-600">Total Tagihan</span>
               <span class="font-mono text-base font-bold text-slate-950">
-                {{ formatCurrency(modal.amountIdr, "IDR") }}
+                {{
+                  modal.method === "polar" && modal.amountUsdCents
+                    ? formatCurrency(modal.amountUsdCents, "USD")
+                    : formatCurrency(modal.amountIdr, "IDR")
+                }}
               </span>
             </div>
           </div>

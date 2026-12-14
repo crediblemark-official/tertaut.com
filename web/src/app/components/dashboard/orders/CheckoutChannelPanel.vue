@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { PlanCheckoutModalState } from "../../../composables/usePlanCheckout";
+import { EWALLETS, OTCS, VA_BANKS } from "../../../lib/planCheckoutTypes";
 import { copyText } from "../../../lib/api";
 import AppButton from "../../common/AppButton.vue";
 
@@ -14,25 +15,6 @@ const emit = defineEmits<{
   simulate: [];
   "update:ewalletPhone": [val: string];
 }>();
-
-const VA_BANKS = [
-  { code: "BNI", name: "Bank Negara Indonesia" },
-  { code: "BRI", name: "Bank Rakyat Indonesia" },
-  { code: "MANDIRI", name: "Bank Mandiri" },
-  { code: "PERMATA", name: "Bank Permata" },
-  { code: "BSI", name: "Bank Syariah Indonesia" },
-  { code: "CIMB", name: "CIMB Niaga" },
-  { code: "BSS", name: "Bank Sahabat Sampoerna" },
-];
-const EWALLETS = [
-  { code: "OVO", name: "Push notifikasi ke HP OVO" },
-  { code: "SHOPEEPAY", name: "Bayar lewat Shopee" },
-  { code: "ASTRAPAY", name: "Bayar lewat AstraPay" },
-];
-const OTCS = [
-  { code: "ALFAMART", name: "Kasir Alfamart / Alfamidi" },
-  { code: "INDOMARET", name: "Kasir Indomaret" },
-];
 </script>
 
 <template>
@@ -192,6 +174,28 @@ const OTCS = [
         </div>
       </div>
 
+      <div
+        v-else-if="modal.method === 'polar'"
+        class="rounded-none border border-slate-200 bg-surface p-4"
+      >
+        <p class="font-mono text-[10px] font-bold uppercase tracking-wider text-amber-700">
+          Global Checkout · Polar.sh (USD)
+        </p>
+        <p class="mt-1.5 text-xs leading-relaxed text-slate-700">
+          Untuk pengguna luar negeri. Mendukung Kartu Kredit/Debit global, Apple Pay, Google Pay,
+          serta penanganan pajak internasional otomatis.
+        </p>
+        <a
+          v-if="modal.checkoutUrl"
+          :href="modal.checkoutUrl"
+          target="_blank"
+          rel="noopener"
+          class="mt-3 inline-block"
+        >
+          <AppButton size="sm">Bayar via Polar.sh &rarr;</AppButton>
+        </a>
+      </div>
+
       <div v-else class="rounded-none border border-slate-200 bg-surface p-4">
         <p class="text-xs text-slate-700">
           {{
@@ -217,7 +221,7 @@ const OTCS = [
     >
       <span class="font-mono">{{ busy ? "Menghubungkan..." : "Status: Menunggu pembayaran" }}</span>
       <button
-        v-if="modal.sandboxMode"
+        v-if="modal.sandboxMode && modal.method !== 'polar'"
         type="button"
         :disabled="busy"
         @click="emit('simulate')"

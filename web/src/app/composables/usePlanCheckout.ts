@@ -66,13 +66,18 @@ export function usePlanCheckout(
         qrDataUrl = await QRCode.toDataURL(res.qrString, { width: 240, margin: 2 });
       }
       const modeMismatch =
-        res?.mode && res.mode !== method && method !== "card" && method !== "paylater";
+        res?.mode &&
+        res.mode !== method &&
+        method !== "card" &&
+        method !== "paylater" &&
+        method !== "polar";
 
       checkoutModal.value = {
         open: true,
         planTier: res.planTier || planTier,
         label: res.label || planTier,
         amountIdr: Number(res.amountIdr || 0),
+        amountUsdCents: res.amountUsdCents ? Number(res.amountUsdCents) : undefined,
         method,
         bankCode: res.bankCode || bankCode,
         channelCode: res.channelCode || res.retailOutlet || channelCode,
@@ -100,6 +105,7 @@ export function usePlanCheckout(
         }
         try {
           const params = new URLSearchParams({ planTier: checkoutModal.value.planTier });
+          if (checkoutModal.value.method === "polar") params.set("provider", "polar");
           if (checkoutModal.value.qrId) params.set("qrId", checkoutModal.value.qrId);
           if (checkoutModal.value.vaId) params.set("vaId", checkoutModal.value.vaId);
           if (checkoutModal.value.referenceId)

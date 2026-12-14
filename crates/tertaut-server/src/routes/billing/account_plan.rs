@@ -173,6 +173,7 @@ pub async fn handle_update_account_plan(
 #[serde(rename_all = "camelCase")]
 pub struct PlanCheckoutStatusQuery {
     plan_tier: String,
+    provider: Option<String>,
     qr_id: Option<String>,
     va_id: Option<String>,
     reference_id: Option<String>,
@@ -198,7 +199,21 @@ pub async fn handle_account_plan_checkout_status(
     };
 
     let mut paid = false;
-    if let Some(xendit_key) = state.config.platform_xendit_secret_key.as_deref() {
+    let mut billing_provider = "xendit";
+    if q.provider.as_deref() == Some("polar")
+        && let Some(polar_token) = state.config.polar_access_token.as_deref()
+        && let Some(checkout_id) = q.reference_id.as_deref().filter(|s| !s.trim().is_empty())
+    {
+        billing_provider = "polar";
+        paid = crate::services::billing_connectors::get_polar_checkout_paid(
+            &state.http,
+            &state.config.polar_api_base,
+            polar_token,
+            checkout_id,
+        )
+        .await
+        .unwrap_or(false);
+    } else if let Some(xendit_key) = state.config.platform_xendit_secret_key.as_deref() {
         if let Some(qr_id) = q.qr_id.as_deref().filter(|s| !s.trim().is_empty()) {
             if let Ok(resp) = state
                 .http
@@ -277,11 +292,11 @@ pub async fn handle_account_plan_checkout_status(
         sqlx::query(
             r#"
             INSERT INTO vendor_subscriptions (user_id, plan_tier, status, billing_provider, external_subscription_id, updated_at)
-            VALUES ($1, $2, 'active', 'xendit', $3, NOW())
+            VALUES ($1, $2, 'active', $4, $3, NOW())
             ON CONFLICT (user_id) DO UPDATE
             SET plan_tier = EXCLUDED.plan_tier,
                 status = 'active',
-                billing_provider = 'xendit',
+                billing_provider = $4,
                 external_subscription_id = COALESCE(EXCLUDED.external_subscription_id, vendor_subscriptions.external_subscription_id),
                 updated_at = NOW()
             "#,
@@ -289,6 +304,7 @@ pub async fn handle_account_plan_checkout_status(
         .bind(&user_id)
         .bind(normalized)
         .bind(q.reference_id.as_deref())
+        .bind(billing_provider)
         .execute(&state.db)
         .await?;
     }
