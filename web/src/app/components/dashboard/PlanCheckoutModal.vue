@@ -51,16 +51,17 @@ const LOCAL_METHODS: Array<{ id: PlanCheckoutModalState["method"]; label: string
         <AppButton class="mt-4" @click="emit('close')">Selesai</AppButton>
       </div>
 
-      <div v-else class="grid grid-cols-1 gap-5 md:grid-cols-12">
-        <div class="flex flex-col gap-3.5 md:col-span-5">
-          <div class="rounded-none border-2 border-slate-950 bg-slate-50 px-4 py-3">
+      <div v-else class="space-y-4">
+        <div
+          class="flex flex-col justify-between gap-3 border-2 border-slate-950 bg-slate-50 p-3.5 sm:flex-row sm:items-center"
+        >
+          <div class="min-w-0">
             <p class="font-mono text-[10px] font-bold uppercase tracking-wider text-amber-700">
               Upgrade Langganan
             </p>
-            <h3 class="mt-0.5 text-sm font-bold text-slate-950">{{ modal.label }}</h3>
-            <div class="mt-2.5 flex items-baseline justify-between border-t border-slate-200 pt-2">
-              <span class="font-mono text-[10px] text-slate-600">Total Tagihan</span>
-              <span class="font-mono text-base font-bold text-slate-950">
+            <div class="mt-0.5 flex flex-wrap items-baseline gap-x-2.5">
+              <h3 class="text-sm font-extrabold text-slate-950">{{ modal.label }}</h3>
+              <span class="font-mono text-sm font-extrabold text-slate-950">
                 {{
                   modal.method === "polar" && modal.amountUsdCents
                     ? formatCurrency(modal.amountUsdCents, "USD")
@@ -70,14 +71,14 @@ const LOCAL_METHODS: Array<{ id: PlanCheckoutModalState["method"]; label: string
             </div>
           </div>
 
-          <div class="grid grid-cols-2 border-2 border-slate-950 bg-surface">
+          <div class="grid shrink-0 grid-cols-2 border-2 border-slate-950 bg-surface">
             <button
               type="button"
               :disabled="busy"
               @click="
                 modal.method !== 'polar' ? null : emit('selectMethod', modal.planTier, 'qris')
               "
-              class="min-h-[40px] px-3 py-2 font-mono text-[11px] font-extrabold uppercase tracking-wider transition"
+              class="min-h-[38px] px-3 py-1.5 font-mono text-[11px] font-extrabold uppercase tracking-wider transition"
               :class="
                 modal.method !== 'polar'
                   ? 'bg-slate-950 text-white'
@@ -92,7 +93,7 @@ const LOCAL_METHODS: Array<{ id: PlanCheckoutModalState["method"]; label: string
               @click="
                 modal.method === 'polar' ? null : emit('selectMethod', modal.planTier, 'polar')
               "
-              class="min-h-[40px] border-l-2 border-slate-950 px-3 py-2 font-mono text-[11px] font-extrabold uppercase tracking-wider transition"
+              class="min-h-[38px] border-l-2 border-slate-950 px-3 py-1.5 font-mono text-[11px] font-extrabold uppercase tracking-wider transition"
               :class="
                 modal.method === 'polar'
                   ? 'bg-slate-950 text-white'
@@ -102,8 +103,20 @@ const LOCAL_METHODS: Array<{ id: PlanCheckoutModalState["method"]; label: string
               Global (USD)
             </button>
           </div>
+        </div>
 
-          <div v-if="modal.method !== 'polar'" class="grid grid-cols-2 gap-2 md:grid-cols-1">
+        <CheckoutChannelPanel
+          v-if="modal.method === 'polar'"
+          :modal="modal"
+          :busy="busy"
+          :ewalletPhone="ewalletPhone"
+          @selectMethod="(t, m, s) => emit('selectMethod', t, m, s)"
+          @simulate="emit('simulate')"
+          @update:ewalletPhone="(v) => emit('update:ewalletPhone', v)"
+        />
+
+        <div v-else class="grid grid-cols-1 gap-4 md:grid-cols-12">
+          <div class="grid grid-cols-2 gap-2 md:col-span-5 md:grid-cols-1 md:content-start">
             <button
               v-for="m in LOCAL_METHODS"
               :key="m.id"
@@ -127,28 +140,15 @@ const LOCAL_METHODS: Array<{ id: PlanCheckoutModalState["method"]; label: string
             </button>
           </div>
 
-          <div
-            v-else
-            class="rounded-none border-2 border-slate-950 bg-amber-50/60 p-3 text-xs leading-relaxed text-slate-700"
-          >
-            <p class="font-mono text-[10px] font-bold uppercase tracking-wider text-amber-800">
-              Merchant of Record Global
-            </p>
-            <p class="mt-1">
-              Tagihan diproses dalam USD via <strong>Polar.sh</strong> (Visa/Mastercard, Apple Pay,
-              Google Pay, &amp; pajak internasional otomatis).
-            </p>
-          </div>
+          <CheckoutChannelPanel
+            :modal="modal"
+            :busy="busy"
+            :ewalletPhone="ewalletPhone"
+            @selectMethod="(t, m, s) => emit('selectMethod', t, m, s)"
+            @simulate="emit('simulate')"
+            @update:ewalletPhone="(v) => emit('update:ewalletPhone', v)"
+          />
         </div>
-
-        <CheckoutChannelPanel
-          :modal="modal"
-          :busy="busy"
-          :ewalletPhone="ewalletPhone"
-          @selectMethod="(t, m, s) => emit('selectMethod', t, m, s)"
-          @simulate="emit('simulate')"
-          @update:ewalletPhone="(v) => emit('update:ewalletPhone', v)"
-        />
       </div>
     </div>
   </BottomSheet>
