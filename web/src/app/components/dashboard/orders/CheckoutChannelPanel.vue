@@ -188,15 +188,25 @@ const emit = defineEmits<{
           Untuk pengguna luar negeri. Mendukung Kartu Kredit/Debit global, Apple Pay, Google Pay,
           serta penanganan pajak internasional otomatis.
         </p>
-        <AppButton
-          v-if="modal.checkoutUrl"
-          class="mt-3"
-          size="sm"
-          :loading="embedBusy"
-          @click="openPolarEmbed(modal.checkoutUrl)"
-        >
-          Bayar via Polar.sh &rarr;
-        </AppButton>
+        <div class="mt-3 flex flex-wrap items-center gap-3">
+          <AppButton
+            v-if="modal.checkoutUrl"
+            size="sm"
+            :loading="embedBusy"
+            @click="openPolarEmbed(modal.checkoutUrl)"
+          >
+            Bayar via Polar.sh &rarr;
+          </AppButton>
+          <a
+            v-if="modal.checkoutUrl"
+            :href="modal.checkoutUrl"
+            target="_blank"
+            rel="noopener"
+            class="font-mono text-[11px] font-bold text-amber-700 underline hover:text-slate-950"
+          >
+            Buka di tab baru &rarr;
+          </a>
+        </div>
       </div>
 
       <div v-else class="rounded-none border border-slate-200 bg-surface p-4">
