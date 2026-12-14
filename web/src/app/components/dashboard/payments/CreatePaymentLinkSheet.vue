@@ -4,6 +4,7 @@ import { apiJson, copyText, extractApiError } from "../../../lib/api";
 import { useI18n } from "../../../composables/useI18n";
 import AppButton from "../../common/AppButton.vue";
 import AppInput from "../../common/AppInput.vue";
+import AppSelect from "../../common/AppSelect.vue";
 import BottomSheet from "../../common/BottomSheet.vue";
 
 const props = defineProps<{
@@ -111,22 +112,10 @@ async function createPaymentLink() {
           />
         </div>
         <div class="grid grid-cols-2 gap-3">
-          <div class="space-y-1.5">
-            <label
-              for="cp-cur"
-              class="block font-mono text-[11px] font-bold uppercase tracking-wider"
-            >
-              {{ t("managedPayment.currencyLabel") }}
-            </label>
-            <select
-              id="cp-cur"
-              v-model="formCurrency"
-              class="h-[44px] w-full rounded-none border-2 border-slate-950 bg-surface px-3 text-xs font-medium"
-            >
-              <option value="IDR">IDR</option>
-              <option value="USD">USD</option>
-            </select>
-          </div>
+          <AppSelect id="cp-cur" v-model="formCurrency" :label="t('managedPayment.currencyLabel')">
+            <option value="IDR">IDR</option>
+            <option value="USD">USD</option>
+          </AppSelect>
           <AppInput
             id="cp-exp"
             v-model="formExpiresHours"

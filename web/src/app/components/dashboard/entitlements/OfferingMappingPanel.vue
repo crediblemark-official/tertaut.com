@@ -2,6 +2,7 @@
 import AppBadge from "../../common/AppBadge.vue";
 import AppButton from "../../common/AppButton.vue";
 import AppInput from "../../common/AppInput.vue";
+import AppSelect from "../../common/AppSelect.vue";
 
 defineProps<{
   prices: any[];
@@ -37,21 +38,16 @@ const emit = defineEmits<{
       untuk dipetakan.
     </div>
     <template v-else>
-      <div class="space-y-1.5">
-        <label for="map-price" class="block text-xs font-semibold text-slate-700"
-          >Pilih Plan / Offering</label
-        >
-        <select
-          id="map-price"
-          :value="selectedPriceId"
-          @change="emit('update:selectedPriceId', ($event.target as HTMLSelectElement).value)"
-          class="w-full rounded-none border-2 border-slate-950 bg-white px-3 py-2 text-xs text-slate-950"
-        >
-          <option v-for="p in prices" :key="p.id" :value="p.id">
-            {{ p.name }} ({{ p.pricingModel }})
-          </option>
-        </select>
-      </div>
+      <AppSelect
+        id="map-price"
+        :modelValue="selectedPriceId"
+        @update:modelValue="(v) => emit('update:selectedPriceId', v)"
+        label="Pilih Plan / Offering"
+      >
+        <option v-for="p in prices" :key="p.id" :value="p.id">
+          {{ p.name }} ({{ p.pricingModel }})
+        </option>
+      </AppSelect>
 
       <form
         v-if="entitlements.length > 0"
@@ -59,18 +55,16 @@ const emit = defineEmits<{
         class="space-y-3 border-2 border-slate-950 bg-slate-50 p-3.5"
       >
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div class="space-y-1">
-            <label class="block text-xs font-semibold text-slate-700">Entitlement</label>
-            <select
-              :value="mapEntitlementId"
-              @change="emit('update:mapEntitlementId', ($event.target as HTMLSelectElement).value)"
-              class="w-full rounded-none border-2 border-slate-950 bg-white px-2.5 py-2 text-xs text-slate-950"
-            >
-              <option v-for="e in entitlements" :key="e.id" :value="e.id">
-                {{ e.key }} ({{ e.name }})
-              </option>
-            </select>
-          </div>
+          <AppSelect
+            id="map-entitlement"
+            :modelValue="mapEntitlementId"
+            @update:modelValue="(v) => emit('update:mapEntitlementId', v)"
+            label="Entitlement"
+          >
+            <option v-for="e in entitlements" :key="e.id" :value="e.id">
+              {{ e.key }} ({{ e.name }})
+            </option>
+          </AppSelect>
           <AppInput
             id="map-quota"
             :modelValue="mapQuota"

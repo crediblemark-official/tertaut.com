@@ -5,6 +5,7 @@ import AppIcon from "../../AppIcon.vue";
 import AppBadge from "../../common/AppBadge.vue";
 import AppButton from "../../common/AppButton.vue";
 import AppInput from "../../common/AppInput.vue";
+import AppSelect from "../../common/AppSelect.vue";
 import BottomSheet from "../../common/BottomSheet.vue";
 
 const showModal = ref(false);
@@ -175,24 +176,13 @@ async function deleteUpstream(id: string) {
         class="space-y-4 p-5 text-sm"
       >
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div class="space-y-1.5">
-            <label
-              for="proxy-eco"
-              class="block font-mono text-[11px] font-bold uppercase tracking-wider text-slate-900"
-              >Ekosistem</label
-            >
-            <select
-              id="proxy-eco"
-              v-model="proxyEco"
-              class="h-[44px] w-full rounded-none border-2 border-slate-950 bg-surface px-3 text-xs font-medium text-slate-950"
-            >
-              <option value="npm">npm</option>
-              <option value="cargo">Cargo</option>
-              <option value="composer">Composer</option>
-              <option value="docker">Docker OCI</option>
-              <option value="github">GitHub Private Repo</option>
-            </select>
-          </div>
+          <AppSelect id="proxy-eco" v-model="proxyEco" label="Ekosistem">
+            <option value="npm">npm</option>
+            <option value="cargo">Cargo</option>
+            <option value="composer">Composer</option>
+            <option value="docker">Docker OCI</option>
+            <option value="github">GitHub Private Repo</option>
+          </AppSelect>
           <AppInput
             id="proxy-feat"
             v-model="proxyFeature"

@@ -4,6 +4,7 @@ import { apiJson, copyText, extractApiError } from "../../../lib/api";
 import AppBadge from "../../common/AppBadge.vue";
 import AppButton from "../../common/AppButton.vue";
 import AppInput from "../../common/AppInput.vue";
+import AppSelect from "../../common/AppSelect.vue";
 
 const members = ref<any[]>([]);
 const myRole = ref<string>("owner");
@@ -104,23 +105,11 @@ onMounted(loadTeam);
           required
         />
       </div>
-      <div class="space-y-1.5">
-        <label
-          for="team-role"
-          class="block font-mono text-[11px] font-bold uppercase tracking-wider text-slate-900"
-        >
-          Peran
-        </label>
-        <select
-          id="team-role"
-          v-model="inviteRole"
-          class="h-[44px] w-full rounded-none border-2 border-slate-950 bg-surface px-3 text-xs font-bold"
-        >
-          <option value="developer">Developer (API &amp; Webhook)</option>
-          <option value="finance">Finance (Transaksi &amp; Payout)</option>
-          <option value="admin">Admin (Penuh)</option>
-        </select>
-      </div>
+      <AppSelect id="team-role" v-model="inviteRole" label="Peran">
+        <option value="developer">Developer (API &amp; Webhook)</option>
+        <option value="finance">Finance (Transaksi &amp; Payout)</option>
+        <option value="admin">Admin (Penuh)</option>
+      </AppSelect>
       <AppButton type="submit" variant="primary" :loading="inviting">Undang Tim</AppButton>
     </form>
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import { useI18n } from "../composables/useI18n";
+import AppSelect from "./common/AppSelect.vue";
 
 defineProps<{
   page: "about" | "privacy" | "terms" | "contact";
@@ -531,30 +532,20 @@ function submitContact() {
                   class="min-h-[44px] w-full rounded-none border-[1.5px] border-slate-950 bg-surface px-3 text-sm text-slate-950 focus:bg-amber-50/40 focus:outline-none"
                 />
               </div>
-              <div class="space-y-1.5">
-                <label
-                  for="ct-topic"
-                  class="block font-mono text-[11px] font-bold uppercase tracking-wider text-slate-900"
-                >
-                  {{ locale === "en" ? "Topic" : "Topik" }}
-                </label>
-                <select
-                  id="ct-topic"
-                  v-model="contactTopic"
-                  class="min-h-[44px] w-full rounded-none border-[1.5px] border-slate-950 bg-surface px-3 text-sm text-slate-950 focus:bg-amber-50/40 focus:outline-none"
-                >
-                  <option value="SDK & Licensing">
-                    {{
-                      locale === "en" ? "SDK & Licensing Integration" : "Integrasi SDK & Lisensi"
-                    }}
-                  </option>
-                  <option value="Managed Payment & Payout">Managed Payment &amp; Payout</option>
-                  <option value="Enterprise / Self-Hosted">Enterprise / Self-Hosted</option>
-                  <option value="Privacy & Legal">
-                    {{ locale === "en" ? "Privacy & Legal" : "Privasi & Legal" }}
-                  </option>
-                </select>
-              </div>
+              <AppSelect
+                id="ct-topic"
+                v-model="contactTopic"
+                :label="locale === 'en' ? 'Topic' : 'Topik'"
+              >
+                <option value="SDK & Licensing">
+                  {{ locale === "en" ? "SDK & Licensing Integration" : "Integrasi SDK & Lisensi" }}
+                </option>
+                <option value="Managed Payment & Payout">Managed Payment &amp; Payout</option>
+                <option value="Enterprise / Self-Hosted">Enterprise / Self-Hosted</option>
+                <option value="Privacy & Legal">
+                  {{ locale === "en" ? "Privacy & Legal" : "Privasi & Legal" }}
+                </option>
+              </AppSelect>
             </div>
 
             <div class="space-y-1.5">

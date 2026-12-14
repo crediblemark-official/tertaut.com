@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import AppBadge from "../../common/AppBadge.vue";
 import AppButton from "../../common/AppButton.vue";
+import AppSelect from "../../common/AppSelect.vue";
 
 defineProps<{
   detail: any;
@@ -64,17 +65,16 @@ const emit = defineEmits<{
             @submit.prevent="emit('grant')"
             class="flex w-full flex-wrap items-center gap-2 sm:w-auto"
           >
-            <select
-              :value="grantEntitlementId"
-              @change="
-                emit('update:grantEntitlementId', ($event.target as HTMLSelectElement).value)
-              "
-              class="min-h-[40px] min-w-0 flex-1 rounded-none border-2 border-slate-950 bg-white px-2.5 py-1.5 text-xs text-slate-950 sm:flex-none"
+            <AppSelect
+              :modelValue="grantEntitlementId"
+              @update:modelValue="(v) => emit('update:grantEntitlementId', v)"
+              size="sm"
+              class="min-w-0 flex-1 sm:flex-none"
             >
               <option v-for="e in entitlements" :key="e.id" :value="e.id">
                 {{ e.key }} ({{ e.name }})
               </option>
-            </select>
+            </AppSelect>
             <AppButton type="submit" variant="secondary" size="sm" :loading="granting">
               + Grant
             </AppButton>

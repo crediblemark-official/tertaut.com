@@ -4,6 +4,7 @@ import { useI18n } from "../../../composables/useI18n";
 import { apiJson, extractApiError } from "../../../lib/api";
 import AppButton from "../../common/AppButton.vue";
 import AppInput from "../../common/AppInput.vue";
+import AppSelect from "../../common/AppSelect.vue";
 import BottomSheet from "../../common/BottomSheet.vue";
 
 const props = defineProps<{
@@ -71,20 +72,9 @@ async function submitPayout() {
   <BottomSheet :open="open" :title="t('payout.requestBtn')" maxWidth="lg" @close="emit('close')">
     <form @submit.prevent="submitPayout" class="space-y-4 p-5 text-sm">
       <p class="text-xs text-slate-600">{{ t("payout.formDesc") }}</p>
-      <div class="space-y-1.5">
-        <label
-          for="payout-type"
-          class="block font-mono text-[11px] font-bold uppercase tracking-wider text-slate-900"
-          >{{ t("payout.channelLabel") }}</label
-        >
-        <select
-          id="payout-type"
-          v-model="payoutDestType"
-          class="h-[44px] w-full rounded-none border-2 border-slate-950 bg-surface px-3 text-xs font-medium text-slate-950"
-        >
-          <option value="bank_local">{{ t("payout.bankLocalOpt") }}</option>
-        </select>
-      </div>
+      <AppSelect id="payout-type" v-model="payoutDestType" :label="t('payout.channelLabel')">
+        <option value="bank_local">{{ t("payout.bankLocalOpt") }}</option>
+      </AppSelect>
       <template v-if="payoutDestType === 'bank_local'">
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <AppInput

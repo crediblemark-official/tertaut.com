@@ -3,6 +3,7 @@ import { ref } from "vue";
 import { apiJson, copyText, extractApiError } from "../lib/api";
 import AppButton from "./common/AppButton.vue";
 import AppInput from "./common/AppInput.vue";
+import AppSelect from "./common/AppSelect.vue";
 import ResellerCommissionLedger from "./reseller/ResellerCommissionLedger.vue";
 
 const resellerKey = ref("");
@@ -173,21 +174,11 @@ function signOut() {
         <form @submit.prevent="issueSeat" class="space-y-4 px-4 py-6 sm:px-6">
           <h2 class="text-sm font-bold text-slate-950">Terbitkan Lisensi Pelanggan</h2>
           <div class="grid gap-3 sm:grid-cols-3">
-            <div class="space-y-1.5">
-              <label for="rsl-product" class="block text-xs font-semibold text-slate-700">
-                Produk
-              </label>
-              <select
-                id="rsl-product"
-                v-model="selectedAppId"
-                required
-                class="min-h-[44px] w-full rounded-none border-2 border-slate-950 bg-surface px-3 text-sm text-slate-950 focus:border-amber-600 focus:outline-none focus-visible:outline-2 focus-visible:outline-amber-600"
-              >
-                <option v-for="p in products" :key="p.id" :value="p.id">
-                  {{ p.name }} ({{ p.id }})
-                </option>
-              </select>
-            </div>
+            <AppSelect id="rsl-product" v-model="selectedAppId" label="Produk" required>
+              <option v-for="p in products" :key="p.id" :value="p.id">
+                {{ p.name }} ({{ p.id }})
+              </option>
+            </AppSelect>
             <AppInput
               id="rsl-email"
               v-model="customerEmail"

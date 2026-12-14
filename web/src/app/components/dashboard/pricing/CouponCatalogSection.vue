@@ -4,6 +4,7 @@ import { apiJson, extractApiError, formatTableDate } from "../../../lib/api";
 import AppBadge from "../../common/AppBadge.vue";
 import AppButton from "../../common/AppButton.vue";
 import AppInput from "../../common/AppInput.vue";
+import AppSelect from "../../common/AppSelect.vue";
 import BottomSheet from "../../common/BottomSheet.vue";
 
 const showModal = ref(false);
@@ -143,21 +144,10 @@ async function deleteCoupon(couponId: string) {
           required
         />
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div class="space-y-1.5">
-            <label
-              for="cpn-type"
-              class="block font-mono text-[11px] font-bold uppercase tracking-wider text-slate-900"
-              >Tipe</label
-            >
-            <select
-              id="cpn-type"
-              v-model="discountType"
-              class="h-[44px] w-full rounded-none border-2 border-slate-950 bg-surface px-3 text-xs font-medium text-slate-950"
-            >
-              <option value="percent">Persen (%)</option>
-              <option value="fixed">Nominal Tetap</option>
-            </select>
-          </div>
+          <AppSelect id="cpn-type" v-model="discountType" label="Tipe">
+            <option value="percent">Persen (%)</option>
+            <option value="fixed">Nominal Tetap</option>
+          </AppSelect>
           <AppInput id="cpn-val" v-model="discountValue" type="number" label="Nilai Diskon" mono />
         </div>
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">

@@ -3,6 +3,7 @@ import { ref } from "vue";
 import { useI18n } from "../../../composables/useI18n";
 import AppButton from "../../common/AppButton.vue";
 import AppInput from "../../common/AppInput.vue";
+import AppSelect from "../../common/AppSelect.vue";
 import BottomSheet from "../../common/BottomSheet.vue";
 
 const { t } = useI18n();
@@ -91,22 +92,11 @@ function onSubmit() {
             :label="t('products.planNameLabel')"
             placeholder="Paket Utama"
           />
-          <div class="space-y-1.5">
-            <label
-              for="np-sched"
-              class="block font-mono text-[11px] font-bold uppercase tracking-wider text-slate-900"
-              >{{ t("products.priceModelLabel") }}</label
-            >
-            <select
-              id="np-sched"
-              v-model="priceSchedule"
-              class="h-[44px] w-full rounded-none border-2 border-slate-950 bg-surface px-3 text-xs font-medium text-slate-950"
-            >
-              <option value="one_time">{{ t("products.oneTimeOpt") }}</option>
-              <option value="sub_month">{{ t("products.monthlyOpt") }}</option>
-              <option value="sub_year">{{ t("products.yearlyOpt") }}</option>
-            </select>
-          </div>
+          <AppSelect id="np-sched" v-model="priceSchedule" :label="t('products.priceModelLabel')">
+            <option value="one_time">{{ t("products.oneTimeOpt") }}</option>
+            <option value="sub_month">{{ t("products.monthlyOpt") }}</option>
+            <option value="sub_year">{{ t("products.yearlyOpt") }}</option>
+          </AppSelect>
         </div>
         <div class="grid grid-cols-2 gap-3">
           <AppInput
@@ -116,21 +106,10 @@ function onSubmit() {
             :label="t('products.priceLabel')"
             mono
           />
-          <div class="space-y-1.5">
-            <label
-              for="np-cur"
-              class="block font-mono text-[11px] font-bold uppercase tracking-wider text-slate-900"
-              >{{ t("products.currencyLabel") }}</label
-            >
-            <select
-              id="np-cur"
-              v-model="currency"
-              class="h-[44px] w-full rounded-none border-2 border-slate-950 bg-surface px-3 text-xs font-medium text-slate-950"
-            >
-              <option value="IDR">IDR</option>
-              <option value="USD">USD</option>
-            </select>
-          </div>
+          <AppSelect id="np-cur" v-model="currency" :label="t('products.currencyLabel')">
+            <option value="IDR">IDR</option>
+            <option value="USD">USD</option>
+          </AppSelect>
         </div>
       </div>
       <div class="flex justify-end gap-2 pt-1">

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { formatTableDate } from "../../../lib/api";
 import AppButton from "../../common/AppButton.vue";
+import AppSelect from "../../common/AppSelect.vue";
 
 defineProps<{
   loading: boolean;
@@ -34,14 +35,15 @@ const emit = defineEmits<{
         </div>
       </div>
       <form @submit.prevent="emit('submitPayout')" class="flex flex-wrap items-center gap-2">
-        <select
-          :value="payoutCurrency"
-          @change="emit('update:payoutCurrency', ($event.target as HTMLSelectElement).value)"
-          class="min-h-[40px] rounded-none border-2 border-slate-950 bg-surface px-2.5 text-xs font-bold"
+        <AppSelect
+          :modelValue="payoutCurrency"
+          @update:modelValue="(v) => emit('update:payoutCurrency', v)"
+          size="sm"
+          mono
         >
           <option value="IDR">IDR</option>
           <option value="USD">USD</option>
-        </select>
+        </AppSelect>
         <input
           :value="payoutAmount"
           @input="emit('update:payoutAmount', ($event.target as HTMLInputElement).value)"
