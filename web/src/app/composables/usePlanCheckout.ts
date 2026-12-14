@@ -1,5 +1,6 @@
 import { onUnmounted, ref } from "vue";
 import QRCode from "qrcode";
+import { useI18n } from "./useI18n";
 import { apiJson, extractApiError } from "../lib/api";
 import type { PlanCheckoutModalState } from "../lib/planCheckoutTypes";
 export type { PlanCheckoutModalState };
@@ -210,7 +211,12 @@ export function usePlanCheckout(
       }
       return;
     }
-    await startPlanCheckout(planTier, "qris");
+    const { locale } = useI18n();
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+    const isIndonesianTz = ["Asia/Jakarta", "Asia/Makassar", "Asia/Jayapura"].includes(tz);
+    const defaultMethod: PlanCheckoutModalState["method"] =
+      locale.value === "en" || !isIndonesianTz ? "polar" : "qris";
+    await startPlanCheckout(planTier, defaultMethod);
   }
 
   return {

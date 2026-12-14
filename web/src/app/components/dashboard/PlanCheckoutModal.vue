@@ -20,14 +20,13 @@ const emit = defineEmits<{
   "update:ewalletPhone": [val: string];
 }>();
 
-const METHODS: Array<{ id: PlanCheckoutModalState["method"]; label: string; sub: string }> = [
+const LOCAL_METHODS: Array<{ id: PlanCheckoutModalState["method"]; label: string; sub: string }> = [
   { id: "qris", label: "QRIS", sub: "Scan Instan" },
   { id: "va", label: "Virtual Account", sub: "BNI, BRI, Mandiri, Permata, BSI, CIMB, BSS" },
   { id: "ewallet", label: "E-Wallet", sub: "OVO, ShopeePay, AstraPay" },
   { id: "otc", label: "Gerai Retail", sub: "Alfamart, Indomaret" },
   { id: "card", label: "Kartu", sub: "Visa, Mastercard, JCB" },
   { id: "paylater", label: "Akulaku", sub: "Cicilan PayLater" },
-  { id: "polar", label: "Global (Polar.sh)", sub: "USD · Card, Apple Pay, PayPal" },
 ];
 </script>
 
@@ -71,14 +70,47 @@ const METHODS: Array<{ id: PlanCheckoutModalState["method"]; label: string; sub:
             </div>
           </div>
 
-          <div class="grid grid-cols-2 gap-2 md:grid-cols-1">
+          <div class="grid grid-cols-2 border-2 border-slate-950 bg-surface">
             <button
-              v-for="m in METHODS"
-              :key="m.id"
               type="button"
               :disabled="busy"
+              @click="
+                modal.method !== 'polar' ? null : emit('selectMethod', modal.planTier, 'qris')
+              "
+              class="min-h-[40px] px-3 py-2 font-mono text-[11px] font-extrabold uppercase tracking-wider transition"
+              :class="
+                modal.method !== 'polar'
+                  ? 'bg-slate-950 text-white'
+                  : 'text-slate-700 hover:bg-amber-50'
+              "
+            >
+              Lokal (IDR)
+            </button>
+            <button
+              type="button"
+              :disabled="busy"
+              @click="
+                modal.method === 'polar' ? null : emit('selectMethod', modal.planTier, 'polar')
+              "
+              class="min-h-[40px] border-l-2 border-slate-950 px-3 py-2 font-mono text-[11px] font-extrabold uppercase tracking-wider transition"
+              :class="
+                modal.method === 'polar'
+                  ? 'bg-slate-950 text-white'
+                  : 'text-slate-700 hover:bg-amber-50'
+              "
+            >
+              Global (USD)
+            </button>
+          </div>
+
+          <div v-if="modal.method !== 'polar'" class="grid grid-cols-2 gap-2 md:grid-cols-1">
+            <button
+              v-for="m in LOCAL_METHODS"
+              :key="m.id"
+              type="button"
+              :disabled="busy || (m.id === 'otc' && modal.amountIdr > 5_000_000)"
               @click="emit('selectMethod', modal.planTier, m.id)"
-              class="flex min-h-[44px] min-w-0 flex-col justify-center rounded-none border-2 border-slate-950 px-3 py-2 text-left transition"
+              class="flex min-h-[44px] min-w-0 flex-col justify-center rounded-none border-2 border-slate-950 px-3 py-2 text-left transition disabled:cursor-not-allowed disabled:opacity-50"
               :class="
                 modal.method === m.id
                   ? 'bg-slate-950 text-white wa-btn-neo'
@@ -90,9 +122,22 @@ const METHODS: Array<{ id: PlanCheckoutModalState["method"]; label: string; sub:
                 class="mt-0.5 truncate font-mono text-[10px]"
                 :class="modal.method === m.id ? 'text-slate-300' : 'text-slate-600'"
               >
-                {{ m.sub }}
+                {{ m.id === "otc" && modal.amountIdr > 5_000_000 ? "Maks. Rp 5.000.000" : m.sub }}
               </span>
             </button>
+          </div>
+
+          <div
+            v-else
+            class="rounded-none border-2 border-slate-950 bg-amber-50/60 p-3 text-xs leading-relaxed text-slate-700"
+          >
+            <p class="font-mono text-[10px] font-bold uppercase tracking-wider text-amber-800">
+              Merchant of Record Global
+            </p>
+            <p class="mt-1">
+              Tagihan diproses dalam USD via <strong>Polar.sh</strong> (Visa/Mastercard, Apple Pay,
+              Google Pay, &amp; pajak internasional otomatis).
+            </p>
           </div>
         </div>
 
