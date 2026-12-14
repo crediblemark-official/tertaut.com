@@ -1,11 +1,11 @@
 ---
 import PublicLayout from "../layouts/PublicLayout.astro";
-import PublicLegalPages from "../app/components/PublicLegalPages.vue";
+import PublicAboutPage from "../app/components/public/PublicAboutPage.vue";
 ---
 
 <PublicLayout
   title="Tentang | About — Tertaut"
   description="Tentang Tertaut dan PT Retas Lintas Batas: infrastruktur lisensi software Ed25519 dan Managed Payment untuk developer dan SaaS."
 >
-  <PublicLegalPages client:load page="about" />
+  <PublicAboutPage client:load />
 </PublicLayout>

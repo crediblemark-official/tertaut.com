@@ -1,11 +1,11 @@
 ---
 import PublicLayout from "../layouts/PublicLayout.astro";
-import PublicLegalPages from "../app/components/PublicLegalPages.vue";
+import PublicPrivacyPage from "../app/components/public/PublicPrivacyPage.vue";
 ---
 
 <PublicLayout
   title="Kebijakan Privasi | Privacy Policy — Tertaut"
   description="Kebijakan Privasi platform Tertaut (PT Retas Lintas Batas) mengenai pengelolaan data akun, lisensi, sidik jari perangkat, dan transaksi pembayaran."
 >
-  <PublicLegalPages client:load page="privacy" />
+  <PublicPrivacyPage client:load />
 </PublicLayout>

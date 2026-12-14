@@ -1,11 +1,11 @@
 ---
 import PublicLayout from "../layouts/PublicLayout.astro";
-import PublicLegalPages from "../app/components/PublicLegalPages.vue";
+import PublicTermsPage from "../app/components/public/PublicTermsPage.vue";
 ---
 
 <PublicLayout
   title="Syarat & Ketentuan | Terms of Service — Tertaut"
   description="Syarat dan Ketentuan Penggunaan layanan Tertaut (Terms of Service) yang dikelola oleh PT Retas Lintas Batas."
 >
-  <PublicLegalPages client:load page="terms" />
+  <PublicTermsPage client:load />
 </PublicLayout>

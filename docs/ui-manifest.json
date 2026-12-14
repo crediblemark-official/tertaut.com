@@ -10,6 +10,10 @@
   },
   "pages": [
     { "path": "/", "file": "web/src/pages/index.astro", "mode": "ssg" },
+    { "path": "/about", "file": "web/src/pages/about.astro", "mode": "island" },
+    { "path": "/privacy", "file": "web/src/pages/privacy.astro", "mode": "island" },
+    { "path": "/terms", "file": "web/src/pages/terms.astro", "mode": "island" },
+    { "path": "/contact", "file": "web/src/pages/contact.astro", "mode": "island" },
     { "path": "/pricing", "file": "web/src/pages/pricing.astro", "mode": "ssg" },
     { "path": "/portal", "file": "web/src/pages/portal.astro", "mode": "island" },
     { "path": "/pay", "file": "web/src/pages/pay.astro", "mode": "island" },
@@ -402,8 +406,38 @@
       "status": "stable"
     },
     {
-      "name": "MigratorPanel",
-      "file": "web/src/app/components/dashboard/MigratorPanel.vue",
+      "name": "KpiStatCard",
+      "file": "web/src/app/components/common/KpiStatCard.vue",
+      "kind": "primitive",
+      "status": "stable"
+    },
+    {
+      "name": "AppSelect",
+      "file": "web/src/app/components/common/AppSelect.vue",
+      "kind": "primitive",
+      "status": "stable"
+    },
+    {
+      "name": "PublicAboutPage",
+      "file": "web/src/app/components/public/PublicAboutPage.vue",
+      "kind": "domain",
+      "status": "stable"
+    },
+    {
+      "name": "PublicPrivacyPage",
+      "file": "web/src/app/components/public/PublicPrivacyPage.vue",
+      "kind": "domain",
+      "status": "stable"
+    },
+    {
+      "name": "PublicTermsPage",
+      "file": "web/src/app/components/public/PublicTermsPage.vue",
+      "kind": "domain",
+      "status": "stable"
+    },
+    {
+      "name": "PublicContactPage",
+      "file": "web/src/app/components/public/PublicContactPage.vue",
       "kind": "domain",
       "status": "stable"
     },

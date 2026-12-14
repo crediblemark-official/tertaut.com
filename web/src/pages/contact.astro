@@ -1,11 +1,11 @@
 ---
 import PublicLayout from "../layouts/PublicLayout.astro";
-import PublicLegalPages from "../app/components/PublicLegalPages.vue";
+import PublicContactPage from "../app/components/public/PublicContactPage.vue";
 ---
 
 <PublicLayout
   title="Kontak | Contact — Tertaut"
   description="Hubungi tim Tertaut (PT Retas Lintas Batas) untuk dukungan teknis SDK, pembayaran Managed Payment, kemitraan, dan pertanyaan legal."
 >
-  <PublicLegalPages client:load page="contact" />
+  <PublicContactPage client:load />
 </PublicLayout>
