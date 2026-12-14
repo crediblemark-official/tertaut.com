@@ -21,6 +21,10 @@ export function usePolarEmbed() {
 
   async function openPolarEmbed(url?: string) {
     if (!url) return;
+    if (window.location.protocol !== "https:") {
+      window.open(url, "_blank", "noopener");
+      return;
+    }
     embedBusy.value = true;
     try {
       activeEmbed?.close();
