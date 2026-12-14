@@ -122,7 +122,38 @@ export function usePlanCheckout(
         }
       }, 3000);
     } catch (e: any) {
-      onToast(extractApiError(e?.message, "Gagal membuat sesi checkout"), "error");
+      const errMsg = extractApiError(e?.message, "Gagal membuat sesi checkout");
+      const fallbackMap: Record<
+        string,
+        { label: string; amountIdr: number; amountUsdCents: number }
+      > = {
+        starter: { label: "Tertaut Starter ($9/bln)", amountIdr: 149_000, amountUsdCents: 900 },
+        indie_pro: {
+          label: "Tertaut Indie / Pro ($29/bln)",
+          amountIdr: 479_000,
+          amountUsdCents: 2900,
+        },
+        scale: { label: "Tertaut Scale ($99/bln)", amountIdr: 1_599_000, amountUsdCents: 9900 },
+        enterprise: {
+          label: "Tertaut Enterprise ($399/bln)",
+          amountIdr: 6_399_000,
+          amountUsdCents: 39900,
+        },
+      };
+      const fb = fallbackMap[planTier] || { label: planTier, amountIdr: 0, amountUsdCents: 0 };
+      checkoutModal.value = {
+        open: true,
+        planTier,
+        label: checkoutModal.value?.label || fb.label,
+        amountIdr: checkoutModal.value?.amountIdr || fb.amountIdr,
+        amountUsdCents: checkoutModal.value?.amountUsdCents || fb.amountUsdCents,
+        method,
+        bankCode,
+        channelCode,
+        paid: false,
+        errorMsg: errMsg,
+      };
+      onToast(errMsg, "error");
     } finally {
       switchingPlan.value = false;
       checkoutBusy.value = false;
