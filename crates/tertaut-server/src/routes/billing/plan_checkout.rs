@@ -77,8 +77,9 @@ pub async fn handle_create_account_plan_checkout(
             .map(|s| s.trim().trim_end_matches('/'))
             .filter(|s| s.starts_with("https://"))
             .unwrap_or(base_url);
-        let success_url =
-            format!("{req_origin}/dashboard/billing?plan_upgraded={normalized}&checkout_id={{CHECKOUT_ID}}");
+        let success_url = format!(
+            "{req_origin}/dashboard/billing?plan_upgraded={normalized}&checkout_id={{CHECKOUT_ID}}"
+        );
         let (checkout_id, checkout_url) = create_polar_checkout(
             &state.http,
             &state.config.polar_api_base,

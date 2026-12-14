@@ -64,10 +64,8 @@ pub async fn ensure_polar_product(
             if item.get("is_archived").and_then(|v| v.as_bool()) == Some(true) {
                 continue;
             }
-            let meta_match = item
-                .pointer("/metadata/planTier")
-                .and_then(|v| v.as_str())
-                == Some(plan_tier);
+            let meta_match =
+                item.pointer("/metadata/planTier").and_then(|v| v.as_str()) == Some(plan_tier);
             let name_match = item.get("name").and_then(|v| v.as_str()) == Some(name);
             if (meta_match || name_match)
                 && let Some(id) = item.get("id").and_then(|v| v.as_str())

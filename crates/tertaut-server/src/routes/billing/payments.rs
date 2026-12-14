@@ -682,12 +682,10 @@ pub async fn handle_create_payment(
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .map(str::to_ascii_lowercase);
-    let success_url =
-        sanitize_http_return_url(req.success_return_url.as_deref())?
-            .or_else(|| filter_safe_return_url(acct.success_return_url));
-    let cancel_url =
-        sanitize_http_return_url(req.cancel_return_url.as_deref())?
-            .or_else(|| filter_safe_return_url(acct.cancel_return_url));
+    let success_url = sanitize_http_return_url(req.success_return_url.as_deref())?
+        .or_else(|| filter_safe_return_url(acct.success_return_url));
+    let cancel_url = sanitize_http_return_url(req.cancel_return_url.as_deref())?
+        .or_else(|| filter_safe_return_url(acct.cancel_return_url));
     let description = req
         .description
         .as_deref()
@@ -1213,7 +1211,8 @@ pub async fn handle_complete_public_payment(
     let fee: i64 = row.get("fee_cents");
     let net_amount: i64 = row.get("net_amount_cents");
     let currency: String = row.get("currency");
-    let success_return_url = filter_safe_return_url(row.get::<Option<String>, _>("success_return_url"));
+    let success_return_url =
+        filter_safe_return_url(row.get::<Option<String>, _>("success_return_url"));
     let webhook_url: Option<String> = row.get("webhook_url");
     let webhook_secret: String = row.get("webhook_secret");
     let webhook_token: String = row.get("webhook_token");
@@ -1256,7 +1255,9 @@ mod tests {
     #[test]
     fn sanitize_return_url_rejects_unsafe_schemes() {
         assert!(sanitize_http_return_url(Some("javascript:alert(1)")).is_err());
-        assert!(sanitize_http_return_url(Some("data:text/html,<script>alert(1)</script>")).is_err());
+        assert!(
+            sanitize_http_return_url(Some("data:text/html,<script>alert(1)</script>")).is_err()
+        );
         assert!(sanitize_http_return_url(Some("ftp://example.com/file")).is_err());
         assert!(sanitize_http_return_url(Some("not-a-url")).is_err());
         assert_eq!(sanitize_http_return_url(Some("   ")).unwrap(), None);

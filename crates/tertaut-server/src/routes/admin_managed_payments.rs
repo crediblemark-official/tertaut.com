@@ -10,11 +10,8 @@ use serde_json::{Value, json};
 use sqlx::Row;
 
 use crate::{
-    auth::AppAuthSchema,
-    error::AppError,
-    routes::admin::assert_admin,
-    services::audit::record_audit_log,
-    state::AppState,
+    auth::AppAuthSchema, error::AppError, routes::admin::assert_admin,
+    services::audit::record_audit_log, state::AppState,
 };
 
 #[derive(Deserialize)]
@@ -138,7 +135,9 @@ async fn handle_admin_hold_managed_payment(
     )
     .await?;
 
-    Ok(Json(json!({ "ok": true, "paymentId": payment_id, "held": true })))
+    Ok(Json(
+        json!({ "ok": true, "paymentId": payment_id, "held": true }),
+    ))
 }
 
 async fn handle_admin_release_managed_payment(
@@ -173,12 +172,17 @@ async fn handle_admin_release_managed_payment(
     )
     .await?;
 
-    Ok(Json(json!({ "ok": true, "paymentId": payment_id, "held": false })))
+    Ok(Json(
+        json!({ "ok": true, "paymentId": payment_id, "held": false }),
+    ))
 }
 
 pub fn admin_managed_payment_routes() -> Router<AppState> {
     Router::new()
-        .route("/v1/admin/managed-payments", get(handle_admin_list_managed_payments))
+        .route(
+            "/v1/admin/managed-payments",
+            get(handle_admin_list_managed_payments),
+        )
         .route(
             "/v1/admin/managed-payments/{payment_id}/hold",
             post(handle_admin_hold_managed_payment),

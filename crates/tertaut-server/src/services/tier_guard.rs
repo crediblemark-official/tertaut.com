@@ -200,11 +200,41 @@ pub struct XenditFeeSchedule {
 impl Default for XenditFeeSchedule {
     fn default() -> Self {
         Self {
-            qris: ChannelFeeRule { mdr_bps: 70, fixed_fee_idr: 0, processing_fee_idr: 4_000, vat_bps: 1_100, min_amount_idr: 10_000 },
-            va: ChannelFeeRule { mdr_bps: 0, fixed_fee_idr: 9_000, processing_fee_idr: 4_000, vat_bps: 1_100, min_amount_idr: 20_000 },
-            ewallet: ChannelFeeRule { mdr_bps: 300, fixed_fee_idr: 0, processing_fee_idr: 4_000, vat_bps: 1_100, min_amount_idr: 10_000 },
-            retail: ChannelFeeRule { mdr_bps: 0, fixed_fee_idr: 9_000, processing_fee_idr: 4_000, vat_bps: 1_100, min_amount_idr: 20_000 },
-            card: ChannelFeeRule { mdr_bps: 290, fixed_fee_idr: 2_000, processing_fee_idr: 4_000, vat_bps: 1_100, min_amount_idr: 20_000 },
+            qris: ChannelFeeRule {
+                mdr_bps: 70,
+                fixed_fee_idr: 0,
+                processing_fee_idr: 4_000,
+                vat_bps: 1_100,
+                min_amount_idr: 10_000,
+            },
+            va: ChannelFeeRule {
+                mdr_bps: 0,
+                fixed_fee_idr: 9_000,
+                processing_fee_idr: 4_000,
+                vat_bps: 1_100,
+                min_amount_idr: 20_000,
+            },
+            ewallet: ChannelFeeRule {
+                mdr_bps: 300,
+                fixed_fee_idr: 0,
+                processing_fee_idr: 4_000,
+                vat_bps: 1_100,
+                min_amount_idr: 10_000,
+            },
+            retail: ChannelFeeRule {
+                mdr_bps: 0,
+                fixed_fee_idr: 9_000,
+                processing_fee_idr: 4_000,
+                vat_bps: 1_100,
+                min_amount_idr: 20_000,
+            },
+            card: ChannelFeeRule {
+                mdr_bps: 290,
+                fixed_fee_idr: 2_000,
+                processing_fee_idr: 4_000,
+                vat_bps: 1_100,
+                min_amount_idr: 20_000,
+            },
             disbursement_fee_idr: 2_775,
         }
     }

@@ -75,7 +75,8 @@ pub fn compute_mor_fee_for_channel(
     {
         let mdr = ((gross_abs * rule.mdr_bps.max(0)) + 9_999) / 10_000;
         let pre_vat = mdr + rule.fixed_fee_idr.max(0) + rule.processing_fee_idr.max(0);
-        let psp_fee = (((pre_vat * (10_000 + rule.vat_bps.max(0))) + 9_999) / 10_000).min(gross_abs);
+        let psp_fee =
+            (((pre_vat * (10_000 + rule.vat_bps.max(0))) + 9_999) / 10_000).min(gross_abs);
         let platform_fee = ((gross_abs * platform_fee_bps.max(0)) + 9_999) / 10_000;
         let total_fee = (psp_fee + platform_fee).min(gross_abs);
         return (psp_fee, (total_fee - psp_fee).max(0), total_fee);

@@ -313,7 +313,9 @@ pub async fn handle_platform_subscription_webhook(
         || event_type.starts_with("member.")
         || event_type.starts_with("organization.");
     if is_ignored_meta {
-        return Ok(Json(json!({ "ok": true, "ignored": true, "event": event_type })));
+        return Ok(Json(
+            json!({ "ok": true, "ignored": true, "event": event_type }),
+        ));
     }
 
     let is_past_due = event_type.contains("past_due");
