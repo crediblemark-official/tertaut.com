@@ -1,4 +1,4 @@
-use axum::{Json, extract::State};
+use axum::{Json, extract::State, http::HeaderMap};
 use better_auth::integrations::axum::CurrentSession;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -25,6 +25,7 @@ pub struct AccountPlanCheckoutReq {
 pub async fn handle_create_account_plan_checkout(
     session: CurrentSession<AppAuthSchema>,
     State(state): State<AppState>,
+    headers: HeaderMap,
     Json(req): Json<AccountPlanCheckoutReq>,
 ) -> Result<Json<Value>, AppError> {
     let builder_id = resolve_builder_id(&state.db, &session).await?;
@@ -70,8 +71,14 @@ pub async fn handle_create_account_plan_checkout(
         )
         .await?;
         let base_url = state.config.better_auth_url.trim_end_matches('/');
+        let req_origin = headers
+            .get("origin")
+            .and_then(|v| v.to_str().ok())
+            .map(|s| s.trim().trim_end_matches('/'))
+            .filter(|s| s.starts_with("https://"))
+            .unwrap_or(base_url);
         let success_url =
-            format!("{base_url}/dashboard/account?plan_upgraded={normalized}&checkout_id={{CHECKOUT_ID}}");
+            format!("{req_origin}/dashboard/billing?plan_upgraded={normalized}&checkout_id={{CHECKOUT_ID}}");
         let (checkout_id, checkout_url) = create_polar_checkout(
             &state.http,
             &state.config.polar_api_base,
@@ -81,7 +88,7 @@ pub async fn handle_create_account_plan_checkout(
             &payer_email,
             normalized,
             &success_url,
-            Some(base_url),
+            Some(req_origin),
         )
         .await?;
 
