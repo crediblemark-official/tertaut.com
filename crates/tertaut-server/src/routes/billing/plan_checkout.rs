@@ -81,6 +81,7 @@ pub async fn handle_create_account_plan_checkout(
             &payer_email,
             normalized,
             &success_url,
+            Some(base_url),
         )
         .await?;
 

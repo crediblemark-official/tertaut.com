@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { PlanCheckoutModalState } from "../../../composables/usePlanCheckout";
+import { usePolarEmbed } from "../../../lib/polarEmbed";
 import { EWALLETS, OTCS, VA_BANKS } from "../../../lib/planCheckoutTypes";
 import { copyText } from "../../../lib/api";
 import AppButton from "../../common/AppButton.vue";
@@ -9,6 +10,8 @@ defineProps<{
   busy: boolean;
   ewalletPhone: string;
 }>();
+
+const { embedBusy, openPolarEmbed } = usePolarEmbed();
 
 const emit = defineEmits<{
   selectMethod: [planTier: string, method: PlanCheckoutModalState["method"], subCode?: string];
@@ -185,15 +188,15 @@ const emit = defineEmits<{
           Untuk pengguna luar negeri. Mendukung Kartu Kredit/Debit global, Apple Pay, Google Pay,
           serta penanganan pajak internasional otomatis.
         </p>
-        <a
+        <AppButton
           v-if="modal.checkoutUrl"
-          :href="modal.checkoutUrl"
-          target="_blank"
-          rel="noopener"
-          class="mt-3 inline-block"
+          class="mt-3"
+          size="sm"
+          :loading="embedBusy"
+          @click="openPolarEmbed(modal.checkoutUrl)"
         >
-          <AppButton size="sm">Bayar via Polar.sh &rarr;</AppButton>
-        </a>
+          Bayar via Polar.sh &rarr;
+        </AppButton>
       </div>
 
       <div v-else class="rounded-none border border-slate-200 bg-surface p-4">

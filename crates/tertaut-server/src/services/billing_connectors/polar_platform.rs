@@ -125,20 +125,25 @@ pub async fn create_polar_checkout(
     customer_email: &str,
     plan_tier: &str,
     success_url: &str,
+    embed_origin: Option<&str>,
 ) -> Result<(String, String), AppError> {
     let url = format!("{}/checkouts/", api_base.trim_end_matches('/'));
+    let mut payload = json!({
+        "products": [product_id],
+        "customer_email": customer_email,
+        "success_url": success_url,
+        "metadata": {
+            "userId": user_id,
+            "planTier": plan_tier,
+        }
+    });
+    if let Some(origin) = embed_origin.map(str::trim).filter(|s| !s.is_empty()) {
+        payload["embed_origin"] = json!(origin);
+    }
     let resp = http
         .post(&url)
         .bearer_auth(token)
-        .json(&json!({
-            "products": [product_id],
-            "customer_email": customer_email,
-            "success_url": success_url,
-            "metadata": {
-                "userId": user_id,
-                "planTier": plan_tier,
-            }
-        }))
+        .json(&payload)
         .send()
         .await
         .map_err(|e| AppError::Internal(anyhow::anyhow!("Polar checkout request failed: {e}")))?;
