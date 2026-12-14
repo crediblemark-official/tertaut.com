@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref, watch } from "vue";
-import { apiJson, extractApiError } from "../../lib/api";
+import { computed, ref, watch } from "vue";
+import { apiJson, copyText, extractApiError } from "../../lib/api";
 import AppIcon from "../AppIcon.vue";
 import AppBadge from "../common/AppBadge.vue";
 import AppButton from "../common/AppButton.vue";
@@ -33,6 +33,21 @@ const checkoutSource = ref<"none" | "managed_payment">(
 );
 const saving = ref(false);
 const confirmDelete = ref(false);
+
+const s2sSnippet = computed(
+  () => `// Panggil di webhook handler Stripe / Polar.sh / Paddle Anda:
+const lic = await tertaut.s2s.issueLicense({
+  appId: "${props.product.id}",
+  customerEmail: buyerEmail,
+  maxSeats: 3,
+});`
+);
+
+async function copyS2sSnippet() {
+  if (await copyText(s2sSnippet.value)) {
+    emit("toast", "Snippet Server-to-Server disalin");
+  }
+}
 const deleting = ref(false);
 
 watch(
@@ -150,7 +165,7 @@ async function deleteProduct() {
           v-model="checkoutSource"
           class="min-h-[44px] w-full rounded-none border-2 border-slate-950 bg-surface px-3 text-sm text-slate-950"
         >
-          <option value="none">Tidak dihubungkan</option>
+          <option value="none">Mandiri (Server-to-Server / Pakai PG Sendiri)</option>
           <option value="managed_payment">Managed Payment</option>
         </select>
         <div
@@ -159,10 +174,34 @@ async function deleteProduct() {
         >
           Checkout produk ini memakai Payment. Konfigurasi dan mode Payment dikelola terpisah.
         </div>
-        <p v-else class="text-xs text-slate-600">
-          Lisensi tetap berjalan mandiri. Anda dapat menghubungkan Payment bila ingin menerima
-          pembayaran melalui Tertaut.
-        </p>
+        <div v-else class="space-y-2.5 border border-slate-300 bg-surface p-3 text-xs">
+          <p class="leading-relaxed text-slate-700">
+            Pakai <strong>Stripe, Polar.sh, Paddle</strong>, atau sistem pembayaran sendiri? Tagih
+            pembeli di PG Anda, lalu terbitkan lisensi otomatis dari webhook backend lewat
+            <code class="font-mono font-semibold text-slate-950">POST /v1/licenses/issue</code>.
+          </p>
+          <pre
+            class="overflow-x-auto border border-slate-950 bg-slate-950 p-2.5 font-mono text-[11px] leading-relaxed text-slate-100"
+          ><code>{{ s2sSnippet }}</code></pre>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              @click="copyS2sSnippet"
+              class="inline-flex min-h-[34px] items-center gap-1.5 border border-slate-950 bg-amber-300 px-2.5 py-1 font-mono text-[11px] font-bold text-slate-950 hover:bg-amber-200"
+            >
+              <AppIcon name="copy" :size="12" />
+              <span>Salin Snippet</span>
+            </button>
+            <a
+              href="/docs/api/server-to-server/"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="font-mono text-[11px] font-bold text-amber-700 underline hover:text-slate-950"
+            >
+              Baca Docs Server-to-Server →
+            </a>
+          </div>
+        </div>
       </div>
 
       <AppButton type="submit" :loading="saving">Simpan</AppButton>
