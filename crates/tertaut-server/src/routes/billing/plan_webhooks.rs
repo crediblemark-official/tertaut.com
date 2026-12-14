@@ -306,10 +306,25 @@ pub async fn handle_platform_subscription_webhook(
         .and_then(|v| v.as_str())
         .map(str::to_string);
 
-    let is_revoke = event_type.contains("cancel")
-        || event_type.contains("refund")
-        || event_type.contains("revoked")
-        || event_type.contains("expired");
+    let is_ignored_meta = event_type.starts_with("product.")
+        || event_type.starts_with("benefit.")
+        || event_type.starts_with("benefit_grant.")
+        || event_type.starts_with("discount.")
+        || event_type.starts_with("member.")
+        || event_type.starts_with("organization.");
+    if is_ignored_meta {
+        return Ok(Json(json!({ "ok": true, "ignored": true, "event": event_type })));
+    }
+
+    let is_past_due = event_type.contains("past_due");
+    let is_paused = event_type.contains("paused");
+    let is_uncanceled = event_type.contains("uncanceled") || event_type.contains("resumed");
+    let is_revoke = !is_uncanceled
+        && (event_type.contains("cancel")
+            || event_type.contains("refund")
+            || event_type.contains("dispute")
+            || event_type.contains("revoked")
+            || event_type.contains("expired"));
 
     let (target_tier, status) = if is_revoke {
         ("free", "canceled")
@@ -336,7 +351,14 @@ pub async fn handle_platform_subscription_webhook(
                 )));
             }
         };
-        (tier, "active")
+        let next_status = if is_past_due {
+            "past_due"
+        } else if is_paused {
+            "paused"
+        } else {
+            "active"
+        };
+        (tier, next_status)
     };
 
     sqlx::query(
