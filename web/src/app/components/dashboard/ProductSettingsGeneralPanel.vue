@@ -36,10 +36,10 @@ const confirmDelete = ref(false);
 
 const s2sSnippet = computed(
   () => `// Panggil di webhook handler Stripe / Polar.sh / Paddle Anda:
-const lic = await tertaut.s2s.issueLicense({
+const lic = await tertaut.s2s.licenses.issue({
   appId: "${props.product.id}",
   customerEmail: buyerEmail,
-  maxSeats: 3,
+  seats: 3,
 });`
 );
 
