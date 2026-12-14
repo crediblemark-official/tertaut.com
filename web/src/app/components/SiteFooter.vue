@@ -19,22 +19,28 @@ import BrandLogo from "./BrandLogo.vue";
         </p>
       </div>
       <div
-        class="grid grid-cols-2 gap-1 text-xs font-semibold text-slate-700 sm:flex sm:flex-wrap sm:gap-6"
+        class="grid grid-cols-2 gap-1 text-xs font-semibold text-slate-700 sm:flex sm:flex-wrap sm:gap-5"
       >
-        <a href="/pricing/" class="min-h-[44px] inline-flex items-center hover:text-slate-950">
+        <a href="/about/" class="inline-flex min-h-[44px] items-center hover:text-slate-950">
+          Tentang
+        </a>
+        <a href="/pricing/" class="inline-flex min-h-[44px] items-center hover:text-slate-950">
           Harga
         </a>
-        <a href="/docs/" class="min-h-[44px] inline-flex items-center hover:text-slate-950">
+        <a href="/docs/" class="inline-flex min-h-[44px] items-center hover:text-slate-950">
           Dokumentasi
         </a>
-        <a href="/portal/" class="min-h-[44px] inline-flex items-center hover:text-slate-950">
+        <a href="/portal/" class="inline-flex min-h-[44px] items-center hover:text-slate-950">
           Portal Pelanggan
         </a>
-        <a
-          href="/dashboard/products"
-          class="min-h-[44px] inline-flex items-center hover:text-slate-950"
-        >
-          Dasbor Vendor
+        <a href="/privacy/" class="inline-flex min-h-[44px] items-center hover:text-slate-950">
+          Privasi
+        </a>
+        <a href="/terms/" class="inline-flex min-h-[44px] items-center hover:text-slate-950">
+          Syarat &amp; Ketentuan
+        </a>
+        <a href="/contact/" class="inline-flex min-h-[44px] items-center hover:text-slate-950">
+          Kontak
         </a>
       </div>
     </div>

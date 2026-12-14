@@ -112,7 +112,11 @@ pub async fn host_routing_middleware(mut req: Request, next: Next) -> Response {
                 || path.starts_with("/pay")
                 || path.starts_with("/portal")
                 || path.starts_with("/pricing")
-                || path.starts_with("/reseller"))
+                || path.starts_with("/reseller")
+                || path.starts_with("/about")
+                || path.starts_with("/privacy")
+                || path.starts_with("/terms")
+                || path.starts_with("/contact"))
         {
             return redirect_permanent(&format!("https://tertaut.com{pq}"));
         }
