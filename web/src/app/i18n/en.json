@@ -34,6 +34,17 @@
     "openDashboard": "Open Dashboard",
     "toggleMenu": "Toggle navigation menu"
   },
+  "siteFooter": {
+    "tagline": "Software Licensing, Entitlements & Managed Payment Automation.",
+    "copyright": "Tertaut. All rights reserved.",
+    "about": "About",
+    "pricing": "Pricing",
+    "docs": "Docs",
+    "portal": "Customer Portal",
+    "privacy": "Privacy",
+    "terms": "Terms",
+    "contact": "Contact"
+  },
   "header": {
     "toggleNav": "Toggle navigation menu",
     "backProducts": "Back to all products",

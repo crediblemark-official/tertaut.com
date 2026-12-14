@@ -1,87 +1,11 @@
 ---
 import PublicLayout from "../layouts/PublicLayout.astro";
+import PublicLegalPages from "../app/components/PublicLegalPages.vue";
 ---
 
 <PublicLayout
-  title="Kebijakan Privasi | Tertaut"
+  title="Kebijakan Privasi | Privacy Policy — Tertaut"
   description="Kebijakan Privasi platform Tertaut (PT Retas Lintas Batas) mengenai pengelolaan data akun, lisensi, sidik jari perangkat, dan transaksi pembayaran."
 >
-  <section class="w-full border-b-2 border-slate-950 px-0 sm:px-6 lg:px-8">
-    <div class="wa-rail px-4 py-12 sm:px-6 sm:py-16">
-      <div class="max-w-3xl">
-        <p class="font-mono text-xs font-semibold uppercase tracking-widest text-amber-700">
-          Kebijakan Privasi · Privacy Policy
-        </p>
-        <h1 class="mt-2 text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">
-          Kebijakan Privasi Tertaut
-        </h1>
-        <p class="mt-3 font-mono text-xs text-slate-600">
-          Pengelola: PT Retas Lintas Batas · Terakhir diperbarui: Desember 2026
-        </p>
-      </div>
-    </div>
-  </section>
-
-  <section class="w-full border-b-2 border-slate-950 bg-surface px-0 sm:px-6 lg:px-8">
-    <div class="wa-rail divide-y-2 divide-slate-950">
-      <article class="px-4 py-8 sm:px-8">
-        <h2 class="text-lg font-extrabold text-slate-950">1. Data yang Kami Kumpulkan</h2>
-        <ul class="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-slate-700">
-          <li>
-            <strong>Data Akun Vendor:</strong> nama, alamat email, kredensial autentikasi, serta
-            pengaturan produk dan rekening tujuan pencairan.
-          </li>
-          <li>
-            <strong>Data Pelanggan &amp; Lisensi:</strong> email pembeli, kunci lisensi, status
-            aktivasi, tanggal kedaluwarsa, serta metadata paket yang diterbitkan vendor.
-          </li>
-          <li>
-            <strong>Sidik Jari Perangkat (HWID):</strong> dikirim ke server dalam bentuk hash
-            kriptografis (<code class="font-mono text-xs">SHA-256</code> dengan format
-            <code class="font-mono text-xs">hwid_&lt;32 hex&gt;</code>), bukan data identitas mesin
-            mentah.
-          </li>
-          <li>
-            <strong>Data Transaksi Pembayaran:</strong> ID pesanan, nominal, metode pembayaran
-            (QRIS, VA, E-Wallet), dan status settlement dari mitra Payment Gateway berizin (Xendit).
-            Tertaut tidak menyimpan nomor kartu kredit atau kredensial perbankan pembeli.
-          </li>
-          <li>
-            <strong>Log Keamanan &amp; Audit:</strong> alamat IP, stempel waktu permintaan API, dan
-            rekaman audit untuk pencegahan penyalahgunaan serta integritas sistem.
-          </li>
-        </ul>
-      </article>
-
-      <article class="px-4 py-8 sm:px-8">
-        <h2 class="text-lg font-extrabold text-slate-950">2. Tujuan Penggunaan Data</h2>
-        <p class="mt-3 text-sm leading-relaxed text-slate-700">
-          Data digunakan semata-mata untuk mengoperasikan layanan lisensi Ed25519, memverifikasi
-          batas perangkat/seat, memproses Payment Link dan pencairan saldo vendor, mengirim email
-          portal pelanggan atau notifikasi transaksi, serta memenuhi kewajiban hukum dan pencegahan
-          penipuan. Kami tidak menjual atau menyewakan data pribadi kepada pihak ketiga.
-        </p>
-      </article>
-
-      <article class="px-4 py-8 sm:px-8">
-        <h2 class="text-lg font-extrabold text-slate-950">3. Keamanan &amp; Penyimpanan Data</h2>
-        <p class="mt-3 text-sm leading-relaxed text-slate-700">
-          Komunikasi API dilindungi enkripsi TLS. Kunci penandatanganan lisensi menggunakan skema
-          asimetris Ed25519, dan notifikasi webhook ditandatangani dengan HMAC-SHA256. Data disimpan
-          selama akun aktif atau selama diperlukan untuk rekonsiliasi keuangan dan kepatuhan hukum
-          yang berlaku di Indonesia.
-        </p>
-      </article>
-
-      <article class="px-4 py-8 sm:px-8">
-        <h2 class="text-lg font-extrabold text-slate-950">4. Hak Pengguna &amp; Kontak Privasi</h2>
-        <p class="mt-3 text-sm leading-relaxed text-slate-700">
-          Anda berhak meminta akses, pembaruan, atau penghapusan data pribadi Anda sesuai ketentuan
-          UU Perlindungan Data Pribadi (UU PDP) di Indonesia. Untuk permintaan terkait privasi,
-          hubungi kami melalui halaman <a href="/contact/" class="font-bold text-amber-700 underline">Kontak</a> atau email ke
-          <a href="mailto:legal@tertaut.com" class="font-mono font-semibold text-slate-950 underline">legal@tertaut.com</a>.
-        </p>
-      </article>
-    </div>
-  </section>
+  <PublicLegalPages client:load page="privacy" />
 </PublicLayout>

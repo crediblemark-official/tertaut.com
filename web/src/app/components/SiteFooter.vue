@@ -1,5 +1,8 @@
 <script setup lang="ts">
+import { useI18n } from "../composables/useI18n";
 import BrandLogo from "./BrandLogo.vue";
+
+const { t } = useI18n();
 </script>
 
 <template>
@@ -12,35 +15,35 @@ import BrandLogo from "./BrandLogo.vue";
           <BrandLogo :size="26" />
         </a>
         <p class="mt-2 text-xs text-slate-600">
-          Otomatisasi Lisensi Software, Hak Akses &amp; Pembayaran.
+          {{ t("siteFooter.tagline") }}
         </p>
         <p class="mt-2 font-mono text-[11px] text-slate-600">
-          © {{ new Date().getFullYear() }} Tertaut. Seluruh hak cipta dilindungi.
+          © {{ new Date().getFullYear() }} {{ t("siteFooter.copyright") }}
         </p>
       </div>
       <div
         class="grid grid-cols-2 gap-1 text-xs font-semibold text-slate-700 sm:flex sm:flex-wrap sm:gap-5"
       >
         <a href="/about/" class="inline-flex min-h-[44px] items-center hover:text-slate-950">
-          Tentang
+          {{ t("siteFooter.about") }}
         </a>
         <a href="/pricing/" class="inline-flex min-h-[44px] items-center hover:text-slate-950">
-          Harga
+          {{ t("siteFooter.pricing") }}
         </a>
         <a href="/docs/" class="inline-flex min-h-[44px] items-center hover:text-slate-950">
-          Dokumentasi
+          {{ t("siteFooter.docs") }}
         </a>
         <a href="/portal/" class="inline-flex min-h-[44px] items-center hover:text-slate-950">
-          Portal Pelanggan
+          {{ t("siteFooter.portal") }}
         </a>
         <a href="/privacy/" class="inline-flex min-h-[44px] items-center hover:text-slate-950">
-          Privasi
+          {{ t("siteFooter.privacy") }}
         </a>
         <a href="/terms/" class="inline-flex min-h-[44px] items-center hover:text-slate-950">
-          Syarat &amp; Ketentuan
+          {{ t("siteFooter.terms") }}
         </a>
         <a href="/contact/" class="inline-flex min-h-[44px] items-center hover:text-slate-950">
-          Kontak
+          {{ t("siteFooter.contact") }}
         </a>
       </div>
     </div>

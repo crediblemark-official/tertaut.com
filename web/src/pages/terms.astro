@@ -1,89 +1,11 @@
 ---
 import PublicLayout from "../layouts/PublicLayout.astro";
+import PublicLegalPages from "../app/components/PublicLegalPages.vue";
 ---
 
 <PublicLayout
-  title="Syarat & Ketentuan | Tertaut"
+  title="Syarat & Ketentuan | Terms of Service — Tertaut"
   description="Syarat dan Ketentuan Penggunaan layanan Tertaut (Terms of Service) yang dikelola oleh PT Retas Lintas Batas."
 >
-  <section class="w-full border-b-2 border-slate-950 px-0 sm:px-6 lg:px-8">
-    <div class="wa-rail px-4 py-12 sm:px-6 sm:py-16">
-      <div class="max-w-3xl">
-        <p class="font-mono text-xs font-semibold uppercase tracking-widest text-amber-700">
-          Syarat &amp; Ketentuan · Terms of Service
-        </p>
-        <h1 class="mt-2 text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">
-          Ketentuan Layanan Tertaut
-        </h1>
-        <p class="mt-3 font-mono text-xs text-slate-600">
-          Pengelola: PT Retas Lintas Batas · Terakhir diperbarui: Desember 2026
-        </p>
-      </div>
-    </div>
-  </section>
-
-  <section class="w-full border-b-2 border-slate-950 bg-surface px-0 sm:px-6 lg:px-8">
-    <div class="wa-rail divide-y-2 divide-slate-950">
-      <article class="px-4 py-8 sm:px-8">
-        <h2 class="text-lg font-extrabold text-slate-950">1. Ruang Lingkup Layanan</h2>
-        <p class="mt-3 text-sm leading-relaxed text-slate-700">
-          Dengan mendaftar atau menggunakan layanan <span class="font-mono">tertaut.com</span>, Anda
-          menyetujui ketentuan ini dengan <strong class="text-slate-950">PT Retas Lintas Batas</strong>.
-          Tertaut menyediakan infrastruktur manajemen lisensi perangkat lunak berbasis Ed25519,
-          Package Proxy, serta layanan Managed Payment (Payment Link dan pencairan dana) untuk
-          penjualan produk digital yang sah.
-        </p>
-      </article>
-
-      <article class="px-4 py-8 sm:px-8">
-        <h2 class="text-lg font-extrabold text-slate-950">2. Akun, API Key, &amp; Kewajiban Vendor</h2>
-        <ul class="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-slate-700">
-          <li>
-            Anda bertanggung jawab menjaga kerahasiaan kredensial akun, API key
-            (<code class="font-mono text-xs">tt_secret_*</code>, <code class="font-mono text-xs">mp_*</code>),
-            dan webhook secret milik produk Anda.
-          </li>
-          <li>
-            Anda menjamin perangkat lunak atau paket yang didistribusikan melalui Tertaut tidak
-            mengandung malware, tidak melanggar hak cipta pihak lain, dan tidak melanggar hukum di
-            Indonesia.
-          </li>
-          <li>
-            Penggunaan kuota aktivasi dan bandwidth Package Proxy mengikuti batas paket langganan
-            yang aktif pada akun Anda.
-          </li>
-        </ul>
-      </article>
-
-      <article class="px-4 py-8 sm:px-8">
-        <h2 class="text-lg font-extrabold text-slate-950">3. Managed Payment, Biaya, &amp; Pencairan</h2>
-        <ul class="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-slate-700">
-          <li>
-            Transaksi pembayaran diproses melalui mitra Payment Gateway berizin Bank Indonesia
-            (Xendit). Nilai bersih yang masuk ke saldo vendor sudah memperhitungkan biaya channel
-            pembayaran (MDR/processing fee dan PPN terkait) serta biaya platform sesuai paket Anda.
-          </li>
-          <li>
-            Dana transaksi tunduk pada masa kliring/settlement sebelum berstatus siap dicairkan ke
-            rekening bank atau e-wallet lokal terdaftar.
-          </li>
-          <li>
-            Tertaut berhak menahan sementara atau meninjau transaksi yang terindikasi penipuan,
-            chargeback, atau penyalahgunaan sistem pembayaran.
-          </li>
-        </ul>
-      </article>
-
-      <article class="px-4 py-8 sm:px-8">
-        <h2 class="text-lg font-extrabold text-slate-950">4. Penghentian Layanan &amp; Hukum Berlaku</h2>
-        <p class="mt-3 text-sm leading-relaxed text-slate-700">
-          Tertaut dapat menangguhkan atau menutup akses akun yang terbukti melanggar ketentuan ini
-          atau ketentuan mitra sistem pembayaran. Ketentuan ini diatur dan ditafsirkan berdasarkan
-          hukum Negara Kesatuan Republik Indonesia. Pertanyaan hukum dapat dikirim melalui halaman
-          <a href="/contact/" class="font-bold text-amber-700 underline">Kontak</a> atau
-          <a href="mailto:legal@tertaut.com" class="font-mono font-semibold text-slate-950 underline">legal@tertaut.com</a>.
-        </p>
-      </article>
-    </div>
-  </section>
+  <PublicLegalPages client:load page="terms" />
 </PublicLayout>

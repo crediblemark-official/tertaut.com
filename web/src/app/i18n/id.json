@@ -34,6 +34,17 @@
     "openDashboard": "Buka Dasbor",
     "toggleMenu": "Buka/tutup menu navigasi"
   },
+  "siteFooter": {
+    "tagline": "Otomatisasi Lisensi Software, Hak Akses & Pembayaran.",
+    "copyright": "Tertaut. Seluruh hak cipta dilindungi.",
+    "about": "Tentang",
+    "pricing": "Harga",
+    "docs": "Dokumentasi",
+    "portal": "Portal Pelanggan",
+    "privacy": "Privasi",
+    "terms": "Syarat & Ketentuan",
+    "contact": "Kontak"
+  },
   "header": {
     "toggleNav": "Buka/tutup menu navigasi",
     "backProducts": "Kembali ke semua produk",
