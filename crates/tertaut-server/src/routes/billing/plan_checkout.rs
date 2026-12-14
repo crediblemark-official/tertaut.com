@@ -265,6 +265,7 @@ pub async fn handle_create_account_plan_checkout(
         let resp = state
             .http
             .post("https://api.xendit.co/ewallets/charges")
+            .header("callback-url", &webhook_cb_url)
             .header("x-callback-url", &webhook_cb_url)
             .basic_auth(xendit_key, Some(""))
             .json(&json!({
