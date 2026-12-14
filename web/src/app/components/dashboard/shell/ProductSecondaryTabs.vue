@@ -5,7 +5,6 @@ import ProductSubTabBar from "./ProductSubTabBar.vue";
 import AuditMeteringPanel from "../AuditMeteringPanel.vue";
 import EnterpriseLabPanel from "../EnterpriseLabPanel.vue";
 import LicensingPanel from "../LicensingPanel.vue";
-import MigratorPanel from "../MigratorPanel.vue";
 import ProductSettingsGeneralPanel from "../ProductSettingsGeneralPanel.vue";
 import ResellersDomainsPanel from "../ResellersDomainsPanel.vue";
 
@@ -81,12 +80,6 @@ const emit = defineEmits<{
           emit('backProducts');
         }
       "
-    />
-    <MigratorPanel
-      v-else-if="settingsSubTab === 'import'"
-      :appId="product.id"
-      @refresh="emit('refresh')"
-      @toast="(m, v) => emit('toast', m, v)"
     />
     <ResellersDomainsPanel
       v-else-if="settingsSubTab === 'domains'"

@@ -33,12 +33,6 @@ describe("dashboardNav 4-pillar architecture", () => {
     ]);
     expect(LICENSE_SUB_TABS.map((t) => t.id)).toEqual(["keys", "airgap", "policy"]);
     expect(DIST_SUB_TABS.map((t) => t.id)).toEqual(["proxy", "releases", "outbound"]);
-    expect(SETTINGS_SUB_TABS.map((t) => t.id)).toEqual([
-      "general",
-      "import",
-      "domains",
-      "audit",
-      "sso",
-    ]);
+    expect(SETTINGS_SUB_TABS.map((t) => t.id)).toEqual(["general", "domains", "audit", "sso"]);
   });
 });

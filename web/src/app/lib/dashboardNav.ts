@@ -5,7 +5,7 @@ export type MonetizationSubTab = "plans" | "coupons" | "transactions";
 export type CustomersSubTab = "customers" | "entitlements" | "metering" | "resellers";
 export type LicenseSubTab = "keys" | "airgap" | "policy";
 export type DistSubTab = "proxy" | "releases" | "outbound";
-export type SettingsSubTab = "general" | "import" | "domains" | "audit" | "sso";
+export type SettingsSubTab = "general" | "domains" | "audit" | "sso";
 
 export interface NavItem<T extends string> {
   id: T;
@@ -85,7 +85,6 @@ export const DIST_SUB_TABS: NavItem<DistSubTab>[] = [
 
 export const SETTINGS_SUB_TABS: NavItem<SettingsSubTab>[] = [
   { id: "general", label: "Umum & Mode Produk", labelKey: "nav.generalMode", icon: "sliders" },
-  { id: "import", label: "Impor / Migrasi", labelKey: "nav.importer", icon: "refresh" },
   { id: "domains", label: "Domain Kustom", labelKey: "nav.customDomain", icon: "globe" },
   { id: "audit", label: "Catatan Audit", labelKey: "nav.auditLog", icon: "terminal" },
   { id: "sso", label: "SAML & SCIM", labelKey: "nav.samlScim", icon: "shield", badge: "LAB" },

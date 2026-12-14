@@ -20,7 +20,6 @@ const emit = defineEmits<{
       slug: string;
       appType: string;
       productMode: string;
-      startWith: "empty" | "import";
       priceCents: number;
       currency: string;
       planName: string;
@@ -34,7 +33,6 @@ const emit = defineEmits<{
 
 const name = ref("");
 const slug = ref("");
-const startWith = ref<"empty" | "import">("empty");
 const priceCents = ref(299000);
 const currency = ref("IDR");
 const planName = ref("Paket Utama");
@@ -47,7 +45,6 @@ function onSubmit() {
     slug: slug.value,
     appType: "desktop_onprem",
     productMode: "hybrid",
-    startWith: startWith.value,
     priceCents: Number(priceCents.value) || 0,
     currency: currency.value,
     planName: planName.value.trim() || "Paket Utama",
@@ -133,29 +130,6 @@ function onSubmit() {
               <option value="IDR">IDR</option>
               <option value="USD">USD</option>
             </select>
-          </div>
-        </div>
-      </div>
-
-      <div class="grid grid-cols-1 gap-3">
-        <div class="space-y-1.5">
-          <span
-            class="block font-mono text-[11px] font-bold uppercase tracking-wider text-slate-900"
-            >{{ t("products.startWithLabel") }}</span
-          >
-          <div class="grid grid-cols-2 gap-2">
-            <label
-              class="flex h-[44px] cursor-pointer items-center gap-2 border-2 border-slate-950 bg-surface px-2.5 text-xs font-semibold"
-            >
-              <input v-model="startWith" type="radio" value="empty" />
-              <span>{{ t("products.startEmpty") }}</span>
-            </label>
-            <label
-              class="flex h-[44px] cursor-pointer items-center gap-2 border-2 border-slate-950 bg-surface px-2.5 text-xs font-semibold"
-            >
-              <input v-model="startWith" type="radio" value="import" />
-              <span>{{ t("products.startImport") }}</span>
-            </label>
           </div>
         </div>
       </div>

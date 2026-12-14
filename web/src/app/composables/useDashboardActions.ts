@@ -140,12 +140,7 @@ export function useDashboardActions(
         refs.createdApiKeyReveal.value = { appId: data.id, name: data.name, apiKey: data.apiKey };
       await loadOverview();
       showToast(`Produk ${data.name} dibuat`, "success");
-      if (payload.startWith === "import") {
-        refs.settingsSubTab.value = "import";
-        await openWorkspace(data.id, "settings");
-      } else {
-        await openWorkspace(data.id, "overview");
-      }
+      await openWorkspace(data.id, "overview");
     } catch (e: any) {
       showToast(extractApiError(e?.message, "Gagal membuat produk"), "error");
     } finally {
