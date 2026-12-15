@@ -114,10 +114,14 @@ pub async fn ensure_polar_product(
     Ok((id.to_string(), price_cents, name))
 }
 
+pub struct PolarClient<'a> {
+    pub http: &'a Client,
+    pub api_base: &'a str,
+    pub token: &'a str,
+}
+
 pub async fn create_polar_checkout(
-    http: &Client,
-    api_base: &str,
-    token: &str,
+    polar: &PolarClient<'_>,
     product_id: &str,
     user_id: &str,
     customer_email: &str,
@@ -125,7 +129,7 @@ pub async fn create_polar_checkout(
     success_url: &str,
     embed_origin: Option<&str>,
 ) -> Result<(String, String), AppError> {
-    let url = format!("{}/checkouts/", api_base.trim_end_matches('/'));
+    let url = format!("{}/checkouts/", polar.api_base.trim_end_matches('/'));
     let mut payload = json!({
         "products": [product_id],
         "customer_email": customer_email,
@@ -138,9 +142,10 @@ pub async fn create_polar_checkout(
     if let Some(origin) = embed_origin.map(str::trim).filter(|s| !s.is_empty()) {
         payload["embed_origin"] = json!(origin);
     }
-    let resp = http
+    let resp = polar
+        .http
         .post(&url)
-        .bearer_auth(token)
+        .bearer_auth(polar.token)
         .json(&payload)
         .send()
         .await
@@ -282,9 +287,7 @@ pub async fn ensure_polar_managed_product(
 }
 
 pub async fn create_polar_managed_checkout(
-    http: &Client,
-    api_base: &str,
-    token: &str,
+    polar: &PolarClient<'_>,
     product_id: &str,
     transaction_id: &str,
     app_id: &str,
@@ -292,10 +295,11 @@ pub async fn create_polar_managed_checkout(
     amount_cents: i64,
     success_url: &str,
 ) -> Result<(String, String), AppError> {
-    let url = format!("{}/checkouts/", api_base.trim_end_matches('/'));
-    let resp = http
+    let url = format!("{}/checkouts/", polar.api_base.trim_end_matches('/'));
+    let resp = polar
+        .http
         .post(&url)
-        .bearer_auth(token)
+        .bearer_auth(polar.token)
         .json(&json!({
             "products": [product_id],
             "amount": amount_cents,

@@ -279,8 +279,7 @@ pub async fn handle_reseller_issue(
 
     let _ = crate::services::audit::record_audit_log(
         &state.db,
-        "reseller",
-        &reseller_id,
+        ("reseller", &reseller_id),
         Some(&req.app_id),
         "reseller.issue",
         "license",
@@ -530,8 +529,7 @@ pub async fn handle_pay_reseller_commission(
 
     let _ = crate::services::audit::record_audit_log(
         &state.db,
-        "builder",
-        &builder_id.to_string(),
+        ("builder", &builder_id.to_string()),
         None,
         "reseller.commission_payout",
         "reseller_org",

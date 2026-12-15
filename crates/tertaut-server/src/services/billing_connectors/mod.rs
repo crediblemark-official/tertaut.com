@@ -9,12 +9,12 @@ use uuid::Uuid;
 
 use crate::{error::AppError, services::audit::record_audit_log};
 pub use ledger::{
-    compute_mor_fee_breakdown, compute_mor_fee_cents, compute_mor_fee_for_channel,
-    record_ledger_entry, resolve_xendit_channel_rule,
+    LedgerEntryInput, compute_mor_fee_breakdown, compute_mor_fee_cents,
+    compute_mor_fee_for_channel, record_ledger_entry, resolve_xendit_channel_rule,
 };
 pub use polar_platform::{
-    create_polar_checkout, create_polar_managed_checkout, ensure_polar_managed_product,
-    ensure_polar_product, get_polar_checkout_paid, polar_plan_spec,
+    PolarClient, create_polar_checkout, create_polar_managed_checkout,
+    ensure_polar_managed_product, ensure_polar_product, get_polar_checkout_paid, polar_plan_spec,
 };
 pub use signatures::{
     BillingProvider, constant_time_eq, verify_hmac_sha256_hex, verify_midtrans_signature,
@@ -31,16 +31,29 @@ pub struct WebhookOutcome {
     pub license_key: Option<String>,
 }
 
+pub struct ProviderWebhookInput<'a> {
+    pub provider: BillingProvider,
+    pub app_id: &'a str,
+    pub external_event_id: &'a str,
+    pub mode: &'a str,
+    pub event_type: &'a str,
+    pub customer_email: Option<&'a str>,
+    pub payload: Value,
+}
+
 pub async fn process_provider_webhook(
     db: &PgPool,
-    provider: BillingProvider,
-    app_id: &str,
-    external_event_id: &str,
-    mode: &str,
-    event_type: &str,
-    customer_email: Option<&str>,
-    payload: Value,
+    input: ProviderWebhookInput<'_>,
 ) -> Result<WebhookOutcome, AppError> {
+    let ProviderWebhookInput {
+        provider,
+        app_id,
+        external_event_id,
+        mode,
+        event_type,
+        customer_email,
+        payload,
+    } = input;
     let project_exists: Option<String> =
         sqlx::query_scalar("SELECT id FROM projects WHERE id = $1")
             .bind(app_id)
@@ -184,22 +197,23 @@ pub async fn process_provider_webhook(
 
         record_ledger_entry(
             db,
-            app_id,
-            provider,
-            event_type,
-            &email,
-            &payload,
-            &license_key,
-            1,
-            external_event_id,
-            is_test,
+            LedgerEntryInput {
+                app_id,
+                provider,
+                event_type,
+                customer_email: &email,
+                payload: &payload,
+                license_key: &license_key,
+                sign: 1,
+                external_event_id,
+                is_test,
+            },
         )
         .await?;
 
         let _ = record_audit_log(
             db,
-            "billing_webhook",
-            provider.as_str(),
+            ("billing_webhook", provider.as_str()),
             Some(app_id),
             "license.auto_issued",
             "license",
@@ -274,21 +288,22 @@ pub async fn process_provider_webhook(
             let key: String = r.get("license_key");
             record_ledger_entry(
                 db,
-                app_id,
-                provider,
-                event_type,
-                email,
-                &payload,
-                &key,
-                -1,
-                external_event_id,
-                is_test,
+                LedgerEntryInput {
+                    app_id,
+                    provider,
+                    event_type,
+                    customer_email: email,
+                    payload: &payload,
+                    license_key: &key,
+                    sign: -1,
+                    external_event_id,
+                    is_test,
+                },
             )
             .await?;
             let _ = record_audit_log(
                 db,
-                "billing_webhook",
-                provider.as_str(),
+                ("billing_webhook", provider.as_str()),
                 Some(app_id),
                 "license.auto_revoked",
                 "license",

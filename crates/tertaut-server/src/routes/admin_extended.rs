@@ -121,8 +121,7 @@ async fn handle_admin_moderate_product(
 
     record_audit_log(
         &state.db,
-        "admin",
-        &admin_email,
+        ("admin", &admin_email),
         Some(clean_id),
         "admin.product.moderation",
         "project",
@@ -214,8 +213,7 @@ async fn handle_admin_retry_webhook(
     let deliv_str = delivery_id.to_string();
     record_audit_log(
         &state.db,
-        "admin",
-        &admin_email,
+        ("admin", &admin_email),
         Some(&app_id),
         "admin.webhook.retry",
         "webhook_delivery",
@@ -300,8 +298,7 @@ async fn handle_admin_create_coupon(
 
     record_audit_log(
         &state.db,
-        "admin",
-        &admin_email,
+        ("admin", &admin_email),
         None,
         "admin.coupon.create",
         "platform_coupon",
@@ -329,8 +326,7 @@ async fn handle_admin_delete_coupon(
     }
     record_audit_log(
         &state.db,
-        "admin",
-        &admin_email,
+        ("admin", &admin_email),
         None,
         "admin.coupon.delete",
         "platform_coupon",

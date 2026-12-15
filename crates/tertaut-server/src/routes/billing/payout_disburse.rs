@@ -285,8 +285,7 @@ pub async fn execute_payout_disbursement(
 
     let _ = record_audit_log(
         &state.db,
-        "platform_admin",
-        "api_key",
+        ("platform_admin", "api_key"),
         None,
         "payout.disbursed",
         "payout_request",
@@ -397,8 +396,7 @@ pub async fn handle_xendit_disbursement_webhook(
         let user_id: String = row.get("user_id");
         let _ = record_audit_log(
             &state.db,
-            "xendit_webhook",
-            "disbursement",
+            ("xendit_webhook", "disbursement"),
             None,
             "payout.reconciled",
             "payout_request",
@@ -469,9 +467,8 @@ pub async fn run_payout_reconciler(
                 {
                     sync_reseller_commission_for_payout(&db, payout_id, new_status).await;
                     let _ = record_audit_log(
-                        &db,
-                        "payout_reconciler",
-                        "poller",
+        &db,
+        ("payout_reconciler", "poller"),
                         None,
                         "payout.reconciled",
                         "payout_request",

@@ -225,8 +225,7 @@ pub async fn create_product(
 
     let _ = record_audit_log(
         db,
-        "vendor",
-        &builder_id.to_string(),
+        ("vendor", &builder_id.to_string()),
         Some(&app_id),
         "product.created",
         "project",
@@ -335,8 +334,7 @@ pub async fn rotate_product_api_key(
     let preview = mask_api_key(&new_key);
     let _ = record_audit_log(
         db,
-        "vendor",
-        &builder_id.to_string(),
+        ("vendor", &builder_id.to_string()),
         Some(app_id),
         "api_key.rotated",
         "project",

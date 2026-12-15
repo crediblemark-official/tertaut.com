@@ -89,18 +89,30 @@ pub fn compute_mor_fee_cents(gross_abs: i64, currency: &str) -> i64 {
     compute_mor_fee_breakdown(gross_abs, currency, 300).2
 }
 
-pub async fn record_ledger_entry(
-    db: &PgPool,
-    app_id: &str,
-    provider: BillingProvider,
-    event_type: &str,
-    customer_email: &str,
-    payload: &Value,
-    license_key: &str,
-    sign: i64,
-    external_event_id: &str,
-    is_test: bool,
-) -> Result<(), AppError> {
+pub struct LedgerEntryInput<'a> {
+    pub app_id: &'a str,
+    pub provider: BillingProvider,
+    pub event_type: &'a str,
+    pub customer_email: &'a str,
+    pub payload: &'a Value,
+    pub license_key: &'a str,
+    pub sign: i64,
+    pub external_event_id: &'a str,
+    pub is_test: bool,
+}
+
+pub async fn record_ledger_entry(db: &PgPool, entry: LedgerEntryInput<'_>) -> Result<(), AppError> {
+    let LedgerEntryInput {
+        app_id,
+        provider,
+        event_type,
+        customer_email,
+        payload,
+        license_key,
+        sign,
+        external_event_id,
+        is_test,
+    } = entry;
     let gross_abs = payload
         .pointer("/data/amount")
         .or_else(|| payload.get("amount"))

@@ -230,8 +230,10 @@ pub async fn activate_license(
 
     let _ = record_audit_log(
         db,
-        "client_sdk",
-        req.hwid_hash.as_deref().unwrap_or("anonymous"),
+        (
+            "client_sdk",
+            req.hwid_hash.as_deref().unwrap_or("anonymous"),
+        ),
         Some(&app_id),
         "license.activate",
         "license",

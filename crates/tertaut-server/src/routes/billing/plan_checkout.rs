@@ -80,10 +80,13 @@ pub async fn handle_create_account_plan_checkout(
         let success_url = format!(
             "{req_origin}/dashboard/billing?plan_upgraded={normalized}&checkout_id={{CHECKOUT_ID}}"
         );
+        let polar = crate::services::billing_connectors::PolarClient {
+            http: &state.http,
+            api_base: &state.config.polar_api_base,
+            token: polar_token,
+        };
         let (checkout_id, checkout_url) = create_polar_checkout(
-            &state.http,
-            &state.config.polar_api_base,
-            polar_token,
+            &polar,
             &product_id,
             &user_id,
             &payer_email,

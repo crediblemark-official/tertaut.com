@@ -160,8 +160,7 @@ pub async fn proxy_package_request(
     let lic_id: String = lic_row.get("id");
     let _ = record_audit_log(
         db,
-        "package_proxy",
-        &lic_id,
+        ("package_proxy", &lic_id),
         Some(app_id),
         "proxy.fetch",
         ecosystem,
@@ -175,7 +174,6 @@ pub async fn proxy_package_request(
     } else {
         let stream = upstream_resp.bytes_stream();
         let db = db.clone();
-        let owner_id = owner_id;
         let month_key = chrono::Utc::now().format("%Y-%m").to_string();
         let transferred = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
         let stream = futures_util::StreamExt::then(stream, move |chunk| {

@@ -31,14 +31,14 @@ pub fn compute_entry_hash(
 
 pub async fn record_audit_log(
     db: &PgPool,
-    actor_type: &str,
-    actor_id: &str,
+    actor: (&str, &str),
     app_id: Option<&str>,
     action: &str,
     resource_type: &str,
     resource_id: &str,
     metadata: Value,
 ) -> Result<(), AppError> {
+    let (actor_type, actor_id) = actor;
     let mut tx = db.begin().await?;
     sqlx::query("SELECT pg_advisory_xact_lock($1)")
         .bind(AUDIT_CHAIN_LOCK_ID)

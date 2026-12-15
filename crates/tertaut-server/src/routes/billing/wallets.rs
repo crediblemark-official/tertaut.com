@@ -216,8 +216,7 @@ pub async fn handle_topup_wallet(
 
     let _ = record_audit_log(
         &state.db,
-        "builder",
-        &builder_id.to_string(),
+        ("builder", &builder_id.to_string()),
         Some(app_id),
         "wallet.topup",
         "credit_wallet",
@@ -324,8 +323,7 @@ pub async fn handle_debit_wallet(
 
     let _ = record_audit_log(
         &state.db,
-        "builder",
-        &builder_id.to_string(),
+        ("builder", &builder_id.to_string()),
         Some(req.app_id.trim()),
         "wallet.debit",
         "credit_wallet",

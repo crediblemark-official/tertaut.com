@@ -362,8 +362,7 @@ pub async fn handle_update_payout_status(
     let user_id: String = updated.get("user_id");
     let _ = record_audit_log(
         &state.db,
-        "platform_admin",
-        "api_key",
+        ("platform_admin", "api_key"),
         None,
         "payout.status_updated",
         "payout_request",

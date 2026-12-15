@@ -269,8 +269,7 @@ pub async fn handle_portal_unlink(
 
     let _ = record_audit_log(
         &state.db,
-        "customer_portal",
-        &email,
+        ("customer_portal", &email),
         None,
         "activation.unlinked",
         "activation",

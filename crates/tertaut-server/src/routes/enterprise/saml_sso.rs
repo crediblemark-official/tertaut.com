@@ -365,8 +365,7 @@ pub async fn handle_saml_acs_callback(
 
     let _ = crate::services::audit::record_audit_log(
         &state.db,
-        "saml_sso",
-        &user_id,
+        ("saml_sso", &user_id),
         None,
         "saml.acs_login",
         "session",

@@ -20,7 +20,7 @@ pub struct ProductAuthContext {
 }
 
 pub enum ProductAuth {
-    Session(CurrentSession<AppAuthSchema>),
+    Session(Box<CurrentSession<AppAuthSchema>>),
     ApiKey(String),
 }
 
@@ -60,7 +60,7 @@ impl FromRequestParts<AppState> for ProductAuth {
                     "autentikasi diperlukan: login sesi atau kirim header x-tertaut-api-key".into(),
                 )
             })?;
-        Ok(Self::Session(session))
+        Ok(Self::Session(Box::new(session)))
     }
 }
 

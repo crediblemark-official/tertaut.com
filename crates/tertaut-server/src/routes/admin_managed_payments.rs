@@ -125,8 +125,7 @@ async fn handle_admin_hold_managed_payment(
 
     record_audit_log(
         &state.db,
-        "admin",
-        &admin_email,
+        ("admin", &admin_email),
         None,
         "admin.managed_payment.hold",
         "managed_payment",
@@ -162,8 +161,7 @@ async fn handle_admin_release_managed_payment(
 
     record_audit_log(
         &state.db,
-        "admin",
-        &admin_email,
+        ("admin", &admin_email),
         None,
         "admin.managed_payment.release",
         "managed_payment",

@@ -154,8 +154,7 @@ pub async fn sync_metering_batch(
             if let Some(bal) = new_bal {
                 let _ = record_audit_log(
                     db,
-                    "metering",
-                    &lic_id,
+                    ("metering", &lic_id),
                     Some(&app_id),
                     "wallet.metering_deduct",
                     "credit_wallet",

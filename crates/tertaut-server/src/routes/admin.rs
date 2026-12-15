@@ -163,8 +163,7 @@ async fn handle_admin_disburse_payout(
 
     record_audit_log(
         &state.db,
-        "admin",
-        &admin_email,
+        ("admin", &admin_email),
         None,
         "admin.payout.disburse",
         "payout_request",
@@ -219,8 +218,7 @@ async fn handle_admin_reject_payout(
 
     record_audit_log(
         &state.db,
-        "admin",
-        &admin_email,
+        ("admin", &admin_email),
         None,
         "admin.payout.reject",
         "payout_request",
@@ -341,8 +339,7 @@ async fn handle_admin_update_builder_plan(
 
     record_audit_log(
         &state.db,
-        "admin",
-        &admin_email,
+        ("admin", &admin_email),
         None,
         "admin.builder.plan_override",
         "builder",

@@ -121,8 +121,7 @@ pub async fn rotate_product_signing_key(
 
     let _ = record_audit_log(
         db,
-        "vendor",
-        "dashboard",
+        ("vendor", "dashboard"),
         Some(app_id),
         "signing_key.rotated",
         "product_signing_keys",

@@ -45,8 +45,7 @@ pub async fn issue_license(
     let mode = val.get("mode").and_then(|v| v.as_str()).unwrap_or("live");
     let _ = record_audit_log(
         db,
-        "vendor",
-        "dashboard",
+        ("vendor", "dashboard"),
         Some(&req.app_id),
         "license.issued",
         "license",
@@ -276,8 +275,7 @@ pub async fn revoke_license(db: &PgPool, license_id: &str) -> Result<String, App
     let app_id: String = row.get("app_id");
     let _ = record_audit_log(
         db,
-        "vendor",
-        "dashboard",
+        ("vendor", "dashboard"),
         Some(&app_id),
         "license.revoked",
         "license",

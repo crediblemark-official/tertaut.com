@@ -223,8 +223,7 @@ async fn handle_admin_refund_transaction(
 
     record_audit_log(
         &state.db,
-        "admin",
-        &admin_email,
+        ("admin", &admin_email),
         Some(&app_id),
         "admin.transaction.refund",
         "ledger",
@@ -282,8 +281,7 @@ async fn handle_admin_moderate_builder(
 
     record_audit_log(
         &state.db,
-        "admin",
-        &admin_email,
+        ("admin", &admin_email),
         None,
         "admin.builder.moderation",
         "builder",
@@ -397,8 +395,7 @@ async fn handle_admin_update_settings(
     let settings = load_platform_settings_json(&state.db).await?;
     record_audit_log(
         &state.db,
-        "admin",
-        &admin_email,
+        ("admin", &admin_email),
         None,
         "admin.settings.update",
         "platform_settings",

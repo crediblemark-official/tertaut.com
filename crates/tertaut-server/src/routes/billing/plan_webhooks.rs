@@ -424,8 +424,7 @@ pub async fn handle_platform_subscription_webhook(
 
     let _ = record_audit_log(
         &state.db,
-        "platform_billing",
-        provider.as_str(),
+        ("platform_billing", provider.as_str()),
         None,
         "subscription.updated",
         "vendor_subscription",

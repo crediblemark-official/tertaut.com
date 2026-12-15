@@ -10,7 +10,8 @@ use crate::{
     routes::products::is_session_product_member,
     services::{
         billing_connectors::{
-            constant_time_eq, create_polar_managed_checkout, ensure_polar_managed_product,
+            PolarClient, constant_time_eq, create_polar_managed_checkout,
+            ensure_polar_managed_product,
         },
         checkout_sessions::{NewCheckoutSession, create_checkout_session},
     },
@@ -215,10 +216,13 @@ async fn create_live_managed_checkout(
         let polar_prod =
             ensure_polar_managed_product(&state.http, &state.config.polar_api_base, polar_token)
                 .await?;
+        let polar = PolarClient {
+            http: &state.http,
+            api_base: &state.config.polar_api_base,
+            token: polar_token,
+        };
         let (_checkout_id, checkout_url) = create_polar_managed_checkout(
-            &state.http,
-            &state.config.polar_api_base,
-            polar_token,
+            &polar,
             &polar_prod,
             &transaction_id,
             app_id,

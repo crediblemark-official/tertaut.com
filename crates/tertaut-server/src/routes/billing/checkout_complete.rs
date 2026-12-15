@@ -14,7 +14,9 @@ use crate::{
     error::AppError,
     routes::products::ownership::{assert_product_owner, resolve_builder_id},
     services::{
-        billing_connectors::{BillingProvider, constant_time_eq, process_provider_webhook},
+        billing_connectors::{
+            BillingProvider, ProviderWebhookInput, constant_time_eq, process_provider_webhook,
+        },
         checkout_sessions::verify_ticket,
         email::send_license_delivery_email,
         outbound_webhooks::dispatch_outbound_event,
@@ -163,27 +165,29 @@ pub async fn handle_hosted_checkout_complete(
 
     let outcome = process_provider_webhook(
         &state.db,
-        provider,
-        app_id,
-        &event_id,
-        "test",
-        "payment.succeeded",
-        Some(&email),
-        json!({
-            "id": event_id,
-            "event": "payment.succeeded",
-            "sandbox": true,
-            "testMode": true,
-            "data": {
-                "amount": quote.final_amount,
-                "currency": quote.currency,
-                "method": method,
-                "priceId": quote.price_id,
-                "couponCode": quote.coupon_code,
-                "customer": { "email": email },
-                "metadata": { "transaction_id": req.transaction_id }
-            }
-        }),
+        ProviderWebhookInput {
+            provider,
+            app_id,
+            external_event_id: &event_id,
+            mode: "test",
+            event_type: "payment.succeeded",
+            customer_email: Some(&email),
+            payload: json!({
+                "id": event_id,
+                "event": "payment.succeeded",
+                "sandbox": true,
+                "testMode": true,
+                "data": {
+                    "amount": quote.final_amount,
+                    "currency": quote.currency,
+                    "method": method,
+                    "priceId": quote.price_id,
+                    "couponCode": quote.coupon_code,
+                    "customer": { "email": email },
+                    "metadata": { "transaction_id": req.transaction_id }
+                }
+            }),
+        },
     )
     .await?;
 
@@ -342,8 +346,7 @@ pub async fn handle_hosted_checkout_complete(
             tracing::error!(app_id, %email, error = %err, "failed to send license delivery email");
             let _ = crate::services::audit::record_audit_log(
                 &state.db,
-                "checkout_complete",
-                &email,
+                ("checkout_complete", &email),
                 Some(app_id),
                 "email.failed",
                 "license",
@@ -435,19 +438,21 @@ pub async fn settle_live_checkout_session(
     let event_id = format!("live_chk_{transaction_id}");
     let outcome = process_provider_webhook(
         &state.db,
-        billing_provider,
-        &app_id,
-        &event_id,
-        "live",
-        "payment.succeeded",
-        Some(&email),
-        json!({
-            "amount": amount_cents,
-            "currency": currency,
-            "priceId": quote.price_id,
-            "customer": { "email": email },
-            "metadata": { "transaction_id": transaction_id, "external_ref": external_ref }
-        }),
+        ProviderWebhookInput {
+            provider: billing_provider,
+            app_id: &app_id,
+            external_event_id: &event_id,
+            mode: "live",
+            event_type: "payment.succeeded",
+            customer_email: Some(&email),
+            payload: json!({
+                "amount": amount_cents,
+                "currency": currency,
+                "priceId": quote.price_id,
+                "customer": { "email": email },
+                "metadata": { "transaction_id": transaction_id, "external_ref": external_ref }
+            }),
+        },
     )
     .await?;
 

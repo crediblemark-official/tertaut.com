@@ -46,7 +46,7 @@ fn filter_safe_return_url(raw: Option<String>) -> Option<String> {
 }
 
 pub enum ManagedPaymentAuth {
-    Session(CurrentSession<AppAuthSchema>),
+    Session(Box<CurrentSession<AppAuthSchema>>),
     ApiKey(String),
 }
 
@@ -87,7 +87,7 @@ impl FromRequestParts<AppState> for ManagedPaymentAuth {
                     "autentikasi diperlukan: login sesi atau kirim header x-api-key".into(),
                 )
             })?;
-        Ok(Self::Session(session))
+        Ok(Self::Session(Box::new(session)))
     }
 }
 
@@ -239,20 +239,24 @@ fn sign_mp_payload(secret: &str, body: &[u8]) -> String {
     hex::encode(mac.finalize().into_bytes())
 }
 
-fn dispatch_mp_webhook(
-    db: PgPool,
-    http: reqwest::Client,
+struct MpWebhookTarget {
     builder_id: Uuid,
     payment_id: Option<String>,
-    event_type: String,
-    target_url: Option<String>,
+    url: Option<String>,
     secret: String,
     token: String,
-    data: Value,
-) {
-    let Some(url) = target_url.filter(|s| !s.trim().is_empty()) else {
+}
+
+fn dispatch_mp_webhook(state: &AppState, target: MpWebhookTarget, event_type: String, data: Value) {
+    let Some(url) = target.url.filter(|s| !s.trim().is_empty()) else {
         return;
     };
+    let db = state.db.clone();
+    let http = state.http.clone();
+    let builder_id = target.builder_id;
+    let payment_id = target.payment_id;
+    let secret = target.secret;
+    let token = target.token;
     tokio::spawn(async move {
         let delivery_id = Uuid::now_v7();
         let envelope = json!({
@@ -910,14 +914,15 @@ pub async fn handle_get_payment(
         status = "EXPIRED".to_string();
         if updated > 0 {
             dispatch_mp_webhook(
-                state.db.clone(),
-                state.http.clone(),
-                acct.builder_id,
-                Some(payment_id.clone()),
+                &state,
+                MpWebhookTarget {
+                    builder_id: acct.builder_id,
+                    payment_id: Some(payment_id.clone()),
+                    url: acct.webhook_url.clone(),
+                    secret: acct.webhook_secret.clone(),
+                    token: acct.webhook_token.clone(),
+                },
                 "payment.expired".into(),
-                acct.webhook_url.clone(),
-                acct.webhook_secret.clone(),
-                acct.webhook_token.clone(),
                 json!({
                     "payment_id": payment_id,
                     "order_id": row.get::<Option<String>, _>("order_id"),
@@ -1009,14 +1014,15 @@ pub async fn handle_simulate_payment(
             }
 
             dispatch_mp_webhook(
-                state.db.clone(),
-                state.http.clone(),
-                acct.builder_id,
-                Some(payment_id.clone()),
+                &state,
+                MpWebhookTarget {
+                    builder_id: acct.builder_id,
+                    payment_id: Some(payment_id.clone()),
+                    url: acct.webhook_url.clone(),
+                    secret: acct.webhook_secret.clone(),
+                    token: acct.webhook_token.clone(),
+                },
                 "payment.succeeded".into(),
-                acct.webhook_url.clone(),
-                acct.webhook_secret.clone(),
-                acct.webhook_token.clone(),
                 json!({
                     "payment_id": payment_id,
                     "order_id": order_id,
@@ -1047,14 +1053,15 @@ pub async fn handle_simulate_payment(
             }
 
             dispatch_mp_webhook(
-                state.db.clone(),
-                state.http.clone(),
-                acct.builder_id,
-                Some(payment_id.clone()),
+                &state,
+                MpWebhookTarget {
+                    builder_id: acct.builder_id,
+                    payment_id: Some(payment_id.clone()),
+                    url: acct.webhook_url.clone(),
+                    secret: acct.webhook_secret.clone(),
+                    token: acct.webhook_token.clone(),
+                },
                 "payment.failed".into(),
-                acct.webhook_url.clone(),
-                acct.webhook_secret.clone(),
-                acct.webhook_token.clone(),
                 json!({
                     "payment_id": payment_id,
                     "order_id": order_id,
@@ -1218,14 +1225,15 @@ pub async fn handle_complete_public_payment(
     let webhook_token: String = row.get("webhook_token");
 
     dispatch_mp_webhook(
-        state.db.clone(),
-        state.http.clone(),
-        builder_id,
-        Some(payment_id.clone()),
+        &state,
+        MpWebhookTarget {
+            builder_id,
+            payment_id: Some(payment_id.clone()),
+            url: webhook_url,
+            secret: webhook_secret,
+            token: webhook_token,
+        },
         "payment.succeeded".into(),
-        webhook_url,
-        webhook_secret,
-        webhook_token,
         json!({
             "payment_id": payment_id,
             "order_id": order_id,

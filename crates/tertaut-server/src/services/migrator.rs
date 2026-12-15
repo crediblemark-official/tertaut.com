@@ -109,8 +109,7 @@ pub async fn import_legacy_licenses(
 
     let _ = record_audit_log(
         db,
-        "vendor",
-        "migrator",
+        ("vendor", "migrator"),
         Some(&req.app_id),
         "licenses.migrated",
         "project",
