@@ -1,12 +1,14 @@
 import { onMounted, ref } from "vue";
 import { apiJson, copyText, extractApiError } from "../lib/api";
 import type { ActivationItem, LicenseItem } from "../lib/portalTypes";
+import { useI18n } from "./useI18n";
 export type { ActivationItem, LicenseItem };
 
 const PORTAL_TOKEN_KEY = "tertaut_portal_session_token";
 const PORTAL_EMAIL_KEY = "tertaut_portal_session_email";
 
 export function usePortalSession() {
+  const { t } = useI18n();
   const email = ref("");
   const token = ref("");
   const sessionToken = ref("");
@@ -60,7 +62,7 @@ export function usePortalSession() {
       }
       step.value = "portal";
     } catch (e: any) {
-      error.value = extractApiError(e?.message, "Token tidak valid atau kedaluwarsa");
+      error.value = extractApiError(e?.message, t("portal.invalidToken"));
     } finally {
       loading.value = false;
     }
@@ -113,11 +115,11 @@ export function usePortalSession() {
       });
       step.value = "verify";
       message.value = data.devToken
-        ? `Token mode test: ${data.devToken}`
-        : "Tautan masuk telah dikirim ke email Anda.";
+        ? t("portal.devTokenNotice", { token: data.devToken })
+        : t("portal.magicLinkSent");
       if (data.devToken) token.value = data.devToken;
     } catch (e: any) {
-      error.value = extractApiError(e?.message, "Gagal mengirim tautan masuk");
+      error.value = extractApiError(e?.message, t("portal.magicLinkFailed"));
     } finally {
       loading.value = false;
     }
@@ -136,9 +138,9 @@ export function usePortalSession() {
         activations: lic.activations.filter((a) => a.id !== activationId),
       }));
       confirmUnlinkId.value = null;
-      message.value = "Ikatan perangkat berhasil dilepas.";
+      message.value = t("portal.unlinkSuccess");
     } catch (e: any) {
-      error.value = extractApiError(e?.message, "Gagal melepas perangkat");
+      error.value = extractApiError(e?.message, t("portal.unlinkFailed"));
     } finally {
       loading.value = false;
     }

@@ -20,6 +20,7 @@ Default permissions for tauri-plugin-tertaut
 <th>Description</th>
 </tr>
 
+
 <tr>
 <td>
 
