@@ -10,6 +10,7 @@ import AppInput from "./common/AppInput.vue";
 import PayCouponField from "./PayCouponField.vue";
 import PayLivePaymentBox from "./PayLivePaymentBox.vue";
 import PayPlanSelector from "./PayPlanSelector.vue";
+import PayStickyFooter from "./PayStickyFooter.vue";
 import PaySuccessCard from "./PaySuccessCard.vue";
 
 const {
@@ -229,53 +230,18 @@ const brandMeta = useCheckoutBranding(product);
           </div>
         </div>
 
-        <div
-          class="sticky bottom-0 z-20 space-y-3 border-t-2 border-slate-950 bg-surface/95 px-4 pt-3 pb-[calc(0.875rem+env(safe-area-inset-bottom))] backdrop-blur-md sm:static sm:bg-transparent sm:px-6 sm:pt-4 sm:pb-5"
-        >
-          <div class="space-y-1 font-mono text-xs text-slate-600">
-            <div class="flex justify-between">
-              <span>{{ t("pay.subtotal") }}</span>
-              <span>{{ formatCurrency(subtotalAmount, currency) }}</span>
-            </div>
-            <div v-if="appliedCoupon" class="flex justify-between text-emerald-700">
-              <span>{{ t("pay.discount", { code: appliedCoupon.code }) }}</span>
-              <span>-{{ formatCurrency(appliedCoupon.discountAmount, currency) }}</span>
-            </div>
-            <div class="flex justify-between pt-1 text-sm font-bold text-slate-950">
-              <span>{{ t("pay.total") }}</span>
-              <span>{{ formattedTotal }}</span>
-            </div>
-          </div>
-          <AppButton type="submit" block :loading="busy" :style="brandMeta.primaryBtnStyle">
-            {{
-              activeTestMode
-                ? t("pay.simPay", { amount: formattedTotal })
-                : t("pay.pay", { amount: formattedTotal })
-            }}
-          </AppButton>
-          <div
-            class="flex flex-wrap items-center justify-center gap-2 pt-0.5 text-center text-[11px] text-slate-500"
-          >
-            <span>{{
-              t("pay.processedBy", { provider: currency === "USD" ? "Polar.sh" : "Xendit" })
-            }}</span>
-            <a
-              v-if="brandMeta.branding?.websiteUrl"
-              :href="brandMeta.branding.websiteUrl"
-              target="_blank"
-              rel="noopener"
-              class="font-semibold text-slate-700 underline"
-            >
-              {{ brandMeta.brandName || t("pay.officialSite") }}
-            </a>
-          </div>
-          <p
-            v-if="brandMeta.branding?.invoiceFooter"
-            class="text-center text-[11px] text-slate-500"
-          >
-            {{ brandMeta.branding.invoiceFooter }}
-          </p>
-        </div>
+        <PayStickyFooter
+          :subtotalAmount="subtotalAmount"
+          :currency="currency"
+          :appliedCoupon="appliedCoupon"
+          :formattedTotal="formattedTotal"
+          :busy="busy"
+          :activeTestMode="activeTestMode"
+          :primaryBtnStyle="brandMeta.primaryBtnStyle"
+          :websiteUrl="brandMeta.branding?.websiteUrl"
+          :brandName="brandMeta.brandName"
+          :invoiceFooter="brandMeta.branding?.invoiceFooter"
+        />
       </form>
     </div>
   </div>
