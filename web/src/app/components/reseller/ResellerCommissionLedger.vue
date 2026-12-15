@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { formatTableDate } from "../../lib/api";
+import { useI18n } from "../../composables/useI18n";
+
+const { t } = useI18n();
 
 defineProps<{
   commissionLedger: any;
@@ -8,7 +11,7 @@ defineProps<{
 
 <template>
   <div v-if="commissionLedger" class="space-y-3 border-t-2 border-slate-950 px-4 py-6 sm:px-6">
-    <h2 class="text-sm font-bold text-slate-950">Saldo &amp; Ledger Komisi</h2>
+    <h2 class="text-sm font-bold text-slate-950">{{ t("resellerSub.ledger.title") }}</h2>
     <div class="flex flex-wrap gap-3 text-xs">
       <div
         v-for="(bal, cur) in commissionLedger.balancesByCurrency || {}"
@@ -16,9 +19,10 @@ defineProps<{
         class="rounded-none border-2 border-slate-950 bg-slate-50 px-3 py-2 font-mono"
       >
         <span class="font-bold">{{ cur }}</span
-        >: Tersedia
+        >: {{ t("resellerSub.ledger.available") }}
         <span class="font-bold text-emerald-700">{{ bal.availableBalanceCents }}</span>
-        (Total {{ bal.totalEarnedCents }}, Dibayar {{ bal.totalPaidCents }})
+        ({{ t("resellerSub.ledger.total") }} {{ bal.totalEarnedCents }},
+        {{ t("resellerSub.ledger.paid") }} {{ bal.totalPaidCents }})
       </div>
     </div>
     <div
@@ -28,11 +32,11 @@ defineProps<{
       <table class="w-full text-left font-mono text-[11px]">
         <thead class="border-b-2 border-slate-950 bg-slate-50 text-slate-950">
           <tr>
-            <th class="px-2.5 py-1.5">Tipe</th>
-            <th class="px-2.5 py-1.5">Pelanggan</th>
-            <th class="px-2.5 py-1.5">Komisi</th>
-            <th class="px-2.5 py-1.5">Status</th>
-            <th class="px-2.5 py-1.5">Tanggal</th>
+            <th class="px-2.5 py-1.5">{{ t("resellerSub.ledger.colType") }}</th>
+            <th class="px-2.5 py-1.5">{{ t("resellerSub.ledger.colCustomer") }}</th>
+            <th class="px-2.5 py-1.5">{{ t("resellerSub.ledger.colCommission") }}</th>
+            <th class="px-2.5 py-1.5">{{ t("resellerSub.ledger.colStatus") }}</th>
+            <th class="px-2.5 py-1.5">{{ t("resellerSub.ledger.colDate") }}</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-200">

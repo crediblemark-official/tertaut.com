@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import { useI18n } from "../../../composables/useI18n";
 import { apiJson, copyText, extractApiError, getApiBaseOrigin } from "../../../lib/api";
 import AppIcon from "../../AppIcon.vue";
 import AppBadge from "../../common/AppBadge.vue";
@@ -8,6 +9,7 @@ import AppInput from "../../common/AppInput.vue";
 import AppSelect from "../../common/AppSelect.vue";
 import BottomSheet from "../../common/BottomSheet.vue";
 
+const { t } = useI18n();
 const showModal = ref(false);
 
 const props = defineProps<{
@@ -47,7 +49,7 @@ const proxyCommandPreview = computed(() => {
 });
 
 async function copyCmd() {
-  if (await copyText(proxyCommandPreview.value)) emit("toast", "Command proxy disalin");
+  if (await copyText(proxyCommandPreview.value)) emit("toast", t("proxyTab.cmdCopied"));
 }
 
 async function saveProxyUpstream() {
@@ -66,10 +68,10 @@ async function saveProxyUpstream() {
     });
     proxyUrl.value = "";
     proxyToken.value = "";
-    emit("toast", `Proxy ${data.ecosystem} tersimpan`);
+    emit("toast", t("proxyTab.saved", { eco: data.ecosystem }));
     emit("refresh");
   } catch (e: any) {
-    emit("toast", extractApiError(e?.message, "Gagal menyimpan proxy"), "error");
+    emit("toast", extractApiError(e?.message, t("proxyTab.saveFail")), "error");
   } finally {
     savingProxy.value = false;
   }
@@ -79,10 +81,10 @@ async function deleteUpstream(id: string) {
   deletingProxyId.value = id;
   try {
     await apiJson(`/v1/proxy-upstreams/${encodeURIComponent(id)}`, { method: "DELETE" });
-    emit("toast", "Upstream proxy dihapus");
+    emit("toast", t("proxyTab.deleted"));
     emit("refresh");
   } catch (e: any) {
-    emit("toast", extractApiError(e?.message, "Gagal menghapus upstream"), "error");
+    emit("toast", extractApiError(e?.message, t("proxyTab.deleteFail")), "error");
   } finally {
     deletingProxyId.value = null;
   }
@@ -96,26 +98,27 @@ async function deleteUpstream(id: string) {
     >
       <div class="flex min-w-0 items-center gap-2.5">
         <h2 class="truncate font-mono text-xs font-extrabold uppercase text-slate-950">
-          Package Registry Proxy ({{ appUpstreams.length }})
+          {{ t("proxyTab.title", { count: appUpstreams.length }) }}
         </h2>
         <AppBadge tone="success" class="hidden shrink-0 sm:inline-flex">LICENSE-GATED</AppBadge>
       </div>
-      <AppButton size="sm" variant="accent" class="shrink-0" @click="showModal = true"
-        >+ Tambah Upstream</AppButton
-      >
+      <AppButton size="sm" variant="accent" class="shrink-0" @click="showModal = true">
+        {{ t("proxyTab.addBtn") }}
+      </AppButton>
     </div>
 
     <div class="divide-y-2 divide-slate-950">
       <section class="space-y-3 p-4 lg:p-6">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 class="text-sm font-bold text-slate-950">Panduan Konfigurasi Klien</h3>
+            <h3 class="text-sm font-bold text-slate-950">{{ t("proxyTab.guideTitle") }}</h3>
             <p class="text-xs text-slate-600">
-              Pembeli memakai kunci lisensi pada header
-              <code class="font-mono">Authorization: Bearer</code>.
+              {{ t("proxyTab.guideSub") }}
             </p>
           </div>
-          <AppButton variant="secondary" size="sm" @click="copyCmd">Salin</AppButton>
+          <AppButton variant="secondary" size="sm" @click="copyCmd">{{
+            t("proxyTab.copy")
+          }}</AppButton>
         </div>
         <div class="overflow-hidden rounded-none border-2 border-slate-950 bg-slate-950">
           <div class="border-b border-slate-800 px-4 py-1.5 font-mono text-[11px] text-slate-400">
@@ -129,13 +132,13 @@ async function deleteUpstream(id: string) {
 
       <section class="space-y-3 p-4 lg:p-6">
         <h3 class="text-sm font-bold text-slate-950">
-          Upstream Terdaftar ({{ appUpstreams.length }})
+          {{ t("proxyTab.registeredTitle", { count: appUpstreams.length }) }}
         </h3>
         <div
           v-if="appUpstreams.length === 0"
           class="rounded-none border border-[1.5px] border-dashed border-slate-950 bg-slate-50 p-6 text-center text-xs text-slate-600"
         >
-          Belum ada upstream proxy terdaftar.
+          {{ t("proxyTab.empty") }}
         </div>
         <ul
           v-else
@@ -158,7 +161,7 @@ async function deleteUpstream(id: string) {
               size="sm"
               :disabled="deletingProxyId === u.id"
               @click="deleteUpstream(u.id)"
-              ><span class="text-rose-700">Hapus</span></AppButton
+              ><span class="text-rose-700">{{ t("proxyTab.deleteBtn") }}</span></AppButton
             >
           </li>
         </ul>
@@ -167,7 +170,7 @@ async function deleteUpstream(id: string) {
 
     <BottomSheet
       :open="showModal"
-      title="Tambah Package Registry Proxy"
+      :title="t('proxyTab.modalTitle')"
       maxWidth="lg"
       @close="showModal = false"
     >
@@ -176,7 +179,7 @@ async function deleteUpstream(id: string) {
         class="space-y-4 p-5 text-sm"
       >
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <AppSelect id="proxy-eco" v-model="proxyEco" label="Ekosistem">
+          <AppSelect id="proxy-eco" v-model="proxyEco" :label="t('proxyTab.ecoLabel')">
             <option value="npm">npm</option>
             <option value="cargo">Cargo</option>
             <option value="composer">Composer</option>
@@ -186,7 +189,7 @@ async function deleteUpstream(id: string) {
           <AppInput
             id="proxy-feat"
             v-model="proxyFeature"
-            label="Feature Flag"
+            :label="t('proxyTab.featLabel')"
             placeholder="pro_sdk"
           />
         </div>
@@ -194,7 +197,7 @@ async function deleteUpstream(id: string) {
           id="proxy-url"
           v-model="proxyUrl"
           type="url"
-          label="Upstream Registry URL"
+          :label="t('proxyTab.urlLabel')"
           placeholder="https://registry.example.com"
           mono
           required
@@ -203,13 +206,15 @@ async function deleteUpstream(id: string) {
           id="proxy-token"
           v-model="proxyToken"
           type="password"
-          label="Upstream Auth Token (Opsional)"
-          placeholder="Token registry private asal"
+          :label="t('proxyTab.tokenLabel')"
+          :placeholder="t('proxyTab.tokenPlaceholder')"
           mono
         />
         <div class="flex justify-end gap-2 pt-2">
-          <AppButton variant="secondary" @click="showModal = false">Batal</AppButton>
-          <AppButton type="submit" :loading="savingProxy">Simpan</AppButton>
+          <AppButton variant="secondary" @click="showModal = false">{{
+            t("proxyTab.cancel")
+          }}</AppButton>
+          <AppButton type="submit" :loading="savingProxy">{{ t("proxyTab.save") }}</AppButton>
         </div>
       </form>
     </BottomSheet>

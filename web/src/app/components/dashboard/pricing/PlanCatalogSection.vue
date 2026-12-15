@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { ref } from "vue";
+import { useI18n } from "../../../composables/useI18n";
 import { apiJson, copyText, extractApiError, formatCurrency } from "../../../lib/api";
 import AppBadge from "../../common/AppBadge.vue";
 import AppButton from "../../common/AppButton.vue";
 import CreatePlanSheet from "./CreatePlanSheet.vue";
 
+const { t } = useI18n();
 const showModal = ref(false);
 
 const props = defineProps<{
@@ -32,17 +34,17 @@ async function deletePlan(priceId: string) {
       `/v1/products/${encodeURIComponent(props.appId)}/prices/${encodeURIComponent(priceId)}`,
       { method: "DELETE" }
     );
-    emit("toast", "Paket harga dihapus");
+    emit("toast", t("planCatalog.deleted"));
     emit("reload");
   } catch (e: any) {
-    emit("toast", extractApiError(e?.message, "Gagal menghapus paket"), "error");
+    emit("toast", extractApiError(e?.message, t("planCatalog.deleteFail")), "error");
   }
 }
 
 async function copyCheckoutLink(priceId: string) {
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const url = `${origin}/pay/?app=${encodeURIComponent(props.appId)}&price=${encodeURIComponent(priceId)}`;
-  if (await copyText(url)) emit("toast", "Link checkout paket disalin");
+  if (await copyText(url)) emit("toast", t("planCatalog.linkCopied"));
 }
 </script>
 
@@ -53,13 +55,15 @@ async function copyCheckoutLink(priceId: string) {
     >
       <div class="flex min-w-0 items-center gap-2.5">
         <h3 class="truncate font-mono text-xs font-extrabold uppercase text-slate-950">
-          Daftar Paket ({{ prices.length }})
+          {{ t("planCatalog.title", { count: prices.length }) }}
         </h3>
-        <span v-if="loading" class="shrink-0 font-mono text-xs text-slate-600">Memuat...</span>
+        <span v-if="loading" class="shrink-0 font-mono text-xs text-slate-600">{{
+          t("planCatalog.loading")
+        }}</span>
       </div>
-      <AppButton size="sm" variant="accent" class="shrink-0" @click="showModal = true"
-        >+ Tambah Paket Harga</AppButton
-      >
+      <AppButton size="sm" variant="accent" class="shrink-0" @click="showModal = true">
+        {{ t("planCatalog.addBtn") }}
+      </AppButton>
     </div>
 
     <div class="p-4 lg:p-6">
@@ -67,8 +71,8 @@ async function copyCheckoutLink(priceId: string) {
         v-if="prices.length === 0"
         class="rounded-none border border-[1.5px] border-dashed border-slate-950 bg-slate-50 p-6 text-center text-xs text-slate-600"
       >
-        <p class="font-semibold text-slate-900">Belum ada paket harga khusus</p>
-        <p class="mt-1">Checkout saat ini memakai harga default produk.</p>
+        <p class="font-semibold text-slate-900">{{ t("planCatalog.emptyTitle") }}</p>
+        <p class="mt-1">{{ t("planCatalog.emptySub") }}</p>
       </div>
 
       <ul
@@ -96,12 +100,12 @@ async function copyCheckoutLink(priceId: string) {
             </div>
           </div>
           <div class="flex shrink-0 items-center gap-2">
-            <AppButton variant="secondary" size="sm" @click="copyCheckoutLink(p.id)"
-              >Salin Link</AppButton
-            >
-            <AppButton variant="ghost" size="sm" @click="deletePlan(p.id)"
-              ><span class="text-rose-700">Hapus</span></AppButton
-            >
+            <AppButton variant="secondary" size="sm" @click="copyCheckoutLink(p.id)">
+              {{ t("planCatalog.copyLink") }}
+            </AppButton>
+            <AppButton variant="ghost" size="sm" @click="deletePlan(p.id)">
+              <span class="text-rose-700">{{ t("planCatalog.deleteBtn") }}</span>
+            </AppButton>
           </div>
         </li>
       </ul>

@@ -100,7 +100,9 @@ function onSubmit() {
       <AdminXenditFeeTable v-model="xenditFeeSchedule" />
 
       <div class="flex justify-end">
-        <AppButton type="submit" variant="accent" :loading="saving">Simpan Pengaturan</AppButton>
+        <AppButton type="submit" variant="accent" :loading="saving">{{
+          t("adminPanels.saveSettings")
+        }}</AppButton>
       </div>
     </form>
   </section>

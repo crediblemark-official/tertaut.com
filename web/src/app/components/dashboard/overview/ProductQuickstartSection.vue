@@ -7,6 +7,9 @@ import {
 } from "../../../lib/quickstartSnippets";
 import AppButton from "../../common/AppButton.vue";
 import AppIcon from "../../AppIcon.vue";
+import { useI18n } from "../../../composables/useI18n";
+
+const { t } = useI18n();
 
 const props = defineProps<{
   origin: string;
@@ -59,7 +62,7 @@ const code = computed(() =>
         @click="emit('copy', code, `Snippet ${activeTabMeta.label}`)"
       >
         <AppIcon name="copy" :size="13" />
-        <span>Salin</span>
+        <span>{{ t("overviewSub.quickstart.copy") }}</span>
       </AppButton>
     </div>
     <div class="overflow-hidden rounded-none border border-2 border-slate-950 bg-slate-950">

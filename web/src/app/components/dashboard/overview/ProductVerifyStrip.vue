@@ -2,6 +2,9 @@
 import AppIcon from "../../AppIcon.vue";
 import AppBadge from "../../common/AppBadge.vue";
 import AppButton from "../../common/AppButton.vue";
+import { useI18n } from "../../../composables/useI18n";
+
+const { t } = useI18n();
 
 defineProps<{
   appId: string;
@@ -32,19 +35,25 @@ const emit = defineEmits<{
           class="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-slate-950"
         >
           <AppIcon name="zap" :size="14" />
-          <span>Prompt Integrasi AI</span>
+          <span>{{ t("overviewSub.verifyStrip.title") }}</span>
         </h2>
-        <AppBadge variant="signal" tone="success">Produk &amp; Harga Siap</AppBadge>
+        <AppBadge variant="signal" tone="success">{{
+          t("overviewSub.verifyStrip.readyBadge")
+        }}</AppBadge>
       </div>
 
       <div class="flex items-center gap-2">
         <AppButton variant="secondary" size="sm" :loading="verifying" @click="emit('verify')">
           <AppIcon name="shield" :size="13" />
-          <span>{{ verifying ? "Memeriksa..." : "Verifikasi Setup" }}</span>
+          <span>{{
+            verifying
+              ? t("overviewSub.verifyStrip.verifying")
+              : t("overviewSub.verifyStrip.verifyBtn")
+          }}</span>
         </AppButton>
         <AppButton variant="accent" size="sm" @click="emit('copyPrompt')">
           <AppIcon name="copy" :size="13" />
-          <span>Salin Prompt</span>
+          <span>{{ t("overviewSub.verifyStrip.copyPrompt") }}</span>
         </AppButton>
       </div>
     </div>
@@ -60,11 +69,23 @@ const emit = defineEmits<{
       :class="verifyResult.ready ? 'bg-emerald-50 text-emerald-950' : 'bg-amber-50 text-amber-950'"
       class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 font-mono text-[11px] font-bold lg:px-6"
     >
-      <span>{{ verifyResult.ready ? "✓ Terverifikasi & Siap" : "! Belum Lengkap" }}</span>
-      <span>{{ verifyResult.hasPublicKey ? "✓ Public Key Aktif" : "✗ Public Key Kosong" }}</span>
-      <span>• {{ verifyResult.pricesCount }} Paket Harga</span>
-      <span>• {{ verifyResult.entitlementsCount }} Entitlement</span>
-      <span>• {{ verifyResult.mappingsCount }} Mapping</span>
+      <span>{{
+        verifyResult.ready
+          ? t("overviewSub.verifyStrip.verifiedReady")
+          : t("overviewSub.verifyStrip.incomplete")
+      }}</span>
+      <span>{{
+        verifyResult.hasPublicKey
+          ? t("overviewSub.verifyStrip.pubKeyOk")
+          : t("overviewSub.verifyStrip.pubKeyEmpty")
+      }}</span>
+      <span>{{ t("overviewSub.verifyStrip.pricesCount", { n: verifyResult.pricesCount }) }}</span>
+      <span>{{
+        t("overviewSub.verifyStrip.entitlementsCount", { n: verifyResult.entitlementsCount })
+      }}</span>
+      <span>{{
+        t("overviewSub.verifyStrip.mappingsCount", { n: verifyResult.mappingsCount })
+      }}</span>
     </div>
   </div>
 </template>

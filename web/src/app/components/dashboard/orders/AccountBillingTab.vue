@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { useI18n } from "../../../composables/useI18n";
 import AppBadge from "../../common/AppBadge.vue";
 import AppButton from "../../common/AppButton.vue";
@@ -8,15 +8,15 @@ import AccountSecurityCard from "./AccountSecurityCard.vue";
 import AccountTeamCard from "./AccountTeamCard.vue";
 import ProductSubTabBar from "../shell/ProductSubTabBar.vue";
 
-const activeSubTab = ref<"plan" | "profile" | "team" | "security">("plan");
-const accountTabs = [
-  { id: "plan", label: "Paket & Kuota", icon: "receipt" },
-  { id: "profile", label: "Profil Bisnis", icon: "globe" },
-  { id: "team", label: "Anggota Tim", icon: "users" },
-  { id: "security", label: "Keamanan & Sesi", icon: "shield" },
-];
-
 const { t } = useI18n();
+
+const activeSubTab = ref<"plan" | "profile" | "team" | "security">("plan");
+const accountTabs = computed(() => [
+  { id: "plan", label: t("billing.tabPlan"), icon: "receipt" },
+  { id: "profile", label: t("billing.tabProfile"), icon: "globe" },
+  { id: "team", label: t("billing.tabTeam"), icon: "users" },
+  { id: "security", label: t("billing.tabSecurity"), icon: "shield" },
+]);
 
 const props = defineProps<{
   accountPlan?: any;
@@ -29,38 +29,38 @@ const emit = defineEmits<{
   selectPlan: [planTier: string];
 }>();
 
-const plans = [
+const plans = computed(() => [
   {
     id: "free",
     label: "Free",
-    price: "$0/bln",
-    limit: "250 aktivasi/cus · Semua tipe lisensi · 1 produk · 1 GB · 3% MoR",
+    price: `$0${t("billing.perMonth")}`,
+    limit: t("billing.planFreeLimit"),
   },
   {
     id: "starter",
     label: "Starter",
-    price: "$9/bln",
-    limit: "1.000 aktivasi/cus · Semua tipe lisensi · 3 produk · 5 GB · 1,5% MoR",
+    price: `$9${t("billing.perMonth")}`,
+    limit: t("billing.planStarterLimit"),
   },
   {
     id: "indie_pro",
     label: "Indie Pro",
-    price: "$29/bln",
-    limit: "2.500 aktivasi/cus · Produk unlimited + Metering · 10 GB · 0% MoR",
+    price: `$29${t("billing.perMonth")}`,
+    limit: t("billing.planIndieLimit"),
   },
   {
     id: "scale",
     label: "Scale",
-    price: "$99/bln",
-    limit: "15.000 aktivasi/cus · Custom Domain + Reseller · 50 GB · 0% MoR",
+    price: `$99${t("billing.perMonth")}`,
+    limit: t("billing.planScaleLimit"),
   },
   {
     id: "enterprise",
     label: "Enterprise",
-    price: "$399/bln",
-    limit: "Unlimited · SAML/SCIM + Self-Hosted · 250 GB · 0% MoR",
+    price: `$399${t("billing.perMonth")}`,
+    limit: t("billing.planEntLimit"),
   },
-];
+]);
 
 function formatGb(bytes?: number): string {
   const b = Number(bytes || 0);

@@ -7,6 +7,9 @@ import AppButton from "../../common/AppButton.vue";
 import AppInput from "../../common/AppInput.vue";
 import AppSelect from "../../common/AppSelect.vue";
 import BottomSheet from "../../common/BottomSheet.vue";
+import { useI18n } from "../../../composables/useI18n";
+
+const { t } = useI18n();
 
 const showModal = ref(false);
 
@@ -54,10 +57,10 @@ async function createRelease() {
     relVersion.value = "";
     relUrl.value = "";
     relSha.value = "";
-    emit("toast", "Rilis baru dipublikasikan");
+    emit("toast", t("enterpriseSub.releases.publishedToast"));
     emit("reload");
   } catch (e: any) {
-    emit("toast", extractApiError(e?.message, "Gagal membuat rilis"), "error");
+    emit("toast", extractApiError(e?.message, t("enterpriseSub.releases.createError")), "error");
   } finally {
     relBusy.value = false;
   }
@@ -66,10 +69,10 @@ async function createRelease() {
 async function deleteRelease(id: string) {
   try {
     await apiJson(`/v1/releases/${encodeURIComponent(id)}`, { method: "DELETE" });
-    emit("toast", "Rilis dihapus");
+    emit("toast", t("enterpriseSub.releases.deletedToast"));
     emit("reload");
   } catch (e: any) {
-    emit("toast", extractApiError(e?.message, "Gagal menghapus rilis"), "error");
+    emit("toast", extractApiError(e?.message, t("enterpriseSub.releases.deleteError")), "error");
   }
 }
 </script>
@@ -81,19 +84,20 @@ async function deleteRelease(id: string) {
     >
       <div class="flex shrink-0 items-center gap-2.5">
         <h3 class="font-mono text-xs font-extrabold uppercase text-slate-950">
-          Daftar Rilis ({{ releases.length }})
+          {{ t("enterpriseSub.releases.listTitle", { n: releases.length }) }}
         </h3>
       </div>
       <div class="flex shrink-0 items-center gap-2">
         <AppButton
           variant="secondary"
           size="sm"
-          @click="copyStr(releaseCheckUrl, 'Endpoint updater disalin')"
-          >Salin URL</AppButton
+          @click="copyStr(releaseCheckUrl, t('enterpriseSub.releases.urlCopied'))"
         >
-        <AppButton size="sm" variant="accent" @click="showModal = true"
-          >+ Publikasi Rilis</AppButton
-        >
+          {{ t("enterpriseSub.releases.copyUrl") }}
+        </AppButton>
+        <AppButton size="sm" variant="accent" @click="showModal = true">
+          {{ t("enterpriseSub.releases.publishBtn") }}
+        </AppButton>
       </div>
     </div>
 
@@ -109,7 +113,7 @@ async function deleteRelease(id: string) {
         v-if="releases.length === 0"
         class="rounded-none border border-[1.5px] border-dashed border-slate-950 bg-slate-50 p-6 text-center text-xs text-slate-600"
       >
-        Belum ada rilis diterbitkan.
+        {{ t("enterpriseSub.releases.empty") }}
       </div>
 
       <ul v-else class="divide-y divide-slate-200 border-2 border-slate-950 text-xs wa-cta-offset">
@@ -123,21 +127,23 @@ async function deleteRelease(id: string) {
               <span class="font-mono font-bold text-slate-950">v{{ r.version }}</span>
               <AppBadge>{{ r.platform }}</AppBadge>
               <AppBadge :tone="r.requiresActiveMaintenance ? 'warning' : 'neutral'">{{
-                r.requiresActiveMaintenance ? "LICENSE GATED" : "PUBLIK"
+                r.requiresActiveMaintenance
+                  ? t("enterpriseSub.releases.gatedBadge")
+                  : t("enterpriseSub.releases.publicBadge")
               }}</AppBadge>
             </div>
             <div class="truncate font-mono text-[11px] text-slate-600">{{ r.artifactUrl }}</div>
           </div>
-          <AppButton variant="ghost" size="sm" @click="deleteRelease(r.id)"
-            ><span class="text-rose-700">Hapus</span></AppButton
-          >
+          <AppButton variant="ghost" size="sm" @click="deleteRelease(r.id)">
+            <span class="text-rose-700">{{ t("enterpriseSub.releases.delete") }}</span>
+          </AppButton>
         </li>
       </ul>
     </div>
 
     <BottomSheet
       :open="showModal"
-      title="Publikasi Rilis Baru"
+      :title="t('enterpriseSub.releases.modalTitle')"
       maxWidth="lg"
       @close="showModal = false"
     >
@@ -149,12 +155,16 @@ async function deleteRelease(id: string) {
           <AppInput
             id="rel-version"
             v-model="relVersion"
-            label="Versi (SemVer)"
+            :label="t('enterpriseSub.releases.versionLabel')"
             placeholder="1.2.0"
             mono
             required
           />
-          <AppSelect id="rel-platform" v-model="relPlatform" label="Platform">
+          <AppSelect
+            id="rel-platform"
+            v-model="relPlatform"
+            :label="t('enterpriseSub.releases.platformLabel')"
+          >
             <option value="windows">windows</option>
             <option value="macos">macos</option>
             <option value="linux">linux</option>
@@ -164,7 +174,7 @@ async function deleteRelease(id: string) {
           id="rel-url"
           v-model="relUrl"
           type="url"
-          label="URL Installer / Artifact"
+          :label="t('enterpriseSub.releases.urlLabel')"
           placeholder="https://cdn.example.com/app-1.2.0.zip"
           mono
           required
@@ -172,19 +182,23 @@ async function deleteRelease(id: string) {
         <AppInput
           id="rel-sha"
           v-model="relSha"
-          label="SHA-256 Checksum (Opsional)"
-          placeholder="sha256 hex digest"
+          :label="t('enterpriseSub.releases.shaLabel')"
+          :placeholder="t('enterpriseSub.releases.shaPlaceholder')"
           mono
         />
         <label
           class="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-none border-2 border-slate-950 bg-slate-50 px-3 text-xs font-bold text-slate-950"
         >
           <input type="checkbox" v-model="relMaint" class="h-4 w-4 accent-amber-600" />
-          <span>Wajib lisensi / masa maintenance aktif</span>
+          <span>{{ t("enterpriseSub.releases.maintLabel") }}</span>
         </label>
         <div class="flex justify-end gap-2 pt-2">
-          <AppButton variant="secondary" @click="showModal = false">Batal</AppButton>
-          <AppButton type="submit" :loading="relBusy">Terbitkan</AppButton>
+          <AppButton variant="secondary" @click="showModal = false">{{
+            t("enterpriseSub.releases.cancel")
+          }}</AppButton>
+          <AppButton type="submit" :loading="relBusy">{{
+            t("enterpriseSub.releases.submit")
+          }}</AppButton>
         </div>
       </form>
     </BottomSheet>

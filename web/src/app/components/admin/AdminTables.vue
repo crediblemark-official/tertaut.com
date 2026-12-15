@@ -176,7 +176,7 @@ const emit = defineEmits<{
               @click="emit('moderateBuilder', b.id)"
               class="border-2 border-slate-950 bg-surface px-2 py-1 text-[11px] font-bold text-slate-950 hover:bg-slate-100"
             >
-              Simpan Status
+              {{ t("adminPanels.saveStatus") }}
             </button>
             <button
               type="button"

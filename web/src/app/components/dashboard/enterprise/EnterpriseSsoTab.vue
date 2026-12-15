@@ -4,6 +4,9 @@ import { apiJson, extractApiError } from "../../../lib/api";
 import AppBadge from "../../common/AppBadge.vue";
 import AppButton from "../../common/AppButton.vue";
 import EnterpriseScimSection from "./EnterpriseScimSection.vue";
+import { useI18n } from "../../../composables/useI18n";
+
+const { t } = useI18n();
 
 const props = defineProps<{
   samlInfo: any;
@@ -54,10 +57,10 @@ async function saveSamlConfig() {
         enabled: samlEnabled.value,
       }),
     });
-    emit("toast", "Konfigurasi SAML IdP tersimpan");
+    emit("toast", t("enterpriseSub.sso.savedToast"));
     emit("reload");
   } catch (e: any) {
-    emit("toast", extractApiError(e?.message, "Gagal menyimpan SAML"), "error");
+    emit("toast", extractApiError(e?.message, t("enterpriseSub.sso.saveError")), "error");
   } finally {
     samlBusy.value = false;
   }
@@ -71,7 +74,7 @@ async function saveSamlConfig() {
       class="min-w-0 space-y-3.5 border-2 border-slate-950 bg-surface p-4 wa-cta-offset lg:p-6"
     >
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h3 class="text-sm font-bold text-slate-950">SAML 2.0 Identity Provider</h3>
+        <h3 class="text-sm font-bold text-slate-950">{{ t("enterpriseSub.sso.title") }}</h3>
         <AppBadge :tone="samlInfo?.status === 'ACTIVE' ? 'success' : 'neutral'">{{
           samlInfo?.status || "DRAFT"
         }}</AppBadge>
@@ -85,23 +88,23 @@ async function saveSamlConfig() {
           href="/v1/enterprise/saml/metadata"
           target="_blank"
           class="inline-block font-bold underline"
-          >Unduh SP Metadata XML</a
+          >{{ t("enterpriseSub.sso.downloadMeta") }}</a
         >
       </div>
       <input
         v-model="idpEntityId"
-        placeholder="IdP Entity ID"
+        :placeholder="t('enterpriseSub.sso.entityPlaceholder')"
         class="min-h-[44px] w-full rounded-none border border-[1.5px] border-slate-950 bg-surface px-3 font-mono text-xs"
       />
       <input
         v-model="idpSsoUrl"
         type="url"
-        placeholder="IdP SSO URL (https://...)"
+        :placeholder="t('enterpriseSub.sso.ssoUrlPlaceholder')"
         class="min-h-[44px] w-full rounded-none border border-[1.5px] border-slate-950 bg-surface px-3 font-mono text-xs"
       />
       <input
         v-model="allowedDomainsText"
-        placeholder="Domain email kantor (mis. perusahaan.com, studio.id)"
+        :placeholder="t('enterpriseSub.sso.domainsPlaceholder')"
         class="min-h-[44px] w-full rounded-none border border-[1.5px] border-slate-950 bg-surface px-3 font-mono text-xs"
       />
       <textarea
@@ -112,9 +115,9 @@ async function saveSamlConfig() {
       ></textarea>
       <label class="flex min-h-[44px] items-center gap-2 text-xs text-slate-700">
         <input type="checkbox" v-model="samlEnabled" class="h-4 w-4 accent-amber-600" />
-        <span>Aktifkan konfigurasi SAML IdP</span>
+        <span>{{ t("enterpriseSub.sso.enableLabel") }}</span>
       </label>
-      <AppButton type="submit" :loading="samlBusy">Simpan SAML</AppButton>
+      <AppButton type="submit" :loading="samlBusy">{{ t("enterpriseSub.sso.saveBtn") }}</AppButton>
     </form>
 
     <EnterpriseScimSection

@@ -1,5 +1,8 @@
 <script setup lang="ts">
+import { useI18n } from "../../../composables/useI18n";
 import AppBadge from "../../common/AppBadge.vue";
+
+const { t } = useI18n();
 import AppButton from "../../common/AppButton.vue";
 import AppInput from "../../common/AppInput.vue";
 import AppSelect from "../../common/AppSelect.vue";
@@ -28,21 +31,20 @@ const emit = defineEmits<{
 <template>
   <div class="space-y-4 border-2 border-slate-950 bg-surface p-5 wa-cta-offset lg:col-span-6">
     <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700">
-      2. Mapping Plan / Offering -> Entitlement
+      {{ t("offeringMap.step2") }}
     </h3>
     <div
       v-if="prices.length === 0"
       class="border-2 border-slate-950 bg-amber-300 p-4 text-xs font-semibold text-slate-950"
     >
-      Belum ada Plan/Harga di tab <strong>Monetization & Billing</strong>. Buat plan terlebih dahulu
-      untuk dipetakan.
+      {{ t("offeringMap.noPrices") }}
     </div>
     <template v-else>
       <AppSelect
         id="map-price"
         :modelValue="selectedPriceId"
         @update:modelValue="(v) => emit('update:selectedPriceId', v)"
-        label="Pilih Plan / Offering"
+        :label="t('offeringMap.selectPlan')"
       >
         <option v-for="p in prices" :key="p.id" :value="p.id">
           {{ p.name }} ({{ p.pricingModel }})
@@ -70,7 +72,7 @@ const emit = defineEmits<{
             :modelValue="mapQuota"
             @update:modelValue="(v) => emit('update:mapQuota', String(v))"
             type="number"
-            label="Kuota / Kredit (Opsional)"
+            :label="t('offeringMap.quotaLabel')"
             placeholder="100000"
             mono
           />
@@ -82,16 +84,16 @@ const emit = defineEmits<{
             type="checkbox"
             class="rounded border-slate-300"
           />
-          Auto-issue License Key saat plan ini dibeli
+          {{ t("offeringMap.autoIssue") }}
         </label>
         <AppButton type="submit" variant="secondary" size="sm" :loading="mappingBusy">
-          Simpan Mapping
+          {{ t("offeringMap.saveBtn") }}
         </AppButton>
       </form>
 
       <div class="divide-y divide-slate-200 border-2 border-slate-950">
         <div v-if="mappings.length === 0" class="p-4 text-xs text-slate-500">
-          Plan ini belum memiliki entitlement terpetakan.
+          {{ t("offeringMap.empty") }}
         </div>
         <div
           v-for="m in mappings"
@@ -100,7 +102,9 @@ const emit = defineEmits<{
         >
           <div class="flex flex-wrap items-center gap-2">
             <span class="font-mono font-bold text-slate-950">{{ m.entitlementKey }}</span>
-            <AppBadge v-if="m.quotaAmount" tone="warning">Kuota: {{ m.quotaAmount }}</AppBadge>
+            <AppBadge v-if="m.quotaAmount" tone="warning">{{
+              t("offeringMap.quotaBadge", { amount: m.quotaAmount })
+            }}</AppBadge>
             <AppBadge v-if="m.autoIssueLicense" tone="neutral">Auto-Key</AppBadge>
           </div>
           <button
@@ -108,7 +112,7 @@ const emit = defineEmits<{
             @click="emit('remove', m.entitlementId)"
             class="text-[11px] font-semibold text-rose-600 hover:underline"
           >
-            Lepas
+            {{ t("offeringMap.unlinkBtn") }}
           </button>
         </div>
       </div>

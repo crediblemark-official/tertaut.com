@@ -2,6 +2,9 @@
 import { formatTableDate } from "../../../lib/api";
 import AppButton from "../../common/AppButton.vue";
 import AppSelect from "../../common/AppSelect.vue";
+import { useI18n } from "../../../composables/useI18n";
+
+const { t } = useI18n();
 
 defineProps<{
   loading: boolean;
@@ -20,7 +23,7 @@ const emit = defineEmits<{
 
 <template>
   <div class="space-y-3 border-t border-slate-200 pt-3">
-    <div v-if="loading" class="text-xs text-slate-500">Memuat ledger...</div>
+    <div v-if="loading" class="text-xs text-slate-500">{{ t("resellerSub.ledger.loading") }}</div>
     <template v-else-if="ledger">
       <div class="flex flex-wrap gap-3 text-xs">
         <div
@@ -29,9 +32,10 @@ const emit = defineEmits<{
           class="border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono"
         >
           <span class="font-bold">{{ cur }}</span
-          >: Tersedia
+          >: {{ t("resellerSub.ledger.available") }}
           <span class="font-bold text-emerald-700">{{ bal.availableBalanceCents }}</span>
-          (Total {{ bal.totalEarnedCents }}, Dibayar {{ bal.totalPaidCents }})
+          ({{ t("resellerSub.ledger.total") }} {{ bal.totalEarnedCents }},
+          {{ t("resellerSub.ledger.paid") }} {{ bal.totalPaidCents }})
         </div>
       </div>
       <form @submit.prevent="emit('submitPayout')" class="flex flex-wrap items-center gap-2">
@@ -50,11 +54,11 @@ const emit = defineEmits<{
           type="number"
           min="1"
           required
-          placeholder="Nominal payout"
+          :placeholder="t('resellerSub.ledger.payoutPlaceholder')"
           class="min-h-[40px] min-w-0 flex-1 rounded-none border-2 border-slate-950 bg-surface px-2.5 text-xs sm:w-40 sm:flex-none"
         />
         <AppButton type="submit" size="sm" variant="accent" :loading="paying">
-          Ajukan Payout
+          {{ t("resellerSub.ledger.submitPayout") }}
         </AppButton>
       </form>
       <div
@@ -64,11 +68,11 @@ const emit = defineEmits<{
         <table class="w-full text-left font-mono text-[11px]">
           <thead class="bg-slate-50 text-slate-600">
             <tr>
-              <th class="px-2 py-1">Tipe</th>
-              <th class="px-2 py-1">Email</th>
-              <th class="px-2 py-1">Komisi</th>
-              <th class="px-2 py-1">Status</th>
-              <th class="px-2 py-1">Tanggal</th>
+              <th class="px-2 py-1">{{ t("resellerSub.ledger.colType") }}</th>
+              <th class="px-2 py-1">{{ t("resellerSub.ledger.colEmail") }}</th>
+              <th class="px-2 py-1">{{ t("resellerSub.ledger.colCommission") }}</th>
+              <th class="px-2 py-1">{{ t("resellerSub.ledger.colStatus") }}</th>
+              <th class="px-2 py-1">{{ t("resellerSub.ledger.colDate") }}</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-200">

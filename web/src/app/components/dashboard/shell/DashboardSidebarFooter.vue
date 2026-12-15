@@ -114,7 +114,7 @@ const { locale, setLocale, t } = useI18n();
         v-if="context === 'product'"
         type="button"
         @click="emit('switchGlobal', 'products')"
-        title="Semua Produk"
+        :title="t('common.allProducts')"
         class="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-none border-2 border-slate-950 bg-surface text-slate-950 wa-btn-neo hover:bg-slate-50"
       >
         <AppIcon name="arrow-left" :size="15" />

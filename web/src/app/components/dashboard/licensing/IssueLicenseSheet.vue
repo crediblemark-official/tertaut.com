@@ -1,5 +1,8 @@
 <script setup lang="ts">
+import { useI18n } from "../../../composables/useI18n";
 import AppIcon from "../../AppIcon.vue";
+
+const { t } = useI18n();
 import AppButton from "../../common/AppButton.vue";
 import AppInput from "../../common/AppInput.vue";
 import BottomSheet from "../../common/BottomSheet.vue";
@@ -22,7 +25,7 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <BottomSheet :open="open" title="Terbitkan Lisensi Baru" @close="emit('close')">
+  <BottomSheet :open="open" :title="t('issueSheet.title')" @close="emit('close')">
     <form @submit.prevent="emit('submit')" class="divide-y divide-slate-200">
       <div class="space-y-4 p-5">
         <AppInput
@@ -30,7 +33,7 @@ const emit = defineEmits<{
           :modelValue="email"
           @update:modelValue="(v) => emit('update:email', v)"
           type="email"
-          label="Email Pembeli"
+          :label="t('issueSheet.emailLabel')"
           placeholder="pembeli@perusahaan.co.id"
           required
         />
@@ -41,7 +44,7 @@ const emit = defineEmits<{
             :modelValue="seats"
             @update:modelValue="(v) => emit('update:seats', Math.max(1, Number(v) || 1))"
             type="number"
-            label="Max Seats"
+            :label="t('issueSheet.maxSeats')"
             mono
           />
           <AppInput
@@ -49,7 +52,7 @@ const emit = defineEmits<{
             :modelValue="expiryDays ?? ''"
             @update:modelValue="(v) => emit('update:expiryDays', v ? Number(v) : undefined)"
             type="number"
-            label="Kadaluwarsa (Hari)"
+            :label="t('issueSheet.expiryDays')"
             placeholder="Perpetual"
             mono
           />
@@ -57,10 +60,12 @@ const emit = defineEmits<{
       </div>
 
       <div class="flex items-center justify-end gap-2 bg-slate-50 px-5 py-3">
-        <AppButton variant="secondary" size="sm" @click="emit('close')">Batal</AppButton>
+        <AppButton variant="secondary" size="sm" @click="emit('close')">{{
+          t("issueSheet.cancel")
+        }}</AppButton>
         <AppButton variant="accent" size="sm" type="submit" :loading="issuing">
           <AppIcon name="plus" :size="14" />
-          <span>Terbitkan Lisensi</span>
+          <span>{{ t("issueSheet.submit") }}</span>
         </AppButton>
       </div>
     </form>

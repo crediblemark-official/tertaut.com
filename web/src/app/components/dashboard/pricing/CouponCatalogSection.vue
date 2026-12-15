@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
+import { useI18n } from "../../../composables/useI18n";
 import { apiJson, extractApiError, formatTableDate } from "../../../lib/api";
 import AppBadge from "../../common/AppBadge.vue";
 import AppButton from "../../common/AppButton.vue";
@@ -7,6 +8,7 @@ import AppInput from "../../common/AppInput.vue";
 import AppSelect from "../../common/AppSelect.vue";
 import BottomSheet from "../../common/BottomSheet.vue";
 
+const { t } = useI18n();
 const showModal = ref(false);
 
 const props = defineProps<{
@@ -44,10 +46,10 @@ async function createCoupon() {
       }),
     });
     couponCode.value = "";
-    emit("toast", "Kupon diskon dibuat");
+    emit("toast", t("couponCatalog.created"));
     emit("reload");
   } catch (e: any) {
-    emit("toast", extractApiError(e?.message, "Gagal membuat kupon"), "error");
+    emit("toast", extractApiError(e?.message, t("couponCatalog.createFail")), "error");
   } finally {
     savingCoupon.value = false;
   }
@@ -59,10 +61,10 @@ async function deleteCoupon(couponId: string) {
       `/v1/products/${encodeURIComponent(props.appId)}/coupons/${encodeURIComponent(couponId)}`,
       { method: "DELETE" }
     );
-    emit("toast", "Kupon dihapus");
+    emit("toast", t("couponCatalog.deleted"));
     emit("reload");
   } catch (e: any) {
-    emit("toast", extractApiError(e?.message, "Gagal menghapus kupon"), "error");
+    emit("toast", extractApiError(e?.message, t("couponCatalog.deleteFail")), "error");
   }
 }
 </script>
@@ -74,13 +76,13 @@ async function deleteCoupon(couponId: string) {
     >
       <div class="flex min-w-0 items-center gap-2.5">
         <h3 class="truncate font-mono text-xs font-extrabold uppercase text-slate-950">
-          Kupon Aktif ({{ coupons.length }})
+          {{ t("couponCatalog.title", { count: coupons.length }) }}
         </h3>
         <AppBadge tone="success" class="hidden shrink-0 sm:inline-flex">PROMO / PPP</AppBadge>
       </div>
-      <AppButton size="sm" variant="accent" class="shrink-0" @click="showModal = true"
-        >+ Buat Kupon</AppButton
-      >
+      <AppButton size="sm" variant="accent" class="shrink-0" @click="showModal = true">
+        {{ t("couponCatalog.addBtn") }}
+      </AppButton>
     </div>
 
     <div class="overflow-x-auto">
@@ -89,16 +91,18 @@ async function deleteCoupon(couponId: string) {
           <tr
             class="h-10 border-b border-slate-950 bg-slate-50 font-mono text-[11px] uppercase text-slate-600"
           >
-            <th class="px-4 lg:px-5">Kode</th>
-            <th class="px-4 lg:px-5">Potongan</th>
-            <th class="px-4 lg:px-5">Pemakaian</th>
-            <th class="px-4 lg:px-5">Tanggal</th>
-            <th class="px-4 text-right lg:px-5">Aksi</th>
+            <th class="px-4 lg:px-5">{{ t("couponCatalog.colCode") }}</th>
+            <th class="px-4 lg:px-5">{{ t("couponCatalog.colDiscount") }}</th>
+            <th class="px-4 lg:px-5">{{ t("couponCatalog.colUsage") }}</th>
+            <th class="px-4 lg:px-5">{{ t("couponCatalog.colDate") }}</th>
+            <th class="px-4 text-right lg:px-5">{{ t("couponCatalog.colAction") }}</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-200 text-xs">
           <tr v-if="coupons.length === 0">
-            <td colspan="5" class="py-10 text-center text-slate-600">Belum ada kupon diskon.</td>
+            <td colspan="5" class="py-10 text-center text-slate-600">
+              {{ t("couponCatalog.empty") }}
+            </td>
           </tr>
           <tr v-for="c in coupons" :key="c.id" class="h-12 hover:bg-slate-50">
             <td class="px-4 lg:px-5">
@@ -116,9 +120,9 @@ async function deleteCoupon(couponId: string) {
               {{ formatTableDate(c.createdAt) }}
             </td>
             <td class="px-4 text-right lg:px-5">
-              <AppButton variant="ghost" size="sm" @click="deleteCoupon(c.id)"
-                ><span class="text-rose-700">Hapus</span></AppButton
-              >
+              <AppButton variant="ghost" size="sm" @click="deleteCoupon(c.id)">
+                <span class="text-rose-700">{{ t("couponCatalog.deleteBtn") }}</span>
+              </AppButton>
             </td>
           </tr>
         </tbody>
@@ -127,7 +131,7 @@ async function deleteCoupon(couponId: string) {
 
     <BottomSheet
       :open="showModal"
-      title="Buat Kupon Diskon"
+      :title="t('couponCatalog.modalTitle')"
       maxWidth="lg"
       @close="showModal = false"
     >
@@ -138,17 +142,23 @@ async function deleteCoupon(couponId: string) {
         <AppInput
           id="cpn-code"
           v-model="couponCode"
-          label="Kode Kupon"
+          :label="t('couponCatalog.codeLabel')"
           placeholder="LAUNCH30"
           mono
           required
         />
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <AppSelect id="cpn-type" v-model="discountType" label="Tipe">
-            <option value="percent">Persen (%)</option>
-            <option value="fixed">Nominal Tetap</option>
+          <AppSelect id="cpn-type" v-model="discountType" :label="t('couponCatalog.typeLabel')">
+            <option value="percent">{{ t("couponCatalog.percentOpt") }}</option>
+            <option value="fixed">{{ t("couponCatalog.fixedOpt") }}</option>
           </AppSelect>
-          <AppInput id="cpn-val" v-model="discountValue" type="number" label="Nilai Diskon" mono />
+          <AppInput
+            id="cpn-val"
+            v-model="discountValue"
+            type="number"
+            :label="t('couponCatalog.valueLabel')"
+            mono
+          />
         </div>
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <AppInput
@@ -156,8 +166,8 @@ async function deleteCoupon(couponId: string) {
             :modelValue="maxRedemptions ?? ''"
             @update:modelValue="(v) => (maxRedemptions = v ? Number(v) : undefined)"
             type="number"
-            label="Maksimal Klaim"
-            placeholder="Opsional"
+            :label="t('couponCatalog.maxLabel')"
+            :placeholder="t('couponCatalog.optPlaceholder')"
             mono
           />
           <AppInput
@@ -165,14 +175,18 @@ async function deleteCoupon(couponId: string) {
             :modelValue="expiresInDays ?? ''"
             @update:modelValue="(v) => (expiresInDays = v ? Number(v) : undefined)"
             type="number"
-            label="Berlaku (Hari)"
-            placeholder="Opsional"
+            :label="t('couponCatalog.expLabel')"
+            :placeholder="t('couponCatalog.optPlaceholder')"
             mono
           />
         </div>
         <div class="flex justify-end gap-2 pt-2">
-          <AppButton variant="secondary" @click="showModal = false">Batal</AppButton>
-          <AppButton type="submit" variant="accent" :loading="savingCoupon">Buat Kupon</AppButton>
+          <AppButton variant="secondary" @click="showModal = false">{{
+            t("couponCatalog.cancel")
+          }}</AppButton>
+          <AppButton type="submit" variant="accent" :loading="savingCoupon">{{
+            t("couponCatalog.submit")
+          }}</AppButton>
         </div>
       </form>
     </BottomSheet>

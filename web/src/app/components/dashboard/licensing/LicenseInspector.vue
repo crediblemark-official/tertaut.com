@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import { useI18n } from "../../../composables/useI18n";
 import AppIcon from "../../AppIcon.vue";
+
+const { t } = useI18n();
 import AppBadge from "../../common/AppBadge.vue";
 import AppButton from "../../common/AppButton.vue";
 
@@ -67,7 +70,7 @@ const inspectorPayload = computed(() => {
                   emit('revoke', license.id);
                 "
               >
-                Yakin
+                {{ t("licInspector.sure") }}
               </AppButton>
               <AppButton
                 variant="secondary"
@@ -75,7 +78,7 @@ const inspectorPayload = computed(() => {
                 class="!min-h-0 !h-[26px] !px-2.5 !py-0 text-[11px]"
                 @click="confirmRevoke = false"
               >
-                Batal
+                {{ t("licInspector.cancel") }}
               </AppButton>
             </div>
             <AppButton
@@ -96,14 +99,14 @@ const inspectorPayload = computed(() => {
             :loading="revoking"
             @click="emit('reactivate', license.id)"
           >
-            Aktifkan
+            {{ t("licInspector.activate") }}
           </AppButton>
           <AppButton
             variant="ghost"
             size="sm"
             class="!min-h-0 !h-[26px] !px-1.5 !py-0"
-            aria-label="Tutup detail lisensi"
-            title="Tutup"
+            :aria-label="t('licInspector.closeAria')"
+            :title="t('licInspector.closeTitle')"
             @click="emit('close')"
           >
             <AppIcon name="close" :size="14" />
@@ -121,13 +124,13 @@ const inspectorPayload = computed(() => {
           </span>
         </div>
         <div v-if="loadingActivations" class="flex h-12 items-center px-5 text-xs text-slate-600">
-          Memuat aktivasi...
+          {{ t("licInspector.loadingAct") }}
         </div>
         <div
           v-else-if="activations.length === 0"
           class="flex h-12 items-center px-5 text-xs text-slate-600"
         >
-          Belum ada perangkat terikat.
+          {{ t("licInspector.noDevices") }}
         </div>
         <ul v-else class="divide-y divide-slate-200 bg-surface">
           <li
@@ -137,7 +140,7 @@ const inspectorPayload = computed(() => {
           >
             <div class="min-w-0 truncate">
               <span class="font-semibold text-slate-900">
-                {{ act.deviceName || "Perangkat" }}
+                {{ act.deviceName || t("licInspector.defaultDevice") }}
               </span>
               <span class="ml-2 font-mono text-[11px] text-slate-500">{{ act.hwidHash }}</span>
             </div>
@@ -148,7 +151,7 @@ const inspectorPayload = computed(() => {
               :disabled="unlinkingActId === act.id"
               @click="emit('unlink', license.id, act.id)"
             >
-              <span class="text-rose-700">Lepas</span>
+              <span class="text-rose-700">{{ t("licInspector.unlink") }}</span>
             </AppButton>
           </li>
         </ul>
@@ -159,7 +162,7 @@ const inspectorPayload = computed(() => {
           class="flex h-12 items-center justify-between border-b-2 border-slate-950 bg-surface px-5"
         >
           <span class="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-600">
-            Metadata Lisensi
+            {{ t("licInspector.metadataTitle") }}
           </span>
           <AppButton
             variant="secondary"
@@ -167,7 +170,7 @@ const inspectorPayload = computed(() => {
             class="min-h-[28px] sm:min-h-[28px] px-2.5"
             @click="emit('copyJson', inspectorPayload)"
           >
-            Salin JSON
+            {{ t("licInspector.copyJson") }}
           </AppButton>
         </div>
         <div class="overflow-hidden bg-slate-950">

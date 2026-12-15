@@ -1,5 +1,8 @@
 <script setup lang="ts">
+import { useI18n } from "../../../composables/useI18n";
 import AppBadge from "../../common/AppBadge.vue";
+
+const { t } = useI18n();
 import AppButton from "../../common/AppButton.vue";
 import AppSelect from "../../common/AppSelect.vue";
 
@@ -21,7 +24,7 @@ const emit = defineEmits<{
 
 <template>
   <div class="bg-surface p-5">
-    <div v-if="loading" class="text-xs text-slate-500">Memuat profil customer...</div>
+    <div v-if="loading" class="text-xs text-slate-500">{{ t("customerDetail.loading") }}</div>
     <div v-else-if="detail" class="space-y-6">
       <div
         class="flex flex-wrap items-start justify-between gap-3 border-b-2 border-slate-950 pb-4"
@@ -38,7 +41,7 @@ const emit = defineEmits<{
         <div class="flex items-start gap-4">
           <div class="text-right">
             <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              Saldo Kredit
+              {{ t("customerDetail.creditBalance") }}
             </p>
             <p class="font-mono text-sm font-bold text-slate-950">
               {{ Number(detail.creditBalance || 0).toLocaleString("id-ID") }}
@@ -46,7 +49,7 @@ const emit = defineEmits<{
           </div>
           <button
             type="button"
-            aria-label="Tutup detail"
+            :aria-label="t('customerDetail.closeAria')"
             @click="emit('close')"
             class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center border-2 border-slate-950 bg-surface font-mono text-xs font-extrabold text-slate-950 hover:bg-slate-100 sm:min-h-[36px] sm:min-w-[36px]"
           >
@@ -58,7 +61,7 @@ const emit = defineEmits<{
       <div class="space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h4 class="text-xs font-bold uppercase tracking-wider text-slate-700">
-            Active Entitlements
+            {{ t("customerDetail.activeEnt") }}
           </h4>
           <form
             v-if="entitlements.length > 0"
@@ -81,7 +84,7 @@ const emit = defineEmits<{
           </form>
         </div>
         <div v-if="detail.entitlements.length === 0" class="text-xs text-slate-500">
-          Belum ada entitlement aktif untuk customer ini.
+          {{ t("customerDetail.noEnt") }}
         </div>
         <div v-else class="divide-y divide-slate-200 border-2 border-slate-950">
           <div
@@ -104,7 +107,7 @@ const emit = defineEmits<{
                 @click="emit('revoke', ce.entitlementId)"
                 class="text-[11px] font-semibold text-rose-600 hover:underline"
               >
-                Cabut
+                {{ t("customerDetail.revoke") }}
               </button>
             </div>
           </div>
@@ -113,10 +116,10 @@ const emit = defineEmits<{
 
       <div class="space-y-2">
         <h4 class="text-xs font-bold uppercase tracking-wider text-slate-700">
-          Linked Licenses ({{ detail.licenses.length }})
+          {{ t("customerDetail.linkedLicenses", { count: detail.licenses.length }) }}
         </h4>
         <div v-if="detail.licenses.length === 0" class="text-xs text-slate-500">
-          Tidak ada license key terkait.
+          {{ t("customerDetail.noLicenses") }}
         </div>
         <div v-else class="divide-y divide-slate-200 border-2 border-slate-950">
           <div

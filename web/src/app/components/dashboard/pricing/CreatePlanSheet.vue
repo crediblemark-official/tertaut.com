@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { ref } from "vue";
+import { useI18n } from "../../../composables/useI18n";
 import { apiJson, extractApiError } from "../../../lib/api";
 import AppButton from "../../common/AppButton.vue";
 import AppInput from "../../common/AppInput.vue";
 import AppSelect from "../../common/AppSelect.vue";
 import BottomSheet from "../../common/BottomSheet.vue";
 
+const { t } = useI18n();
 const props = defineProps<{
   open: boolean;
   appId: string;
@@ -57,11 +59,11 @@ async function createPlan() {
     });
     name.value = "";
     externalPriceId.value = "";
-    emit("toast", "Paket harga ditambahkan");
+    emit("toast", t("planCatalog.added"));
     emit("created");
     emit("close");
   } catch (e: any) {
-    emit("toast", extractApiError(e?.message, "Gagal menambah paket harga"), "error");
+    emit("toast", extractApiError(e?.message, t("planCatalog.addFail")), "error");
   } finally {
     savingPlan.value = false;
   }
@@ -69,17 +71,22 @@ async function createPlan() {
 </script>
 
 <template>
-  <BottomSheet :open="open" title="Tambah Paket Harga (SKU)" maxWidth="lg" @close="emit('close')">
+  <BottomSheet
+    :open="open"
+    :title="t('planCatalog.modalTitle')"
+    maxWidth="lg"
+    @close="emit('close')"
+  >
     <form @submit.prevent="createPlan" class="space-y-4 p-5 text-sm">
       <AppInput
         id="prc-name"
         v-model="name"
-        label="Nama Paket"
+        :label="t('planCatalog.nameLabel')"
         placeholder="Solo Lifetime / Studio Floating"
         required
       />
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <AppSelect id="prc-model" v-model="pricingModel" label="Model">
+        <AppSelect id="prc-model" v-model="pricingModel" :label="t('planCatalog.modelLabel')">
           <option value="one_time">One-Time</option>
           <option value="subscription">Subscription</option>
           <option value="perpetual_maintenance">Perpetual + Maint</option>
@@ -90,25 +97,38 @@ async function createPlan() {
           v-if="pricingModel === 'subscription'"
           id="prc-interval"
           v-model="billingInterval"
-          label="Interval"
+          :label="t('planCatalog.intervalLabel')"
         >
-          <option value="month">Bulanan</option>
-          <option value="year">Tahunan</option>
+          <option value="month">{{ t("planCatalog.monthly") }}</option>
+          <option value="year">{{ t("planCatalog.yearly") }}</option>
         </AppSelect>
-        <AppInput v-else id="prc-seats" v-model="maxSeats" type="number" label="Max Seats" mono />
-      </div>
-      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <AppInput id="prc-idr" v-model="amountIdr" type="number" label="Harga IDR (Rp)" mono />
         <AppInput
-          id="prc-usd"
-          v-model="amountUsdCents"
+          v-else
+          id="prc-seats"
+          v-model="maxSeats"
           type="number"
-          label="Harga USD (cents)"
+          :label="t('planCatalog.maxSeats')"
           mono
         />
       </div>
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <AppSelect id="prc-lic" v-model="licenseType" label="Tipe Lisensi" mono>
+        <AppInput
+          id="prc-idr"
+          v-model="amountIdr"
+          type="number"
+          :label="t('planCatalog.priceIdr')"
+          mono
+        />
+        <AppInput
+          id="prc-usd"
+          v-model="amountUsdCents"
+          type="number"
+          :label="t('planCatalog.priceUsd')"
+          mono
+        />
+      </div>
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <AppSelect id="prc-lic" v-model="licenseType" :label="t('planCatalog.licType')" mono>
           <option value="node_locked">node_locked</option>
           <option value="floating">floating</option>
           <option value="perpetual_fallback">perpetual_fallback</option>
@@ -121,7 +141,7 @@ async function createPlan() {
           id="prc-maint"
           v-model="maintenanceDays"
           type="number"
-          label="Maintenance (Hari)"
+          :label="t('planCatalog.maintDays')"
           mono
         />
         <AppInput
@@ -129,7 +149,7 @@ async function createPlan() {
           id="prc-cred"
           v-model="creditsGrant"
           type="number"
-          label="Bonus Kredit"
+          :label="t('planCatalog.bonusCredits')"
           mono
         />
         <AppInput
@@ -137,20 +157,22 @@ async function createPlan() {
           id="prc-min"
           v-model="minAmountIdr"
           type="number"
-          label="Minimal IDR"
+          :label="t('planCatalog.minIdr')"
           mono
         />
       </div>
       <AppInput
         id="prc-ext-id"
         v-model="externalPriceId"
-        label="External Product / Price ID (Opsional — Polar, Creem, Paddle)"
-        placeholder="prod_... atau pri_..."
+        :label="t('planCatalog.extIdLabel')"
+        :placeholder="t('planCatalog.extIdPlaceholder')"
         mono
       />
       <div class="flex justify-end gap-2 pt-2">
-        <AppButton variant="secondary" @click="emit('close')">Batal</AppButton>
-        <AppButton type="submit" :loading="savingPlan">Simpan</AppButton>
+        <AppButton variant="secondary" @click="emit('close')">{{
+          t("planCatalog.cancel")
+        }}</AppButton>
+        <AppButton type="submit" :loading="savingPlan">{{ t("planCatalog.save") }}</AppButton>
       </div>
     </form>
   </BottomSheet>

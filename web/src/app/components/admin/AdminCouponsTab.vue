@@ -131,7 +131,7 @@ function onSubmit() {
                 @click="emit('remove', c.id)"
                 class="border-2 border-slate-950 bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-800 hover:bg-rose-100"
               >
-                Hapus
+                {{ t("adminPanels.deleteCoupon") }}
               </button>
             </td>
           </tr>

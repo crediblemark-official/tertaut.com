@@ -2,6 +2,9 @@
 import { ref } from "vue";
 import { apiJson, copyText, extractApiError } from "../../../lib/api";
 import AppButton from "../../common/AppButton.vue";
+import { useI18n } from "../../../composables/useI18n";
+
+const { t } = useI18n();
 
 defineProps<{
   scimTokens: any[];
@@ -31,10 +34,10 @@ async function createScimToken() {
     });
     newScimTokenPlain.value = res.token || "";
     scimTokenLabel.value = "";
-    emit("toast", "SCIM Bearer token diterbitkan");
+    emit("toast", t("enterpriseSub.scim.tokenCreatedToast"));
     emit("reload");
   } catch (e: any) {
-    emit("toast", extractApiError(e?.message, "Gagal membuat SCIM token"), "error");
+    emit("toast", extractApiError(e?.message, t("enterpriseSub.scim.tokenCreateError")), "error");
   } finally {
     scimBusy.value = false;
   }
@@ -43,10 +46,10 @@ async function createScimToken() {
 async function deleteScimToken(id: string) {
   try {
     await apiJson(`/v1/enterprise/scim/tokens/${encodeURIComponent(id)}`, { method: "DELETE" });
-    emit("toast", "SCIM token dicabut");
+    emit("toast", t("enterpriseSub.scim.tokenRevokedToast"));
     emit("reload");
   } catch (e: any) {
-    emit("toast", extractApiError(e?.message, "Gagal mencabut token"), "error");
+    emit("toast", extractApiError(e?.message, t("enterpriseSub.scim.tokenRevokeError")), "error");
   }
 }
 
@@ -64,10 +67,10 @@ async function createScimUser() {
     });
     scimUserEmail.value = "";
     scimUserName.value = "";
-    emit("toast", "SCIM user ditambahkan");
+    emit("toast", t("enterpriseSub.scim.userAddedToast"));
     emit("reload");
   } catch (e: any) {
-    emit("toast", extractApiError(e?.message, "Gagal menambah SCIM user"), "error");
+    emit("toast", extractApiError(e?.message, t("enterpriseSub.scim.userAddError")), "error");
   } finally {
     scimBusy.value = false;
   }
@@ -76,10 +79,10 @@ async function createScimUser() {
 async function deleteScimUser(id: string) {
   try {
     await apiJson(`/v1/enterprise/scim/v2/Users/${encodeURIComponent(id)}`, { method: "DELETE" });
-    emit("toast", "SCIM user dihapus");
+    emit("toast", t("enterpriseSub.scim.userDeletedToast"));
     emit("reload");
   } catch (e: any) {
-    emit("toast", extractApiError(e?.message, "Gagal menghapus SCIM user"), "error");
+    emit("toast", extractApiError(e?.message, t("enterpriseSub.scim.userDeleteError")), "error");
   }
 }
 
@@ -91,31 +94,33 @@ async function copyStr(val: string, label: string) {
 <template>
   <div class="min-w-0 space-y-4 border-2 border-slate-950 bg-surface p-4 wa-cta-offset lg:p-6">
     <div class="flex items-center justify-between">
-      <h3 class="text-sm font-bold text-slate-950">SCIM v2 Directory &amp; Tokens</h3>
+      <h3 class="text-sm font-bold text-slate-950">{{ t("enterpriseSub.scim.title") }}</h3>
     </div>
     <form @submit.prevent="createScimToken" class="flex gap-2">
       <input
         v-model="scimTokenLabel"
         required
-        placeholder="Label token (mis. Okta Prod)"
+        :placeholder="t('enterpriseSub.scim.tokenPlaceholder')"
         class="min-h-[44px] min-w-0 flex-1 rounded-none border-2 border-slate-950 bg-surface px-3 text-sm"
       />
-      <AppButton type="submit" class="shrink-0" :loading="scimBusy">Buat</AppButton>
+      <AppButton type="submit" class="shrink-0" :loading="scimBusy">{{
+        t("enterpriseSub.scim.createBtn")
+      }}</AppButton>
     </form>
     <div
       v-if="newScimTokenPlain"
       class="rounded-none border-2 border-slate-950 bg-amber-50 p-3 font-mono text-xs"
     >
-      <div class="font-bold">SCIM Bearer Token (tampil sekali):</div>
+      <div class="font-bold">{{ t("enterpriseSub.scim.tokenOnce") }}</div>
       <div class="mt-1 flex items-center justify-between gap-2">
         <span class="min-w-0 truncate font-semibold">{{ newScimTokenPlain }}</span>
         <AppButton
           variant="secondary"
           size="sm"
           class="shrink-0"
-          @click="copyStr(newScimTokenPlain, 'SCIM token disalin')"
+          @click="copyStr(newScimTokenPlain, t('enterpriseSub.scim.tokenCopied'))"
         >
-          Salin
+          {{ t("enterpriseSub.scim.copy") }}
         </AppButton>
       </div>
     </div>
@@ -124,13 +129,13 @@ async function copyStr(val: string, label: string) {
       class="divide-y divide-slate-200 border-y-2 border-slate-950 text-xs"
     >
       <li
-        v-for="t in scimTokens"
-        :key="t.id"
+        v-for="tok in scimTokens"
+        :key="tok.id"
         class="flex items-center justify-between gap-2 py-2.5"
       >
-        <span class="min-w-0 truncate font-semibold">{{ t.label }}</span>
-        <AppButton variant="ghost" size="sm" class="shrink-0" @click="deleteScimToken(t.id)">
-          <span class="text-rose-700">Cabut</span>
+        <span class="min-w-0 truncate font-semibold">{{ tok.label }}</span>
+        <AppButton variant="ghost" size="sm" class="shrink-0" @click="deleteScimToken(tok.id)">
+          <span class="text-rose-700">{{ t("enterpriseSub.scim.revoke") }}</span>
         </AppButton>
       </li>
     </ul>
@@ -142,15 +147,17 @@ async function copyStr(val: string, label: string) {
         v-model="scimUserEmail"
         type="email"
         required
-        placeholder="user@company.com"
+        :placeholder="t('enterpriseSub.scim.userEmailPlaceholder')"
         class="min-h-[44px] min-w-[160px] flex-1 rounded-none border-2 border-slate-950 bg-surface px-3 text-sm"
       />
       <input
         v-model="scimUserName"
-        placeholder="Nama"
+        :placeholder="t('enterpriseSub.scim.userNamePlaceholder')"
         class="min-h-[44px] min-w-0 flex-1 rounded-none border-2 border-slate-950 bg-surface px-3 text-sm sm:w-36 sm:flex-none"
       />
-      <AppButton type="submit" variant="secondary" :loading="scimBusy">+ User</AppButton>
+      <AppButton type="submit" variant="secondary" :loading="scimBusy">{{
+        t("enterpriseSub.scim.addUserBtn")
+      }}</AppButton>
     </form>
     <ul
       v-if="scimUsers.length"
@@ -162,7 +169,7 @@ async function copyStr(val: string, label: string) {
           <span class="ml-2 font-mono text-slate-600">{{ u.userName }}</span>
         </div>
         <AppButton variant="ghost" size="sm" class="shrink-0" @click="deleteScimUser(u.id)">
-          <span class="text-rose-700">Hapus</span>
+          <span class="text-rose-700">{{ t("enterpriseSub.scim.delete") }}</span>
         </AppButton>
       </li>
     </ul>

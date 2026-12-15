@@ -118,17 +118,17 @@ const emit = defineEmits<{
             <tr
               class="h-10 border-b border-slate-950 bg-slate-50 font-mono text-[11px] uppercase text-slate-600"
             >
-              <th class="px-4 lg:px-6">Provider</th>
-              <th class="px-4 lg:px-6">Produk</th>
-              <th class="px-4 lg:px-6">Email</th>
-              <th class="px-4 lg:px-6">Tanggal</th>
-              <th class="px-4 text-right lg:px-6">Net</th>
+              <th class="px-4 lg:px-6">{{ t("payout.colProvider") }}</th>
+              <th class="px-4 lg:px-6">{{ t("payout.colProduct") }}</th>
+              <th class="px-4 lg:px-6">{{ t("payout.colEmail") }}</th>
+              <th class="px-4 lg:px-6">{{ t("payout.colDate") }}</th>
+              <th class="px-4 text-right lg:px-6">{{ t("payout.colNet") }}</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-200 text-xs">
             <tr v-if="!ledgerEntries || ledgerEntries.length === 0">
               <td colspan="5" class="py-10 text-center text-slate-600">
-                Belum ada entri settlement dari webhook pembayaran.
+                {{ t("payout.ledgerEmpty") }}
               </td>
             </tr>
             <tr v-for="e in ledgerEntries" :key="e.id" class="h-12 hover:bg-slate-50">
