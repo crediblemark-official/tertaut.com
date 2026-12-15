@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from "vue";
+import { useI18n } from "../../composables/useI18n";
 import { apiJson, extractApiError } from "../../lib/api";
 import AppBadge from "../common/AppBadge.vue";
 import AppButton from "../common/AppButton.vue";
@@ -10,6 +11,7 @@ const props = defineProps<{
   appId: string;
 }>();
 
+const { t } = useI18n();
 const emit = defineEmits<{
   toast: [msg: string, variant?: "success" | "error"];
 }>();
@@ -47,7 +49,7 @@ async function loadData() {
       await loadMappings();
     }
   } catch (err) {
-    emit("toast", extractApiError(err, "Gagal memuat entitlements"), "error");
+    emit("toast", extractApiError(err, t("entitlements.loadFail")), "error");
   }
 }
 
@@ -62,7 +64,7 @@ async function loadMappings() {
     );
     mappings.value = res.mappings || [];
   } catch (err) {
-    emit("toast", extractApiError(err, "Gagal memuat mapping offering"), "error");
+    emit("toast", extractApiError(err, t("entitlements.mapLoadFail")), "error");
   }
 }
 
@@ -82,10 +84,10 @@ async function createEntitlement() {
     newKey.value = "";
     newName.value = "";
     newDesc.value = "";
-    emit("toast", "Entitlement dibuat", "success");
+    emit("toast", t("entitlements.created"), "success");
     await loadData();
   } catch (err) {
-    emit("toast", extractApiError(err, "Gagal membuat entitlement"), "error");
+    emit("toast", extractApiError(err, t("entitlements.createFail")), "error");
   } finally {
     creating.value = false;
   }
@@ -97,10 +99,10 @@ async function deleteEntitlement(id: string) {
       `/v1/products/${encodeURIComponent(props.appId)}/entitlements/${encodeURIComponent(id)}`,
       { method: "DELETE" }
     );
-    emit("toast", "Entitlement dihapus", "success");
+    emit("toast", t("entitlements.deleted"), "success");
     await loadData();
   } catch (err) {
-    emit("toast", extractApiError(err, "Gagal menghapus entitlement"), "error");
+    emit("toast", extractApiError(err, t("entitlements.deleteFail")), "error");
   }
 }
 
@@ -122,10 +124,10 @@ async function attachMapping() {
       }
     );
     mapQuota.value = "";
-    emit("toast", "Mapping offering disimpan", "success");
+    emit("toast", t("entitlements.mapSaved"), "success");
     await loadMappings();
   } catch (err) {
-    emit("toast", extractApiError(err, "Gagal menyimpan mapping"), "error");
+    emit("toast", extractApiError(err, t("entitlements.mapSaveFail")), "error");
   } finally {
     mappingBusy.value = false;
   }
@@ -138,10 +140,10 @@ async function removeMapping(entitlementId: string) {
       `/v1/products/${encodeURIComponent(props.appId)}/offerings/${encodeURIComponent(selectedPriceId.value)}/entitlements/${encodeURIComponent(entitlementId)}`,
       { method: "DELETE" }
     );
-    emit("toast", "Mapping dihapus", "success");
+    emit("toast", t("entitlements.mapDeleted"), "success");
     await loadMappings();
   } catch (err) {
-    emit("toast", extractApiError(err, "Gagal menghapus mapping"), "error");
+    emit("toast", extractApiError(err, t("entitlements.mapDeleteFail")), "error");
   }
 }
 
@@ -165,17 +167,16 @@ onMounted(() => {
 <template>
   <div class="divide-y-2 divide-slate-950 bg-slate-100/60">
     <div class="px-4 py-5 lg:px-6">
-      <h2 class="text-sm font-bold text-slate-950">Entitlements & Offerings Mapping</h2>
+      <h2 class="text-sm font-bold text-slate-950">{{ t("entitlements.title") }}</h2>
       <p class="mt-0.5 text-xs text-slate-500">
-        Pisahkan kode aplikasi dari harga. Aplikasi cukup cek
-        <code class="font-mono">hasEntitlement("pro_features")</code>.
+        {{ t("entitlements.subtitle") }}
       </p>
     </div>
 
     <div class="grid grid-cols-1 gap-6 p-4 lg:grid-cols-12 lg:p-6">
       <div class="space-y-4 border-2 border-slate-950 bg-surface p-5 wa-cta-offset lg:col-span-6">
         <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700">
-          1. Definisi Entitlement
+          {{ t("entitlements.step1") }}
         </h3>
         <form @submit.prevent="createEntitlement" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <AppInput
@@ -189,27 +190,27 @@ onMounted(() => {
           <AppInput
             id="ent-name"
             v-model="newName"
-            label="Nama Tampilan"
+            :label="t('entitlements.nameLabel')"
             placeholder="Pro Features"
             required
           />
           <AppInput
             id="ent-desc"
             v-model="newDesc"
-            label="Deskripsi (Opsional)"
-            placeholder="Akses penuh export & AI"
+            :label="t('entitlements.descLabel')"
+            :placeholder="t('entitlements.descPlaceholder')"
             class="sm:col-span-2"
           />
           <div class="sm:col-span-2">
-            <AppButton type="submit" variant="accent" size="sm" :loading="creating"
-              >+ Buat Entitlement</AppButton
-            >
+            <AppButton type="submit" variant="accent" size="sm" :loading="creating">
+              {{ t("entitlements.createBtn") }}
+            </AppButton>
           </div>
         </form>
 
         <div class="divide-y divide-slate-200 border-2 border-slate-950">
           <div v-if="entitlements.length === 0" class="p-4 text-xs text-slate-500">
-            Belum ada entitlement.
+            {{ t("entitlements.empty") }}
           </div>
           <div
             v-for="e in entitlements"
@@ -226,7 +227,7 @@ onMounted(() => {
               @click="deleteEntitlement(e.id)"
               class="text-[11px] font-semibold text-rose-600 hover:underline"
             >
-              Hapus
+              {{ t("entitlements.deleteBtn") }}
             </button>
           </div>
         </div>

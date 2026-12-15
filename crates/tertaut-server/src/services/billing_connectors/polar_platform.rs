@@ -201,3 +201,135 @@ pub async fn get_polar_checkout_paid(
     let status = body.get("status").and_then(|v| v.as_str()).unwrap_or("");
     Ok(matches!(status, "succeeded" | "confirmed"))
 }
+
+pub async fn ensure_polar_managed_product(
+    http: &Client,
+    api_base: &str,
+    token: &str,
+) -> Result<String, AppError> {
+    let list_url = format!("{}/products/?limit=50", api_base.trim_end_matches('/'));
+    let list_resp = http
+        .get(&list_url)
+        .bearer_auth(token)
+        .send()
+        .await
+        .map_err(|e| AppError::Internal(anyhow::anyhow!("Polar list products failed: {e}")))?;
+    if !list_resp.status().is_success() {
+        let status = list_resp.status();
+        let text = list_resp.text().await.unwrap_or_default();
+        return Err(AppError::BadRequest(format!(
+            "Polar API error {status}: {text}"
+        )));
+    }
+    let list_json: Value = list_resp
+        .json()
+        .await
+        .map_err(|e| AppError::Internal(anyhow::anyhow!("invalid Polar products JSON: {e}")))?;
+
+    if let Some(items) = list_json.get("items").and_then(|v| v.as_array()) {
+        for item in items {
+            if item.get("is_archived").and_then(|v| v.as_bool()) == Some(true) {
+                continue;
+            }
+            let meta_match = item
+                .pointer("/metadata/tertautManaged")
+                .and_then(|v| v.as_str())
+                == Some("true");
+            let name_match =
+                item.get("name").and_then(|v| v.as_str()) == Some("Tertaut Managed Checkout");
+            if (meta_match || name_match)
+                && let Some(id) = item.get("id").and_then(|v| v.as_str())
+            {
+                return Ok(id.to_string());
+            }
+        }
+    }
+
+    let create_url = format!("{}/products/", api_base.trim_end_matches('/'));
+    let create_resp = http
+        .post(&create_url)
+        .bearer_auth(token)
+        .json(&json!({
+            "name": "Tertaut Managed Checkout",
+            "description": "One-time software license checkout powered by Tertaut.",
+            "metadata": { "tertautManaged": "true" },
+            "prices": [{
+                "amount_type": "custom",
+                "price_currency": "usd",
+                "minimum_amount": 100
+            }]
+        }))
+        .send()
+        .await
+        .map_err(|e| AppError::Internal(anyhow::anyhow!("Polar create product failed: {e}")))?;
+
+    if !create_resp.status().is_success() {
+        let status = create_resp.status();
+        let text = create_resp.text().await.unwrap_or_default();
+        return Err(AppError::BadRequest(format!(
+            "Polar create product error {status}: {text}"
+        )));
+    }
+    let created: Value = create_resp
+        .json()
+        .await
+        .map_err(|e| AppError::Internal(anyhow::anyhow!("invalid Polar product JSON: {e}")))?;
+    let id = created
+        .get("id")
+        .and_then(|v| v.as_str())
+        .ok_or_else(|| AppError::Internal(anyhow::anyhow!("Polar product missing id")))?;
+    Ok(id.to_string())
+}
+
+pub async fn create_polar_managed_checkout(
+    http: &Client,
+    api_base: &str,
+    token: &str,
+    product_id: &str,
+    transaction_id: &str,
+    app_id: &str,
+    customer_email: &str,
+    amount_cents: i64,
+    success_url: &str,
+) -> Result<(String, String), AppError> {
+    let url = format!("{}/checkouts/", api_base.trim_end_matches('/'));
+    let resp = http
+        .post(&url)
+        .bearer_auth(token)
+        .json(&json!({
+            "products": [product_id],
+            "amount": amount_cents,
+            "customer_email": customer_email,
+            "success_url": success_url,
+            "metadata": {
+                "checkoutTransactionId": transaction_id,
+                "appId": app_id,
+            }
+        }))
+        .send()
+        .await
+        .map_err(|e| AppError::Internal(anyhow::anyhow!("Polar checkout request failed: {e}")))?;
+
+    if !resp.status().is_success() {
+        let status = resp.status();
+        let text = resp.text().await.unwrap_or_default();
+        return Err(AppError::BadRequest(format!(
+            "Polar checkout error {status}: {text}"
+        )));
+    }
+    let body: Value = resp
+        .json()
+        .await
+        .map_err(|e| AppError::Internal(anyhow::anyhow!("invalid Polar checkout JSON: {e}")))?;
+    let checkout_id = body
+        .get("id")
+        .and_then(|v| v.as_str())
+        .ok_or_else(|| AppError::Internal(anyhow::anyhow!("Polar checkout missing id")))?
+        .to_string();
+    let checkout_url = body
+        .get("url")
+        .and_then(|v| v.as_str())
+        .ok_or_else(|| AppError::Internal(anyhow::anyhow!("Polar checkout missing url")))?
+        .to_string();
+    Ok((checkout_id, checkout_url))
+}

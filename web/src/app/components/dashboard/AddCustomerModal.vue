@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
+import { useI18n } from "../../composables/useI18n";
 import { apiJson, extractApiError } from "../../lib/api";
 import AppButton from "../common/AppButton.vue";
 import AppInput from "../common/AppInput.vue";
@@ -10,6 +11,7 @@ const props = defineProps<{
   appId: string;
 }>();
 
+const { t } = useI18n();
 const emit = defineEmits<{
   close: [];
   created: [id?: string];
@@ -40,11 +42,11 @@ async function submit() {
     newEmail.value = "";
     newExternalId.value = "";
     newName.value = "";
-    emit("toast", "Customer ditambahkan");
+    emit("toast", t("customers.added"));
     emit("created", res?.id);
     emit("close");
   } catch (e: any) {
-    emit("toast", extractApiError(e?.message, "Gagal menyimpan customer"), "error");
+    emit("toast", extractApiError(e?.message, t("customers.addFail")), "error");
   } finally {
     creating.value = false;
   }
@@ -52,13 +54,13 @@ async function submit() {
 </script>
 
 <template>
-  <BottomSheet :open="open" title="Tambah Pelanggan" maxWidth="lg" @close="emit('close')">
+  <BottomSheet :open="open" :title="t('customers.addTitle')" maxWidth="lg" @close="emit('close')">
     <form @submit.prevent="submit" class="space-y-4 p-5 text-sm">
       <AppInput
         id="cus-email"
         v-model="newEmail"
         type="email"
-        label="Email Pelanggan (Utama)"
+        :label="t('customers.emailPrimary')"
         placeholder="budi@acme.id"
         required
       />
@@ -66,20 +68,24 @@ async function submit() {
         <AppInput
           id="cus-ext"
           v-model="newExternalId"
-          label="App User ID (Opsional)"
+          :label="t('customers.appUserId')"
           placeholder="usr_9921"
           mono
         />
         <AppInput
           id="cus-name"
           v-model="newName"
-          label="Nama (Opsional)"
+          :label="t('customers.nameOpt')"
           placeholder="Budi Santoso"
         />
       </div>
       <div class="flex justify-end gap-2 pt-2">
-        <AppButton variant="secondary" @click="emit('close')">Batal</AppButton>
-        <AppButton type="submit" variant="accent" :loading="creating">Tambah</AppButton>
+        <AppButton variant="secondary" @click="emit('close')">{{
+          t("customers.cancel")
+        }}</AppButton>
+        <AppButton type="submit" variant="accent" :loading="creating">{{
+          t("customers.addBtn")
+        }}</AppButton>
       </div>
     </form>
   </BottomSheet>

@@ -4,7 +4,10 @@ import AppBadge from "./common/AppBadge.vue";
 import AppButton from "./common/AppButton.vue";
 import AppInput from "./common/AppInput.vue";
 import PortalExtrasPanel from "./PortalExtrasPanel.vue";
+import { useI18n } from "../composables/useI18n";
 import { usePortalSession } from "../composables/usePortalSession";
+
+const { t } = useI18n();
 
 const {
   email,
@@ -45,18 +48,21 @@ function statusTone(status: string): "success" | "danger" | "warning" {
       >
         <div>
           <p class="font-mono text-xs font-bold uppercase tracking-widest text-amber-700">
-            {{ brandName ? `${brandName} — Portal Pelanggan` : "Portal Pelanggan Mandiri" }}
+            {{
+              brandName
+                ? t("portal.brandEyebrow", { brand: brandName })
+                : t("portal.defaultEyebrow")
+            }}
           </p>
           <h1 class="mt-1.5 text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl">
-            Kelola Lisensi &amp; Perangkat Anda
+            {{ t("portal.title") }}
           </h1>
           <p class="mt-1.5 text-sm text-slate-600">
-            Masuk via Magic-Link untuk melihat perangkat aktif atau melepas ikatan HWID secara
-            mandiri.
+            {{ t("portal.subtitle") }}
           </p>
         </div>
         <AppButton v-if="step === 'portal'" variant="secondary" @click="logoutPortal">
-          Keluar
+          {{ t("portal.signOut") }}
         </AppButton>
       </div>
 
@@ -90,12 +96,12 @@ function statusTone(status: string): "success" | "danger" | "warning" {
           id="portal-email"
           v-model="email"
           type="email"
-          label="Email Pembelian Lisensi"
+          :label="t('portal.emailLabel')"
           placeholder="nama@perusahaan.com"
           required
         />
         <AppButton type="submit" class="w-full sm:w-auto" :loading="loading">
-          Kirim Magic-Link
+          {{ t("portal.sendMagicLink") }}
         </AppButton>
       </form>
 
@@ -104,19 +110,13 @@ function statusTone(status: string): "success" | "danger" | "warning" {
         @submit.prevent="verifyToken"
         class="max-w-lg space-y-4 px-4 py-8 sm:px-6"
       >
-        <AppInput
-          id="portal-token"
-          v-model="token"
-          label="Token Verifikasi Magic-Link"
-          mono
-          required
-        />
+        <AppInput id="portal-token" v-model="token" :label="t('portal.tokenLabel')" mono required />
         <div class="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
           <AppButton type="submit" class="w-full sm:w-auto" :loading="loading">
-            Verifikasi
+            {{ t("portal.verify") }}
           </AppButton>
           <AppButton variant="secondary" class="w-full sm:w-auto" @click="step = 'request'">
-            Ganti Email
+            {{ t("portal.changeEmail") }}
           </AppButton>
         </div>
       </form>
@@ -126,13 +126,15 @@ function statusTone(status: string): "success" | "danger" | "warning" {
           class="flex items-center justify-between bg-slate-50 px-4 py-3 text-xs text-slate-600 sm:px-6"
         >
           <span>
-            Masuk sebagai <strong class="text-slate-950">{{ email }}</strong>
+            {{ t("portal.signedInAs") }} <strong class="text-slate-950">{{ email }}</strong>
           </span>
-          <span class="font-mono font-semibold">{{ licenses.length }} lisensi</span>
+          <span class="font-mono font-semibold">{{
+            t("portal.licenseCount", { count: licenses.length })
+          }}</span>
         </div>
 
         <div v-if="licenses.length === 0" class="px-4 py-10 text-sm text-slate-600 sm:px-6">
-          Belum ada lisensi terdaftar untuk <strong>{{ email }}</strong
+          {{ t("portal.emptyLicenses") }} <strong>{{ email }}</strong
           >.
         </div>
 
@@ -143,11 +145,11 @@ function statusTone(status: string): "success" | "danger" | "warning" {
                 <p class="font-mono text-base font-bold text-slate-950">{{ lic.licenseKey }}</p>
                 <AppButton variant="secondary" size="sm" @click="copyKey(lic.id, lic.licenseKey)">
                   <AppIcon :name="copiedKeyId === lic.id ? 'check' : 'copy'" :size="13" />
-                  <span>{{ copiedKeyId === lic.id ? "Disalin" : "Salin" }}</span>
+                  <span>{{ copiedKeyId === lic.id ? t("portal.copied") : t("portal.copy") }}</span>
                 </AppButton>
               </div>
               <p class="mt-1 font-mono text-xs text-slate-600">
-                App: {{ lic.appId }} · Maks {{ lic.maxSeats }} perangkat
+                {{ t("portal.maxSeats", { app: lic.appId, max: lic.maxSeats }) }}
               </p>
             </div>
             <AppBadge :tone="statusTone(lic.status)">{{ lic.status }}</AppBadge>
@@ -155,10 +157,10 @@ function statusTone(status: string): "success" | "danger" | "warning" {
 
           <div class="space-y-2 border-t-2 border-slate-950 pt-4">
             <p class="font-mono text-xs font-semibold uppercase tracking-wider text-slate-600">
-              Perangkat Terikat ({{ lic.activations.length }}/{{ lic.maxSeats }})
+              {{ t("portal.boundDevices", { used: lic.activations.length, max: lic.maxSeats }) }}
             </p>
             <p v-if="lic.activations.length === 0" class="text-xs text-slate-600">
-              Belum ada perangkat yang diaktivasi.
+              {{ t("portal.noDevices") }}
             </p>
             <ul
               v-else
@@ -171,7 +173,7 @@ function statusTone(status: string): "success" | "danger" | "warning" {
               >
                 <div class="min-w-0">
                   <p class="truncate font-semibold text-slate-900">
-                    {{ act.deviceName || "Perangkat Terdaftar" }}
+                    {{ act.deviceName || t("portal.defaultDevice") }}
                   </p>
                   <p class="truncate font-mono text-[11px] text-slate-600">{{ act.hwidHash }}</p>
                 </div>
@@ -182,10 +184,10 @@ function statusTone(status: string): "success" | "danger" | "warning" {
                     :loading="loading"
                     @click="unlinkDevice(act.id)"
                   >
-                    Lepas
+                    {{ t("portal.unlink") }}
                   </AppButton>
                   <AppButton variant="secondary" size="sm" @click="confirmUnlinkId = null">
-                    Batal
+                    {{ t("portal.cancel") }}
                   </AppButton>
                 </div>
                 <AppButton
@@ -195,7 +197,7 @@ function statusTone(status: string): "success" | "danger" | "warning" {
                   :disabled="loading"
                   @click="confirmUnlinkId = act.id"
                 >
-                  Lepas HWID
+                  {{ t("portal.unlinkHwid") }}
                 </AppButton>
               </li>
             </ul>

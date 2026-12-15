@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from "../../composables/useI18n";
 import { useProductOverview } from "../../composables/useProductOverview";
 import { formatCurrency } from "../../lib/api";
 import AppIcon from "../AppIcon.vue";
@@ -22,6 +23,7 @@ const props = defineProps<{
   viewMode?: "live" | "test";
 }>();
 
+const { t } = useI18n();
 const emit = defineEmits<{
   copyKey: [];
   goLicenses: [];
@@ -80,7 +82,9 @@ const {
           target="_blank"
           class="inline-flex min-h-[32px] items-center gap-1.5 text-xs font-bold text-slate-950 underline decoration-amber-500 decoration-2 underline-offset-4 transition hover:text-amber-700"
         >
-          <span>{{ viewMode === "test" ? "Checkout Test" : "Checkout" }}</span>
+          <span>{{
+            viewMode === "test" ? t("productOverview.checkoutTest") : t("productOverview.checkout")
+          }}</span>
           <AppIcon name="arrow-right" :size="13" />
         </a>
       </div>
@@ -93,21 +97,21 @@ const {
             id: 'licenses',
             idx: '01',
             icon: 'key',
-            label: 'Lisensi Aktif',
+            label: t('productOverview.activeLicenses'),
             value: String(activeLicensesCount),
           },
           {
             id: 'price',
             idx: '02',
             icon: 'receipt',
-            label: 'Harga Default',
+            label: t('productOverview.defaultPrice'),
             value: formatCurrency(priceCents ?? 299000, currency || 'IDR'),
           },
           {
             id: 'mode',
             idx: '03',
             icon: 'zap',
-            label: 'Environment',
+            label: t('productOverview.environment'),
             value: viewMode === 'test' ? 'TEST' : 'LIVE',
             valueClass: viewMode === 'test' ? 'text-amber-700' : 'text-emerald-700',
           },
@@ -115,7 +119,7 @@ const {
             id: 'offline',
             idx: '04',
             icon: 'shield',
-            label: 'Verifikasi Offline',
+            label: t('productOverview.offlineVerify'),
             value: '<1 ms',
             valueClass: 'text-emerald-700',
           },
@@ -161,9 +165,7 @@ const {
           class="flex w-full items-center justify-between px-4 py-2.5 font-mono text-xs font-bold text-slate-800 hover:bg-slate-50"
         >
           <span>{{
-            showManualCode
-              ? "Sembunyikan Contoh Kode Manual"
-              : "Lihat Contoh Kode Manual (cURL / SDK)"
+            showManualCode ? t("productOverview.hideManual") : t("productOverview.showManual")
           }}</span>
           <span class="text-slate-500">{{ showManualCode ? "−" : "+" }}</span>
         </button>

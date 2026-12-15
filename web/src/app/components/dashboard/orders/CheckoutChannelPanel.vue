@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { PlanCheckoutModalState } from "../../../composables/usePlanCheckout";
+import { useI18n } from "../../../composables/useI18n";
 import { usePolarEmbed } from "../../../lib/polarEmbed";
 import { EWALLETS, OTCS, VA_BANKS } from "../../../lib/planCheckoutTypes";
 import { copyText } from "../../../lib/api";
@@ -12,6 +13,7 @@ defineProps<{
   ewalletPhone: string;
 }>();
 
+const { t } = useI18n();
 const { embedBusy, openPolarEmbed } = usePolarEmbed();
 
 const emit = defineEmits<{
@@ -45,7 +47,7 @@ const emit = defineEmits<{
       <div v-else-if="modal.method === 'va'" class="space-y-3">
         <AppSelect
           id="checkout-va-bank"
-          label="Pilih Bank Virtual Account"
+          :label="t('planModal.selectVaBank')"
           mono
           :disabled="busy"
           :modelValue="modal.bankCode"
@@ -61,10 +63,14 @@ const emit = defineEmits<{
         >
           <div>
             <p class="font-mono text-[10px] font-bold uppercase text-slate-600">
-              VA {{ modal.bankCode }}
+              {{ t("planModal.vaLabel", { bank: modal.bankCode }) }}
             </p>
             <p class="mt-1 font-mono text-lg font-extrabold text-slate-950">
-              {{ busy ? "Membuat nomor..." : modal.accountNumber || "Belum tersedia" }}
+              {{
+                busy
+                  ? t("planModal.creatingNumber")
+                  : modal.accountNumber || t("planModal.notAvailable")
+              }}
             </p>
           </div>
           <AppButton
@@ -73,7 +79,7 @@ const emit = defineEmits<{
             size="sm"
             @click="copyText(modal.accountNumber)"
           >
-            Salin
+            {{ t("planModal.copy") }}
           </AppButton>
         </div>
       </div>
@@ -81,7 +87,7 @@ const emit = defineEmits<{
       <div v-else-if="modal.method === 'ewallet'" class="space-y-3">
         <AppSelect
           id="checkout-ewallet"
-          label="Pilih E-Wallet"
+          :label="t('planModal.selectEwallet')"
           mono
           :disabled="busy"
           :modelValue="modal.channelCode"
@@ -107,11 +113,13 @@ const emit = defineEmits<{
               :disabled="busy"
               @click="emit('selectMethod', modal.planTier, 'ewallet', 'OVO')"
             >
-              Kirim
+              {{ t("planModal.send") }}
             </AppButton>
           </div>
           <a v-if="modal.actionUrl" :href="modal.actionUrl" target="_blank" rel="noopener">
-            <AppButton size="sm">Buka {{ modal.channelCode }} &rarr;</AppButton>
+            <AppButton size="sm">{{
+              t("planModal.openEwallet", { code: modal.channelCode })
+            }}</AppButton>
           </a>
         </div>
       </div>
@@ -119,7 +127,7 @@ const emit = defineEmits<{
       <div v-else-if="modal.method === 'otc'" class="space-y-3">
         <AppSelect
           id="checkout-otc"
-          label="Pilih Gerai Retail"
+          :label="t('planModal.selectOtc')"
           mono
           :disabled="busy"
           :modelValue="modal.channelCode"
@@ -135,10 +143,14 @@ const emit = defineEmits<{
         >
           <div>
             <p class="font-mono text-[10px] font-bold uppercase text-slate-600">
-              Kode {{ modal.channelCode }}
+              {{ t("planModal.otcCode", { code: modal.channelCode }) }}
             </p>
             <p class="mt-1 font-mono text-lg font-extrabold text-slate-950">
-              {{ busy ? "Membuat kode..." : modal.paymentCode || "Belum tersedia" }}
+              {{
+                busy
+                  ? t("planModal.creatingCode")
+                  : modal.paymentCode || t("planModal.notAvailable")
+              }}
             </p>
           </div>
           <AppButton
@@ -147,7 +159,7 @@ const emit = defineEmits<{
             size="sm"
             @click="copyText(modal.paymentCode)"
           >
-            Salin
+            {{ t("planModal.copy") }}
           </AppButton>
         </div>
       </div>
@@ -157,11 +169,10 @@ const emit = defineEmits<{
         class="rounded-none border border-slate-200 bg-surface p-4"
       >
         <p class="font-mono text-[10px] font-bold uppercase tracking-wider text-amber-700">
-          Global Checkout · Polar.sh (USD)
+          {{ t("planModal.globalHeader") }}
         </p>
         <p class="mt-1.5 text-xs leading-relaxed text-slate-700">
-          Untuk pengguna luar negeri. Mendukung Kartu Kredit/Debit global, Apple Pay, Google Pay,
-          serta penanganan pajak internasional otomatis.
+          {{ t("planModal.globalDesc") }}
         </p>
         <div class="mt-3 flex flex-wrap items-center gap-3">
           <AppButton
@@ -170,7 +181,7 @@ const emit = defineEmits<{
             :loading="embedBusy"
             @click="openPolarEmbed(modal.checkoutUrl)"
           >
-            Bayar via Polar.sh &rarr;
+            {{ t("planModal.payPolar") }}
           </AppButton>
           <a
             v-if="modal.checkoutUrl"
@@ -179,18 +190,14 @@ const emit = defineEmits<{
             rel="noopener"
             class="font-mono text-[11px] font-bold text-amber-700 underline hover:text-slate-950"
           >
-            Buka di tab baru &rarr;
+            {{ t("planModal.openNewTab") }}
           </a>
         </div>
       </div>
 
       <div v-else class="rounded-none border border-slate-200 bg-surface p-4">
         <p class="text-xs text-slate-700">
-          {{
-            modal.method === "card"
-              ? "Pembayaran Kartu Kredit / Debit."
-              : "Pembayaran cicilan Akulaku PayLater."
-          }}
+          {{ modal.method === "card" ? t("planModal.cardDesc") : t("planModal.paylaterDesc") }}
         </p>
         <a
           v-if="modal.checkoutUrl"
@@ -199,7 +206,7 @@ const emit = defineEmits<{
           rel="noopener"
           class="mt-3 inline-block"
         >
-          <AppButton size="sm">Lanjutkan &rarr;</AppButton>
+          <AppButton size="sm">{{ t("planModal.continue") }}</AppButton>
         </a>
       </div>
     </div>
@@ -207,7 +214,9 @@ const emit = defineEmits<{
     <div
       class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3 text-xs text-slate-600"
     >
-      <span class="font-mono">{{ busy ? "Menghubungkan..." : "Status: Menunggu pembayaran" }}</span>
+      <span class="font-mono">{{
+        busy ? t("planModal.connecting") : t("planModal.waitingPay")
+      }}</span>
       <button
         v-if="modal.sandboxMode && modal.method !== 'polar'"
         type="button"
@@ -215,7 +224,7 @@ const emit = defineEmits<{
         @click="emit('simulate')"
         class="font-semibold text-amber-700 underline"
       >
-        Simulasikan Bayar
+        {{ t("planModal.simulatePay") }}
       </button>
     </div>
   </div>

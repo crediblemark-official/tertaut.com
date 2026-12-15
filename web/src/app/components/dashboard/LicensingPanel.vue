@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from "../../composables/useI18n";
 import { useLicensingPanel } from "../../composables/useLicensingPanel";
 import AppIcon from "../AppIcon.vue";
 import AppBadge from "../common/AppBadge.vue";
@@ -16,6 +17,7 @@ const props = defineProps<{
   mode?: "live" | "test";
 }>();
 
+const { t } = useI18n();
 const emit = defineEmits<{
   closeIssueModal: [];
   refresh: [];
@@ -83,8 +85,8 @@ const {
         <input
           v-model="search"
           type="text"
-          aria-label="Filter lisensi"
-          placeholder="Cari kunci atau email..."
+          :aria-label="t('licensing.filterLabel')"
+          :placeholder="t('licensing.searchPlaceholder')"
           class="min-h-[40px] w-full bg-transparent text-xs text-slate-950 placeholder:text-slate-500 focus:outline-none"
         />
       </div>
@@ -103,11 +105,11 @@ const {
               >
                 <th
                   v-for="col in [
-                    { key: 'licenseKey', label: 'Kunci', right: false },
-                    { key: 'customerEmail', label: 'Pelanggan', right: false },
-                    { key: 'licenseType', label: 'Model', right: false },
-                    { key: 'createdAt', label: 'Tanggal', right: false },
-                    { key: 'status', label: 'Status', right: true },
+                    { key: 'licenseKey', label: t('licensing.colKey'), right: false },
+                    { key: 'customerEmail', label: t('licensing.colCustomer'), right: false },
+                    { key: 'licenseType', label: t('licensing.colModel'), right: false },
+                    { key: 'createdAt', label: t('licensing.colDate'), right: false },
+                    { key: 'status', label: t('licensing.colStatus'), right: true },
                   ] as const"
                   :key="col.key"
                   :aria-sort="
@@ -136,7 +138,7 @@ const {
             <tbody class="divide-y divide-slate-200 text-xs">
               <tr v-if="filteredLicenses.length === 0">
                 <td colspan="5" class="py-10 text-center text-slate-600">
-                  Belum ada lisensi yang cocok.
+                  {{ t("licensing.empty") }}
                 </td>
               </tr>
               <tr
@@ -154,8 +156,10 @@ const {
                     <span class="font-mono font-bold text-slate-950">{{ l.licenseKey }}</span>
                     <button
                       type="button"
-                      aria-label="Salin kunci"
-                      @click.stop="copyText(l.licenseKey, `Kunci ${l.licenseKey} disalin`)"
+                      :aria-label="t('licensing.copyKey')"
+                      @click.stop="
+                        copyText(l.licenseKey, t('licensing.keyCopied', { key: l.licenseKey }))
+                      "
                       class="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-none text-slate-500 hover:bg-slate-200 hover:text-slate-950 sm:min-h-[28px] sm:min-w-[28px]"
                     >
                       <AppIcon name="copy" :size="12" />
@@ -173,7 +177,7 @@ const {
                       l.licenseType === 'node_locked'
                     "
                     class="text-slate-400 italic"
-                    >menunggu aktivasi</span
+                    >{{ t("licensing.awaitingActivation") }}</span
                   >
                   <template v-else>{{ l.licenseType }}</template>
                 </td>
@@ -211,7 +215,7 @@ const {
         @revoke="revokeSelected"
         @reactivate="reactivateSelected"
         @unlink="unlinkActivation"
-        @copyJson="(j) => copyText(j, 'Metadata JSON disalin')"
+        @copyJson="(j) => copyText(j, t('licensing.jsonCopied'))"
       />
     </div>
 

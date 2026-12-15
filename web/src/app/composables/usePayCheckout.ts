@@ -1,7 +1,8 @@
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { copyText, extractApiError, formatCurrency } from "../lib/api";
 import {
   type CheckoutProductMeta,
+  type LivePayState,
   type ProductPriceItem,
   computeCheckoutUnitAmount,
   parsePayQueryParams,
@@ -9,6 +10,7 @@ import {
   resolvePlanDefaults,
 } from "../lib/payCheckoutTypes";
 import {
+  createCheckoutStatusPoller,
   fetchCheckoutProductMeta,
   processCheckoutSession,
   resolveCustomDomainAppId,
@@ -29,10 +31,17 @@ export function usePayCheckout() {
   const loadError = ref("");
   const email = ref("");
   const method = ref<"qris" | "va" | "card">("qris");
+  const bankCode = ref("BNI");
   const busy = ref(false);
   const error = ref("");
   const issuedKey = ref("");
   const copied = ref(false);
+  const livePayment = ref<LivePayState | null>(null);
+  const poller = createCheckoutStatusPoller((licenseKey) => {
+    livePayment.value = null;
+    issuedKey.value = licenseKey;
+  });
+  onUnmounted(poller.stop);
 
   const selectedPlan = computed<ProductPriceItem | null>(() => {
     const prices = product.value?.prices || [];
@@ -73,6 +82,12 @@ export function usePayCheckout() {
       return;
     }
     await fetchProductMeta(resolvedAppId, q.priceId);
+    const params = new URLSearchParams(window.location.search);
+    const tx = params.get("tx")?.trim();
+    const ticket = params.get("ticket")?.trim();
+    if (tx && ticket) {
+      poller.start(tx, ticket);
+    }
   });
 
   watch(currency, (cur) => {
@@ -116,6 +131,7 @@ export function usePayCheckout() {
         appId: appId.value,
         customerEmail: email.value.trim(),
         paymentMethod: method.value,
+        bankCode: method.value === "va" ? bankCode.value : undefined,
         priceId: selectedPriceId.value || undefined,
         currency: currency.value,
         quantity: quantity.value,
@@ -125,6 +141,11 @@ export function usePayCheckout() {
       });
       if (result.redirectUrl) {
         window.location.href = result.redirectUrl;
+        return;
+      }
+      if (result.livePayment) {
+        livePayment.value = result.livePayment;
+        poller.start(result.livePayment.transactionId, result.livePayment.ticket);
         return;
       }
       issuedKey.value = result.licenseKey;
@@ -161,9 +182,12 @@ export function usePayCheckout() {
     loadError,
     email,
     method,
+    bankCode,
     busy,
     error,
     issuedKey,
+    livePayment,
+    stopPolling: poller.stop,
     copied,
     subtotalAmount,
     formattedTotal,

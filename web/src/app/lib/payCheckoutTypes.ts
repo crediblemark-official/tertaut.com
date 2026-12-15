@@ -57,6 +57,17 @@ export function resolvePlanDefaults(chosen: ProductPriceItem | null, fallbackCur
   };
 }
 
+export interface LivePayState {
+  transactionId: string;
+  ticket: string;
+  paymentMethod: "qris" | "va" | "card";
+  amountCents: number;
+  currency: "IDR" | "USD";
+  qrDataUrl?: string;
+  bankCode?: string;
+  accountNumber?: string;
+}
+
 export function computeCheckoutUnitAmount(
   product: CheckoutProductMeta | null,
   plan: ProductPriceItem | null,

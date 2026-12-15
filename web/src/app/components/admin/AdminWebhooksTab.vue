@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import { useI18n } from "../../composables/useI18n";
 import { formatTableDate } from "../../lib/api";
 import AppBadge from "../common/AppBadge.vue";
+
+const { t } = useI18n();
 
 defineProps<{
   deliveries: any[];
@@ -25,7 +28,7 @@ const emit = defineEmits<{
         @change="emit('update:statusFilter', ($event.target as HTMLSelectElement).value)"
         class="h-9 border-2 border-slate-950 bg-surface px-3 font-mono text-xs font-bold text-slate-950"
       >
-        <option value="ALL">Semua Status</option>
+        <option value="ALL">{{ t("adminPanels.allStatus") }}</option>
         <option value="FAILED">FAILED</option>
         <option value="PENDING">PENDING</option>
         <option value="DELIVERED">DELIVERED</option>
@@ -35,7 +38,7 @@ const emit = defineEmits<{
         @click="emit('refresh')"
         class="inline-flex h-9 items-center border-2 border-slate-950 bg-surface px-3 text-xs font-extrabold text-slate-950 wa-btn-neo hover:bg-slate-50"
       >
-        Muat Ulang
+        {{ t("adminPanels.reload") }}
       </button>
     </div>
 
@@ -45,18 +48,18 @@ const emit = defineEmits<{
           <tr
             class="h-10 border-b border-slate-950 bg-slate-50 font-mono text-[11px] uppercase tracking-wider text-slate-600"
           >
-            <th class="px-4 lg:px-5">Produk &amp; Event</th>
-            <th class="px-4 lg:px-5">Target URL</th>
-            <th class="px-4 lg:px-5">Percobaan</th>
-            <th class="px-4 lg:px-5">Status</th>
-            <th class="px-4 lg:px-5">Tanggal</th>
-            <th class="px-4 text-right lg:px-5">Aksi</th>
+            <th class="px-4 lg:px-5">{{ t("adminPanels.colProdEvent") }}</th>
+            <th class="px-4 lg:px-5">{{ t("adminPanels.colTargetUrl") }}</th>
+            <th class="px-4 lg:px-5">{{ t("adminPanels.colAttempts") }}</th>
+            <th class="px-4 lg:px-5">{{ t("adminPanels.colStatus") }}</th>
+            <th class="px-4 lg:px-5">{{ t("adminPanels.colDate") }}</th>
+            <th class="px-4 text-right lg:px-5">{{ t("adminPanels.colAction") }}</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-200 text-xs">
           <tr v-if="deliveries.length === 0">
             <td colspan="6" class="py-10 text-center text-slate-600">
-              Tidak ada log delivery webhook.
+              {{ t("adminPanels.webhooksEmpty") }}
             </td>
           </tr>
           <tr v-for="d in deliveries" :key="d.id" class="h-14 hover:bg-slate-50">

@@ -19,7 +19,7 @@ export const WS_NAV_ITEMS: NavItem<WsTab>[] = [
   { id: "overview", label: "Ringkasan", labelKey: "nav.overview", icon: "activity" },
   {
     id: "monetization",
-    label: "Monetisasi & Tagihan",
+    label: "Monetisasi",
     labelKey: "nav.monetization",
     icon: "receipt",
   },

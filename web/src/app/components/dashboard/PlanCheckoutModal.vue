@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { PlanCheckoutModalState } from "../../composables/usePlanCheckout";
+import { useI18n } from "../../composables/useI18n";
 import { formatCurrency } from "../../lib/api";
 import BrandLogo from "../BrandLogo.vue";
 import AppBadge from "../common/AppBadge.vue";
@@ -13,6 +14,7 @@ defineProps<{
   ewalletPhone: string;
 }>();
 
+const { t } = useI18n();
 const emit = defineEmits<{
   close: [];
   back: [];
@@ -49,24 +51,24 @@ const LOCAL_METHODS: Array<{ id: PlanCheckoutModalState["method"]; label: string
         v-if="modal.paid"
         class="my-4 rounded-none border-2 border-slate-950 bg-emerald-100 p-6 text-center wa-cta-offset"
       >
-        <p class="text-base font-extrabold text-slate-950">Pembayaran Diterima!</p>
+        <p class="text-base font-extrabold text-slate-950">{{ t("planModal.paidTitle") }}</p>
         <p class="mt-1 text-xs text-slate-800">
-          Paket <strong>{{ modal.label }}</strong> sudah aktif pada akun Anda.
+          {{ t("planModal.paidDesc", { label: modal.label }) }}
         </p>
-        <AppButton class="mt-4" @click="emit('close')">Selesai</AppButton>
+        <AppButton class="mt-4" @click="emit('close')">{{ t("planModal.done") }}</AppButton>
       </div>
 
       <!-- Screen 1: Pilih Wilayah / Metode Utama -->
       <div v-else-if="modal.step === 'region'" class="space-y-4">
         <div class="border-b border-slate-200 pb-3">
           <p class="font-mono text-[10px] font-bold uppercase tracking-wider text-amber-700">
-            Upgrade Langganan
+            {{ t("planModal.upgradeTitle") }}
           </p>
           <h3 class="mt-0.5 text-base font-extrabold text-slate-950">{{ modal.label }}</h3>
         </div>
 
         <p class="font-mono text-[11px] font-bold uppercase tracking-wider text-slate-600">
-          Pilih metode pembayaran
+          {{ t("planModal.chooseMethod") }}
         </p>
 
         <div class="space-y-3">
@@ -83,10 +85,12 @@ const LOCAL_METHODS: Array<{ id: PlanCheckoutModalState["method"]; label: string
                 >
                   ID
                 </span>
-                <span class="text-sm font-extrabold text-slate-950">Pembayaran Lokal (IDR)</span>
+                <span class="text-sm font-extrabold text-slate-950">{{
+                  t("planModal.localTitle")
+                }}</span>
               </div>
               <p class="mt-1 text-xs text-slate-600">
-                QRIS, Virtual Account, E-Wallet, Gerai Retail, Kartu
+                {{ t("planModal.localSub") }}
               </p>
             </div>
             <div class="shrink-0 text-right">
@@ -110,14 +114,12 @@ const LOCAL_METHODS: Array<{ id: PlanCheckoutModalState["method"]; label: string
                 >
                   GL
                 </span>
-                <span class="text-sm font-extrabold text-slate-950">Pembayaran Global (USD)</span>
+                <span class="text-sm font-extrabold text-slate-950">{{
+                  t("planModal.globalTitle")
+                }}</span>
               </div>
               <p class="mt-1 text-xs text-slate-600">
-                {{
-                  busy
-                    ? "Membuka Polar Embedded Checkout..."
-                    : "Polar.sh · Kartu Kredit/Debit, Apple Pay, Google Pay"
-                }}
+                {{ busy ? t("planModal.openingEmbed") : t("planModal.globalSub") }}
               </p>
             </div>
             <div class="shrink-0 text-right">
@@ -144,7 +146,7 @@ const LOCAL_METHODS: Array<{ id: PlanCheckoutModalState["method"]; label: string
             @click="emit('back')"
             class="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold text-slate-800 hover:text-amber-700 disabled:opacity-50"
           >
-            &larr; Kembali ke pilihan wilayah
+            {{ t("planModal.backToRegion") }}
           </button>
           <div class="flex items-baseline gap-2.5">
             <span class="text-xs font-extrabold text-slate-950">{{ modal.label }}</span>
@@ -188,7 +190,7 @@ const LOCAL_METHODS: Array<{ id: PlanCheckoutModalState["method"]; label: string
                 class="mt-0.5 truncate font-mono text-[10px]"
                 :class="modal.method === m.id ? 'text-slate-300' : 'text-slate-600'"
               >
-                {{ m.id === "otc" && modal.amountIdr > 5_000_000 ? "Maks. Rp 5.000.000" : m.sub }}
+                {{ m.id === "otc" && modal.amountIdr > 5_000_000 ? t("planModal.maxOtc") : m.sub }}
               </span>
             </button>
           </div>

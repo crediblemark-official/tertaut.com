@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
+import { useI18n } from "../../composables/useI18n";
 import { apiJson, extractApiError } from "../../lib/api";
 import AppBadge from "../common/AppBadge.vue";
 import AppButton from "../common/AppButton.vue";
@@ -13,6 +14,7 @@ withDefaults(
   { section: "all" }
 );
 
+const { t } = useI18n();
 const verifyingChain = ref(false);
 const chainStatus = ref<{
   valid: boolean;
@@ -27,7 +29,7 @@ async function verifyChain() {
   try {
     chainStatus.value = await apiJson("/v1/audit-logs/verify");
   } catch (e: any) {
-    chainError.value = extractApiError(e?.message, "Gagal memverifikasi hash chain");
+    chainError.value = extractApiError(e?.message, t("auditMetering.verifyFail"));
   } finally {
     verifyingChain.value = false;
   }
@@ -47,7 +49,7 @@ function formatTs(raw?: string) {
   <div class="divide-y-2 divide-slate-950 bg-surface">
     <section v-if="section === 'all' || section === 'metering'" class="space-y-4 px-4 py-4 lg:px-6">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="text-sm font-bold text-slate-950">Local-First Usage Metering</h2>
+        <h2 class="text-sm font-bold text-slate-950">{{ t("auditMetering.meteringTitle") }}</h2>
         <AppBadge>POST /v1/metering/sync</AppBadge>
       </div>
 
@@ -55,8 +57,8 @@ function formatTs(raw?: string) {
         v-if="meteringMetrics.length === 0"
         class="rounded-none border border-[1.5px] border-dashed border-slate-950 bg-slate-50 p-5 text-center text-xs text-slate-600"
       >
-        <p class="font-semibold text-slate-900">Belum ada metrik pemakaian yang disinkronkan</p>
-        <p class="mt-1">Data muncul otomatis setelah SDK memanggil sinkronisasi metering.</p>
+        <p class="font-semibold text-slate-900">{{ t("auditMetering.meteringEmpty") }}</p>
+        <p class="mt-1">{{ t("auditMetering.meteringEmptySub") }}</p>
       </div>
       <div
         v-else
@@ -81,13 +83,13 @@ function formatTs(raw?: string) {
     <section v-if="section === 'all' || section === 'audit'" class="space-y-4 px-4 py-5 lg:px-6">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 class="text-sm font-bold text-slate-950">Immutable Audit Logs (BLAKE3 Hash Chain)</h2>
+          <h2 class="text-sm font-bold text-slate-950">{{ t("auditMetering.auditTitle") }}</h2>
           <p class="text-xs text-slate-600">
-            Catatan aktivitas terikat kriptografis yang dapat diverifikasi integritasnya.
+            {{ t("auditMetering.auditSub") }}
           </p>
         </div>
         <AppButton variant="secondary" size="sm" :loading="verifyingChain" @click="verifyChain">
-          Verifikasi Chain
+          {{ t("auditMetering.verifyBtn") }}
         </AppButton>
       </div>
 
@@ -102,8 +104,8 @@ function formatTs(raw?: string) {
       >
         {{
           chainStatus.valid
-            ? `VALID — ${chainStatus.checkedEntries} entri terverifikasi tanpa mutasi.`
-            : `CHAIN BROKEN pada ID ${chainStatus.brokenAtId}`
+            ? t("auditMetering.chainValid", { count: chainStatus.checkedEntries })
+            : t("auditMetering.chainBroken", { id: chainStatus.brokenAtId ?? "-" })
         }}
       </div>
       <div
@@ -115,7 +117,7 @@ function formatTs(raw?: string) {
       </div>
 
       <p v-if="auditLogs.length === 0" class="text-xs text-slate-600">
-        Belum ada catatan aktivitas untuk produk ini.
+        {{ t("auditMetering.auditEmpty") }}
       </p>
       <div v-else class="overflow-x-auto border-2 border-slate-950">
         <table class="w-full min-w-[600px] text-left text-xs">
@@ -123,7 +125,7 @@ function formatTs(raw?: string) {
             class="border-b-2 border-slate-950 bg-slate-100 font-mono text-[11px] font-extrabold uppercase text-slate-950"
           >
             <tr>
-              <th class="px-3 py-2.5">Waktu</th>
+              <th class="px-3 py-2.5">{{ t("auditMetering.colTime") }}</th>
               <th class="px-3 py-2.5">Action</th>
               <th class="px-3 py-2.5">Actor</th>
               <th class="px-3 py-2.5">Resource</th>

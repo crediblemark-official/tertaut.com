@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import { useI18n } from "../../../composables/useI18n";
 import AppIcon from "../../AppIcon.vue";
 import BottomSheet from "../../common/BottomSheet.vue";
+
+const { t } = useI18n();
 
 defineProps<{
   open: boolean;
@@ -24,14 +27,14 @@ const emit = defineEmits<{
         :value="query"
         autofocus
         type="text"
-        placeholder="Cari produk atau menu (Pesanan, Payout)..."
+        :placeholder="t('shell.searchPlaceholder')"
         @input="emit('update:query', ($event.target as HTMLInputElement).value)"
         class="min-h-[36px] flex-1 bg-transparent text-sm text-slate-950 placeholder:text-slate-400 focus:outline-none"
       />
       <button
         type="button"
         @click="emit('close')"
-        aria-label="Tutup Command Palette"
+        :aria-label="t('shell.closePalette')"
         class="rounded border border-slate-200 bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-700"
       >
         ESC
@@ -39,7 +42,7 @@ const emit = defineEmits<{
     </div>
     <div class="max-h-72 divide-y divide-slate-200 overflow-y-auto text-xs">
       <div v-if="items.length === 0" class="px-4 py-6 text-center text-slate-600">
-        Tidak ada hasil.
+        {{ t("shell.noResults") }}
       </div>
       <button
         v-for="(item, idx) in items"

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
+import { useI18n } from "../../composables/useI18n";
 import { apiJson, copyText, extractApiError } from "../../lib/api";
 import AppIcon from "../AppIcon.vue";
 import AppButton from "../common/AppButton.vue";
@@ -11,6 +12,7 @@ const props = defineProps<{
   useManagedPayment?: boolean;
 }>();
 
+const { t } = useI18n();
 const emit = defineEmits<{
   toast: [msg: string, variant?: "success" | "error"];
   refresh: [];
@@ -31,7 +33,7 @@ const lic = await tertaut.s2s.licenses.issue({
 
 async function copyS2sSnippet() {
   if (await copyText(s2sSnippet.value)) {
-    emit("toast", "Snippet Server-to-Server disalin");
+    emit("toast", t("pricing.snippetCopied"));
   }
 }
 
@@ -43,16 +45,10 @@ async function setCheckoutManaged(enable: boolean) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ useManagedPayment: enable }),
     });
-    emit(
-      "toast",
-      enable
-        ? "Managed Payment diaktifkan untuk checkout produk"
-        : "Beralih ke mode Mandiri (Server-to-Server)",
-      "success"
-    );
+    emit("toast", enable ? t("pricing.mpEnabled") : t("pricing.mpDisabled"), "success");
     emit("refresh");
   } catch (e: any) {
-    emit("toast", extractApiError(e?.message, "Gagal mengubah sumber checkout"), "error");
+    emit("toast", extractApiError(e?.message, t("pricing.toggleFail")), "error");
   } finally {
     togglingCheckout.value = false;
   }
@@ -72,7 +68,7 @@ async function loadAll() {
     const pRes = await apiJson<any>(`/v1/products/${aid}/prices`);
     prices.value = pRes.prices || [];
   } catch (e: any) {
-    emit("toast", extractApiError(e?.message, "Gagal memuat katalog harga"), "error");
+    emit("toast", extractApiError(e?.message, t("pricing.loadFail")), "error");
   } finally {
     loading.value = false;
   }
@@ -89,21 +85,21 @@ onMounted(loadAll);
       class="flex snap-x snap-mandatory scroll-pl-4 gap-3.5 overflow-x-auto bg-slate-100/80 p-4 sm:grid sm:grid-cols-2 sm:overflow-visible lg:grid-cols-4 lg:p-6"
     >
       <KpiStatCard
-        label="Paket Harga Aktif (SKU)"
+        :label="t('pricing.activeSku')"
         :value="prices.length"
-        hint="Katalog harga produk"
+        :hint="t('pricing.activeSkuHint')"
         snapMobile
       />
       <KpiStatCard
-        label="Cakupan Mata Uang"
+        :label="t('pricing.currencyCov')"
         :value="`${idrCount} IDR · ${usdCount} USD`"
-        hint="Dual-currency siap jual"
+        :hint="t('pricing.currencyHint')"
         snapMobile
       />
       <KpiStatCard
-        label="Model Penagihan"
+        :label="t('pricing.billingModel')"
         :value="`${recurringCount} / ${Math.max(0, prices.length - recurringCount)}`"
-        hint="Langganan / Sekali bayar"
+        :hint="t('pricing.billingHint')"
         snapMobile
       />
 
@@ -116,7 +112,7 @@ onMounted(loadAll);
             <span
               class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-950"
             >
-              Checkout · Managed Payment
+              {{ t("pricing.checkoutMp") }}
             </span>
             <button
               type="button"
@@ -124,7 +120,7 @@ onMounted(loadAll);
               @click="setCheckoutManaged(false)"
               class="font-mono text-[10px] font-bold text-slate-800 underline hover:text-slate-950 disabled:opacity-50"
             >
-              Putuskan
+              {{ t("pricing.disconnect") }}
             </button>
           </div>
           <p class="mt-1 truncate font-mono text-xs font-bold text-slate-900">
@@ -137,7 +133,7 @@ onMounted(loadAll);
           rel="noopener noreferrer"
         >
           <AppButton block size="sm" variant="primary">
-            <span>Buka Checkout</span>
+            <span>{{ t("pricing.openCheckout") }}</span>
             <AppIcon name="arrow-right" :size="14" />
           </AppButton>
         </a>
@@ -149,10 +145,10 @@ onMounted(loadAll);
       >
         <div>
           <div class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
-            Mode Mandiri (BYO Payment)
+            {{ t("pricing.byoTitle") }}
           </div>
           <p class="mt-1 text-xs text-slate-600">
-            Pakai Stripe/Polar sendiri, atau aktifkan Managed Payment Tertaut langsung di sini.
+            {{ t("pricing.byoDesc") }}
           </p>
         </div>
         <AppButton
@@ -162,7 +158,7 @@ onMounted(loadAll);
           :loading="togglingCheckout"
           @click="setCheckoutManaged(true)"
         >
-          Aktifkan Managed Payment →
+          {{ t("pricing.enableMp") }}
         </AppButton>
       </div>
     </div>
@@ -173,7 +169,7 @@ onMounted(loadAll);
           <span
             class="font-mono text-[11px] font-extrabold uppercase tracking-wider text-slate-950"
           >
-            Server-to-Server (Stripe / Polar.sh / Paddle / Checkout Sendiri)
+            {{ t("pricing.s2sTitle") }}
           </span>
           <a
             href="/docs/api/server-to-server/"
@@ -181,12 +177,11 @@ onMounted(loadAll);
             rel="noopener noreferrer"
             class="font-mono text-[11px] font-bold text-amber-700 underline hover:text-slate-950"
           >
-            Baca Docs Server-to-Server →
+            {{ t("pricing.readS2sDocs") }}
           </a>
         </div>
         <p class="leading-relaxed text-slate-700">
-          Tagih pembeli di payment gateway Anda, lalu terbitkan lisensi otomatis dari webhook
-          backend lewat
+          {{ t("pricing.s2sDesc") }}
           <code class="font-mono font-semibold text-slate-950">POST /v1/licenses/issue</code>:
         </p>
         <pre
@@ -199,7 +194,7 @@ onMounted(loadAll);
             class="inline-flex min-h-[34px] items-center gap-1.5 border border-slate-950 bg-amber-300 px-2.5 py-1 font-mono text-[11px] font-bold text-slate-950 hover:bg-amber-200"
           >
             <AppIcon name="copy" :size="12" />
-            <span>Salin Snippet</span>
+            <span>{{ t("pricing.copySnippet") }}</span>
           </button>
         </div>
       </div>

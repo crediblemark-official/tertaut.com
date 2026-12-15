@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from "vue";
+import { useI18n } from "../../composables/useI18n";
 import { apiJson, extractApiError, formatTableDate } from "../../lib/api";
 import AppIcon from "../AppIcon.vue";
 import AppBadge from "../common/AppBadge.vue";
@@ -12,6 +13,7 @@ const props = defineProps<{
   openCreateModal?: boolean;
 }>();
 
+const { t } = useI18n();
 const emit = defineEmits<{
   toast: [msg: string, variant?: "success" | "error"];
   closeCreateModal: [];
@@ -42,7 +44,7 @@ async function loadCustomers() {
       grantEntitlementId.value = entitlements.value[0].id;
     }
   } catch (err) {
-    emit("toast", extractApiError(err, "Gagal memuat daftar customer"), "error");
+    emit("toast", extractApiError(err, t("customers.loadFail")), "error");
   } finally {
     loading.value = false;
   }
@@ -56,7 +58,7 @@ async function selectCustomer(id: string) {
       `/v1/products/${encodeURIComponent(props.appId)}/customers/${encodeURIComponent(id)}`
     );
   } catch (err) {
-    emit("toast", extractApiError(err, "Gagal memuat detail customer"), "error");
+    emit("toast", extractApiError(err, t("customers.detailFail")), "error");
   } finally {
     loadingDetail.value = false;
   }
@@ -95,11 +97,11 @@ async function grantEntitlement() {
         }),
       }
     );
-    emit("toast", "Entitlement diberikan ke customer", "success");
+    emit("toast", t("customers.entGranted"), "success");
     await selectCustomer(selectedId.value);
     await loadCustomers();
   } catch (err) {
-    emit("toast", extractApiError(err, "Gagal memberikan entitlement"), "error");
+    emit("toast", extractApiError(err, t("customers.entGrantFail")), "error");
   } finally {
     granting.value = false;
   }
@@ -112,11 +114,11 @@ async function revokeEntitlement(entitlementId: string) {
       `/v1/products/${encodeURIComponent(props.appId)}/customers/${encodeURIComponent(selectedId.value)}/entitlements/${encodeURIComponent(entitlementId)}`,
       { method: "DELETE" }
     );
-    emit("toast", "Entitlement dicabut", "success");
+    emit("toast", t("customers.entRevoked"), "success");
     await selectCustomer(selectedId.value);
     await loadCustomers();
   } catch (err) {
-    emit("toast", extractApiError(err, "Gagal mencabut entitlement"), "error");
+    emit("toast", extractApiError(err, t("customers.entRevokeFail")), "error");
   }
 }
 
@@ -135,10 +137,12 @@ onMounted(() => void loadCustomers());
   <div class="bg-surface">
     <div class="border-b border-slate-950 bg-slate-50 lg:flex lg:items-stretch lg:justify-between">
       <div class="flex items-center gap-3 px-4 py-2 lg:px-5">
-        <span class="font-mono text-xs font-extrabold text-slate-950"
-          >{{ customers.length }} PELANGGAN</span
-        >
-        <span v-if="loading" class="font-mono text-[11px] text-slate-500">Memuat...</span>
+        <span class="font-mono text-xs font-extrabold text-slate-950">
+          {{ t("customers.countLabel", { count: customers.length }) }}
+        </span>
+        <span v-if="loading" class="font-mono text-[11px] text-slate-500">{{
+          t("customers.loading")
+        }}</span>
       </div>
       <form
         @submit.prevent="loadCustomers"
@@ -148,8 +152,8 @@ onMounted(() => void loadCustomers());
         <input
           v-model="searchQuery"
           type="text"
-          aria-label="Filter pelanggan"
-          placeholder="Cari email atau app_user_id..."
+          :aria-label="t('customers.filterLabel')"
+          :placeholder="t('customers.searchPlaceholder')"
           class="min-h-[40px] w-full bg-transparent text-xs text-slate-950 placeholder:text-slate-500 focus:outline-none"
         />
       </form>
@@ -166,17 +170,17 @@ onMounted(() => void loadCustomers());
               <tr
                 class="h-10 border-b border-slate-950 bg-slate-50 font-mono text-[11px] uppercase text-slate-600"
               >
-                <th class="px-4 lg:px-5">Pelanggan</th>
-                <th class="px-4 lg:px-5">App User ID</th>
-                <th class="px-4 lg:px-5">Hak Akses</th>
-                <th class="px-4 lg:px-5">Tanggal</th>
-                <th class="px-4 text-right lg:px-5">Lisensi</th>
+                <th class="px-4 lg:px-5">{{ t("customers.colCustomer") }}</th>
+                <th class="px-4 lg:px-5">{{ t("customers.colAppUserId") }}</th>
+                <th class="px-4 lg:px-5">{{ t("customers.colEntitlements") }}</th>
+                <th class="px-4 lg:px-5">{{ t("customers.colDate") }}</th>
+                <th class="px-4 text-right lg:px-5">{{ t("customers.colLicenses") }}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-200 text-xs">
               <tr v-if="customers.length === 0">
                 <td colspan="5" class="py-10 text-center text-slate-600">
-                  Belum ada customer. Tambahkan manual atau hubungkan checkout/webhook.
+                  {{ t("customers.empty") }}
                 </td>
               </tr>
               <tr

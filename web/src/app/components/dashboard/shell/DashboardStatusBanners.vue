@@ -1,5 +1,8 @@
 <script setup lang="ts">
+import { useI18n } from "../../../composables/useI18n";
 import AppButton from "../../common/AppButton.vue";
+
+const { t } = useI18n();
 
 defineProps<{
   isTestProduct: boolean;
@@ -20,7 +23,7 @@ const emit = defineEmits<{
   >
     <span class="flex items-center gap-2">
       <span class="h-2 w-2 bg-slate-950"></span>
-      <span>MODE TEST AKTIF — Transaksi &amp; lisensi hanya simulasi</span>
+      <span>{{ t("shell.testActive") }}</span>
     </span>
     <span class="hidden uppercase sm:inline">TEST</span>
   </div>
@@ -32,15 +35,19 @@ const emit = defineEmits<{
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div>
         <p class="font-bold text-slate-950">
-          Simpan S2S API Key untuk {{ createdApiKeyReveal.name }} (tampil satu kali)
+          {{ t("shell.saveApiKey", { name: createdApiKeyReveal.name }) }}
         </p>
         <p class="mt-1 font-mono font-semibold text-slate-900">
           {{ createdApiKeyReveal.apiKey }}
         </p>
       </div>
       <div class="flex items-center gap-2">
-        <AppButton variant="accent" size="sm" @click="emit('copyApiKey')">Salin</AppButton>
-        <AppButton variant="secondary" size="sm" @click="emit('dismissApiKey')">Tutup</AppButton>
+        <AppButton variant="accent" size="sm" @click="emit('copyApiKey')">{{
+          t("shell.copy")
+        }}</AppButton>
+        <AppButton variant="secondary" size="sm" @click="emit('dismissApiKey')">{{
+          t("shell.close")
+        }}</AppButton>
       </div>
     </div>
   </div>

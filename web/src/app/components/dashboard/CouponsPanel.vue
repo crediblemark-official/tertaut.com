@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from "vue";
+import { useI18n } from "../../composables/useI18n";
 import { apiJson, extractApiError } from "../../lib/api";
 import CouponCatalogSection from "./pricing/CouponCatalogSection.vue";
 
@@ -7,6 +8,7 @@ const props = defineProps<{
   appId: string;
 }>();
 
+const { t } = useI18n();
 const emit = defineEmits<{
   toast: [msg: string, variant?: "success" | "error"];
 }>();
@@ -21,7 +23,7 @@ async function loadCoupons() {
     const cRes = await apiJson<any>(`/v1/products/${aid}/coupons`);
     coupons.value = cRes.coupons || [];
   } catch (e: any) {
-    emit("toast", extractApiError(e?.message, "Gagal memuat daftar kupon"), "error");
+    emit("toast", extractApiError(e?.message, t("pricing.couponsLoadFail")), "error");
   } finally {
     loading.value = false;
   }

@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
+import { useI18n } from "../../../composables/useI18n";
 import { apiJson, extractApiError } from "../../../lib/api";
 import AppButton from "../../common/AppButton.vue";
 import AppInput from "../../common/AppInput.vue";
 
+const { t } = useI18n();
 const loading = ref(false);
 const saving = ref(false);
 const feedback = ref<{ msg: string; err?: boolean } | null>(null);
@@ -67,9 +69,9 @@ async function saveProfile() {
         notifyOnWebhookFail: notifyOnWebhookFail.value,
       }),
     });
-    feedback.value = { msg: "Profil bisnis & preferensi tersimpan." };
+    feedback.value = { msg: t("account.profileSaved") };
   } catch (e: any) {
-    feedback.value = { msg: extractApiError(e?.message, "Gagal menyimpan profil"), err: true };
+    feedback.value = { msg: extractApiError(e?.message, t("account.profileSaveFail")), err: true };
   } finally {
     saving.value = false;
   }
@@ -86,61 +88,63 @@ onMounted(loadProfile);
     <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-slate-950 pb-3">
       <div>
         <h3 class="font-mono text-xs font-extrabold uppercase tracking-wider text-slate-950">
-          Profil Bisnis &amp; Branding Checkout
+          {{ t("account.profileTitle") }}
         </h3>
         <p class="mt-0.5 text-slate-600">
-          Opsional (tanpa KTP). Tampil di halaman checkout /pay/ dan catatan invoice pembeli.
+          {{ t("account.profileSub") }}
         </p>
       </div>
-      <span v-if="loading" class="font-mono text-[11px] text-slate-500">Memuat...</span>
+      <span v-if="loading" class="font-mono text-[11px] text-slate-500">{{
+        t("account.loading")
+      }}</span>
     </div>
 
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-      <AppInput id="prof-name" v-model="name" label="Nama Pemilik / PIC" placeholder="Rasyiqi" />
+      <AppInput id="prof-name" v-model="name" :label="t('account.picName')" placeholder="Rasyiqi" />
       <AppInput
         id="prof-biz"
         v-model="businessName"
-        label="Nama Bisnis / Studio (Tampil di /pay/)"
+        :label="t('account.bizName')"
         placeholder="Studio Audio Nusantara"
       />
       <AppInput
         id="prof-sup"
         v-model="supportEmail"
         type="email"
-        label="Email Support Pembeli"
+        :label="t('account.supportEmail')"
         placeholder="support@studio.id"
       />
       <AppInput
         id="prof-web"
         v-model="websiteUrl"
-        label="Website Resmi"
+        :label="t('account.websiteUrl')"
         placeholder="https://studio.id"
         mono
       />
       <AppInput
         id="prof-tax"
         v-model="taxId"
-        label="NPWP / Tax ID (Opsional B2B)"
+        :label="t('account.taxId')"
         placeholder="09.254.294.3-407.000"
         mono
       />
       <AppInput
         id="prof-addr"
         v-model="billingAddress"
-        label="Alamat Penagihan (Opsional)"
+        :label="t('account.billingAddr')"
         placeholder="Jl. Sudirman No. 1, Jakarta"
       />
       <AppInput
         id="prof-logo"
         v-model="logoUrl"
-        label="Logo URL (Tampil di /pay/)"
+        :label="t('account.logoUrl')"
         placeholder="https://studio.id/logo.png"
         mono
       />
       <AppInput
         id="prof-color"
         v-model="brandColor"
-        label="Warna Brand Hex (Opsional)"
+        :label="t('account.brandColor')"
         placeholder="#0f172a"
         mono
       />
@@ -149,7 +153,7 @@ onMounted(loadProfile);
     <AppInput
       id="prof-success-url"
       v-model="checkoutSuccessUrl"
-      label="URL Redirect Setelah Bayar (Kosongkan untuk /portal/)"
+      :label="t('account.successUrl')"
       placeholder="https://studio.id/terima-kasih"
       mono
     />
@@ -157,7 +161,7 @@ onMounted(loadProfile);
     <AppInput
       id="prof-footer"
       v-model="invoiceFooter"
-      label="Catatan Invoice / Footer Checkout"
+      :label="t('account.invoiceFooter')"
       placeholder="Terima kasih telah menggunakan produk kami. Garansi refund 14 hari."
     />
 
@@ -165,13 +169,13 @@ onMounted(loadProfile);
       <label
         class="flex cursor-pointer items-center justify-between gap-2 border-2 border-slate-950 bg-slate-50 px-3 py-2.5 font-bold text-slate-950"
       >
-        <span>Email notifikasi setiap transaksi sukses</span>
+        <span>{{ t("account.notifySale") }}</span>
         <input v-model="notifyOnSale" type="checkbox" class="h-4 w-4 accent-slate-950" />
       </label>
       <label
         class="flex cursor-pointer items-center justify-between gap-2 border-2 border-slate-950 bg-slate-50 px-3 py-2.5 font-bold text-slate-950"
       >
-        <span>Email peringatan jika webhook gagal</span>
+        <span>{{ t("account.notifyWebhookFail") }}</span>
         <input v-model="notifyOnWebhookFail" type="checkbox" class="h-4 w-4 accent-slate-950" />
       </label>
     </div>
@@ -186,7 +190,7 @@ onMounted(loadProfile);
       </span>
       <span v-else></span>
       <AppButton type="submit" variant="accent" size="sm" :loading="saving">
-        Simpan Profil Bisnis
+        {{ t("account.saveProfile") }}
       </AppButton>
     </div>
   </form>

@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
+import { useI18n } from "../../../composables/useI18n";
 import { apiJson, copyText, extractApiError } from "../../../lib/api";
 import AppBadge from "../../common/AppBadge.vue";
 import AppButton from "../../common/AppButton.vue";
 import AppInput from "../../common/AppInput.vue";
 import AppSelect from "../../common/AppSelect.vue";
 
+const { t } = useI18n();
 const members = ref<any[]>([]);
 const myRole = ref<string>("owner");
 const canManageTeam = computed(() => myRole.value === "owner" || myRole.value === "admin");
@@ -42,13 +44,11 @@ async function inviteMember() {
       sandboxInviteUrl.value = `${window.location.origin}/dashboard?team_invite=${encodeURIComponent(res.inviteToken)}`;
     }
     feedback.value = {
-      msg: res.emailSent
-        ? "Email undangan tim dikirim. Menunggu penerima menyetujui tautan."
-        : "Undangan dibuat. Bagikan tautan konfirmasi kepada kolaborator.",
+      msg: res.emailSent ? t("account.inviteSent") : t("account.inviteCreated"),
     };
     await loadTeam();
   } catch (e: any) {
-    feedback.value = { msg: extractApiError(e?.message, "Gagal mengundang anggota"), err: true };
+    feedback.value = { msg: extractApiError(e?.message, t("account.inviteFail")), err: true };
   } finally {
     inviting.value = false;
   }
@@ -60,7 +60,7 @@ async function removeMember(id: string) {
     await apiJson(`/v1/account/team/${encodeURIComponent(id)}`, { method: "DELETE" });
     await loadTeam();
   } catch (e: any) {
-    feedback.value = { msg: extractApiError(e?.message, "Gagal menghapus anggota"), err: true };
+    feedback.value = { msg: extractApiError(e?.message, t("account.removeFail")), err: true };
   } finally {
     removingId.value = null;
   }
@@ -74,20 +74,20 @@ onMounted(loadTeam);
     <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-slate-950 pb-3">
       <div>
         <h3 class="font-mono text-xs font-extrabold uppercase tracking-wider text-slate-950">
-          Anggota Tim &amp; Peran Workspace
+          {{ t("account.teamTitle") }}
         </h3>
         <p class="mt-0.5 text-slate-600">
-          Undang tim dengan peran khusus (Admin penuh, Developer untuk API/Webhook, atau Finance).
+          {{ t("account.teamSub") }}
         </p>
       </div>
-      <AppBadge tone="info">Peran Anda: {{ myRole.toUpperCase() }}</AppBadge>
+      <AppBadge tone="info">{{ t("account.yourRole", { role: myRole.toUpperCase() }) }}</AppBadge>
     </div>
 
     <div
       v-if="!canManageTeam"
       class="border border-amber-400 bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-900"
     >
-      Hanya Owner atau Admin yang dapat mengundang atau menghapus anggota tim.
+      {{ t("account.teamOwnerOnly") }}
     </div>
 
     <form
@@ -100,17 +100,19 @@ onMounted(loadTeam);
           id="team-email"
           v-model="inviteEmail"
           type="email"
-          label="Email Kolaborator"
+          :label="t('account.collabEmail')"
           placeholder="dev@studio.id"
           required
         />
       </div>
-      <AppSelect id="team-role" v-model="inviteRole" label="Peran">
-        <option value="developer">Developer (API &amp; Webhook)</option>
-        <option value="finance">Finance (Transaksi &amp; Payout)</option>
-        <option value="admin">Admin (Penuh)</option>
+      <AppSelect id="team-role" v-model="inviteRole" :label="t('account.roleLabel')">
+        <option value="developer">{{ t("account.roleDev") }}</option>
+        <option value="finance">{{ t("account.roleFinance") }}</option>
+        <option value="admin">{{ t("account.roleAdmin") }}</option>
       </AppSelect>
-      <AppButton type="submit" variant="primary" :loading="inviting">Undang Tim</AppButton>
+      <AppButton type="submit" variant="primary" :loading="inviting">{{
+        t("account.inviteBtn")
+      }}</AppButton>
     </form>
 
     <div
@@ -131,13 +133,13 @@ onMounted(loadTeam);
         @click="copyText(sandboxInviteUrl)"
         class="border border-slate-950 bg-white px-2 py-1 font-mono text-[10px] font-bold uppercase"
       >
-        Salin Link Undangan
+        {{ t("account.copyInviteLink") }}
       </button>
     </div>
 
     <div class="divide-y divide-slate-200 border-2 border-slate-950">
       <div v-if="members.length === 0" class="px-4 py-4 text-slate-500">
-        Belum ada anggota tim tambahan. Hanya pemilik akun yang memiliki akses.
+        {{ t("account.teamEmpty") }}
       </div>
       <div
         v-for="m in members"
@@ -157,7 +159,7 @@ onMounted(loadTeam);
             @click="removeMember(m.id)"
             class="border border-slate-950 bg-rose-50 px-2 py-1 text-[11px] font-bold text-rose-800 hover:bg-rose-100"
           >
-            Hapus
+            {{ t("account.removeBtn") }}
           </button>
         </div>
       </div>

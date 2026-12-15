@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from "vue";
+import { useI18n } from "../../composables/useI18n";
 import { apiJson, extractApiError } from "../../lib/api";
 import AppIcon from "../AppIcon.vue";
 import AppBadge from "../common/AppBadge.vue";
@@ -19,6 +20,7 @@ const props = defineProps<{
   };
 }>();
 
+const { t } = useI18n();
 const emit = defineEmits<{
   toast: [msg: string, variant?: "success" | "error"];
   updated: [];
@@ -58,10 +60,10 @@ async function saveGeneral() {
         currency: currency.value,
       }),
     });
-    emit("toast", "Pengaturan produk diperbarui");
+    emit("toast", t("prodSettings.updated"));
     emit("updated");
   } catch (e: any) {
-    emit("toast", extractApiError(e?.message, "Gagal memperbarui produk"), "error");
+    emit("toast", extractApiError(e?.message, t("prodSettings.updateFail")), "error");
   } finally {
     saving.value = false;
   }
@@ -71,10 +73,10 @@ async function deleteProduct() {
   deleting.value = true;
   try {
     await apiJson(`/v1/products/${encodeURIComponent(props.product.id)}`, { method: "DELETE" });
-    emit("toast", "Produk dihapus permanen");
+    emit("toast", t("prodSettings.deleted"));
     emit("deleted");
   } catch (e: any) {
-    emit("toast", extractApiError(e?.message, "Gagal menghapus produk"), "error");
+    emit("toast", extractApiError(e?.message, t("prodSettings.deleteFail")), "error");
   } finally {
     deleting.value = false;
     confirmDelete.value = false;
@@ -92,7 +94,7 @@ async function deleteProduct() {
         <div>
           <h2 class="flex items-center gap-2 text-sm font-bold text-slate-950">
             <AppIcon name="settings" :size="15" />
-            <span>Umum &amp; Harga Default</span>
+            <span>{{ t("prodSettings.title") }}</span>
           </h2>
           <p class="mt-0.5 font-mono text-xs text-slate-600">
             App ID: {{ product.id }} · Slug: {{ product.slug }}
@@ -101,36 +103,43 @@ async function deleteProduct() {
         <AppBadge>{{ appType }}</AppBadge>
       </div>
 
-      <AppInput id="gen-name" v-model="name" label="Nama Produk" required />
+      <AppInput id="gen-name" v-model="name" :label="t('prodSettings.nameLabel')" required />
 
-      <AppSelect id="gen-type" v-model="appType" label="Tipe Produk">
-        <option value="desktop_onprem">Desktop / Plugin / AI Lokal</option>
-        <option value="saas_web">Web / SaaS / Self-Hosted</option>
+      <AppSelect id="gen-type" v-model="appType" :label="t('prodSettings.typeLabel')">
+        <option value="desktop_onprem">{{ t("prodSettings.typeDesktop") }}</option>
+        <option value="saas_web">{{ t("prodSettings.typeSaas") }}</option>
       </AppSelect>
 
       <div class="grid gap-3 sm:grid-cols-2">
-        <AppInput id="gen-price" v-model="priceCents" type="number" label="Harga Default" mono />
-        <AppSelect id="gen-cur" v-model="currency" label="Mata Uang">
+        <AppInput
+          id="gen-price"
+          v-model="priceCents"
+          type="number"
+          :label="t('prodSettings.priceLabel')"
+          mono
+        />
+        <AppSelect id="gen-cur" v-model="currency" :label="t('prodSettings.currencyLabel')">
           <option value="IDR">IDR</option>
           <option value="USD">USD (cents)</option>
         </AppSelect>
       </div>
 
-      <AppButton type="submit" :loading="saving">Simpan</AppButton>
+      <AppButton type="submit" :loading="saving">{{ t("prodSettings.saveBtn") }}</AppButton>
     </form>
 
     <section class="space-y-4 border-2 border-slate-950 bg-rose-50 p-5 wa-cta-offset lg:col-span-5">
       <div>
         <h3 class="flex items-center gap-2 text-sm font-bold text-rose-900">
           <AppIcon name="alert" :size="15" />
-          <span>Zona Bahaya</span>
+          <span>{{ t("prodSettings.dangerTitle") }}</span>
         </h3>
-        <p class="mt-0.5 text-xs text-rose-800">Tindakan destruktif dan tidak dapat dibatalkan.</p>
+        <p class="mt-0.5 text-xs text-rose-800">{{ t("prodSettings.dangerSub") }}</p>
       </div>
 
       <p class="text-xs leading-relaxed text-slate-700">
-        Menghapus produk <code class="font-mono font-bold text-slate-950">{{ product.name }}</code>
-        akan menghapus workspace ini beserta harga, kupon, dan lisensi terkait secara permanen.
+        {{ t("prodSettings.dangerPrefix") }}
+        <code class="font-mono font-bold text-slate-950">{{ product.name }}</code>
+        {{ t("prodSettings.dangerSuffix") }}
       </p>
 
       <div
@@ -138,11 +147,15 @@ async function deleteProduct() {
         class="flex flex-wrap items-center gap-2 rounded-none border border-rose-200 bg-rose-50 p-3"
       >
         <AppButton variant="danger" size="sm" :loading="deleting" @click="deleteProduct">
-          Konfirmasi Hapus
+          {{ t("prodSettings.confirmDelete") }}
         </AppButton>
-        <AppButton variant="secondary" size="sm" @click="confirmDelete = false">Batal</AppButton>
+        <AppButton variant="secondary" size="sm" @click="confirmDelete = false">
+          {{ t("prodSettings.cancel") }}
+        </AppButton>
       </div>
-      <AppButton v-else variant="danger" block @click="confirmDelete = true">Hapus</AppButton>
+      <AppButton v-else variant="danger" block @click="confirmDelete = true">
+        {{ t("prodSettings.deleteBtn") }}
+      </AppButton>
     </section>
   </div>
 </template>

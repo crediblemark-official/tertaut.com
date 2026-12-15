@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { ref } from "vue";
+import { useI18n } from "../composables/useI18n";
 import { apiJson, copyText, extractApiError } from "../lib/api";
 import AppButton from "./common/AppButton.vue";
 import AppInput from "./common/AppInput.vue";
 import AppSelect from "./common/AppSelect.vue";
 import ResellerCommissionLedger from "./reseller/ResellerCommissionLedger.vue";
 
+const { t } = useI18n();
 const resellerKey = ref("");
 const reseller = ref<any>(null);
 const products = ref<any[]>([]);
@@ -32,7 +34,7 @@ async function signInReseller() {
   error.value = "";
   const key = resellerKey.value.trim();
   if (!key) {
-    error.value = "Masukkan Reseller API Key (rsl_key_...).";
+    error.value = t("reseller.keyRequired");
     return;
   }
   loading.value = true;
@@ -47,7 +49,7 @@ async function signInReseller() {
     }
     await fetchResellerCommissions(key);
   } catch (e: any) {
-    error.value = extractApiError(e?.message, "Reseller API Key tidak valid.");
+    error.value = extractApiError(e?.message, t("reseller.invalidKey"));
     reseller.value = null;
   } finally {
     loading.value = false;
@@ -80,7 +82,7 @@ async function issueSeat() {
     customerEmail.value = "";
     await fetchResellerCommissions(resellerKey.value.trim());
   } catch (e: any) {
-    error.value = extractApiError(e?.message, "Gagal menerbitkan lisensi.");
+    error.value = extractApiError(e?.message, t("reseller.issueFailed"));
   } finally {
     issuing.value = false;
   }
@@ -103,14 +105,14 @@ function signOut() {
       >
         <div>
           <h1 class="text-xl font-extrabold tracking-tight text-slate-950">
-            Reseller Partner Portal
+            {{ t("reseller.title") }}
           </h1>
           <p class="mt-1 text-xs text-slate-600">
-            Pantau kuota seat, komisi, dan terbitkan lisensi pelanggan akhir.
+            {{ t("reseller.subtitle") }}
           </p>
         </div>
         <AppButton v-if="reseller" variant="secondary" size="sm" @click="signOut">
-          Keluar
+          {{ t("reseller.signOut") }}
         </AppButton>
       </div>
 
@@ -127,13 +129,13 @@ function signOut() {
           id="reseller-key"
           v-model="resellerKey"
           type="password"
-          label="Reseller API Key"
+          :label="t('reseller.keyLabel')"
           placeholder="rsl_key_..."
-          hint="Dapatkan Reseller API Key dari vendor produk di Dashboard → Reseller."
+          :hint="t('reseller.keyHint')"
           mono
           required
         />
-        <AppButton type="submit" block :loading="loading"> Masuk </AppButton>
+        <AppButton type="submit" block :loading="loading"> {{ t("reseller.signIn") }} </AppButton>
       </form>
 
       <div v-else>
@@ -142,39 +144,60 @@ function signOut() {
           class="flex snap-x snap-mandatory overflow-x-auto divide-x-2 divide-slate-950 border-b-2 border-slate-950 sm:grid sm:grid-cols-2 lg:grid-cols-4 sm:overflow-visible"
         >
           <div class="min-w-[65%] shrink-0 snap-start px-4 py-4 sm:min-w-0 sm:px-6">
-            <p class="font-mono text-[10px] font-bold uppercase text-slate-600">Mitra</p>
+            <p class="font-mono text-[10px] font-bold uppercase text-slate-600">
+              {{ t("reseller.partner") }}
+            </p>
             <p class="mt-1 truncate text-sm font-bold text-slate-950">{{ reseller.name }}</p>
-            <p class="text-xs text-slate-600">Tier {{ reseller.tierLevel }}</p>
+            <p class="text-xs text-slate-600">
+              {{ t("reseller.tier", { tier: reseller.tierLevel }) }}
+            </p>
           </div>
           <div class="min-w-[65%] shrink-0 snap-start px-4 py-4 sm:min-w-0 sm:px-6">
-            <p class="font-mono text-[10px] font-bold uppercase text-slate-600">Kuota Seat</p>
+            <p class="font-mono text-[10px] font-bold uppercase text-slate-600">
+              {{ t("reseller.seatQuota") }}
+            </p>
             <p class="mt-1 font-mono text-sm font-bold text-slate-950">
               {{ reseller.usedSeats }} / {{ reseller.allocatedSeats }}
             </p>
             <p class="text-xs text-slate-600">
-              Tersisa {{ Math.max(0, reseller.allocatedSeats - reseller.usedSeats) }} seat
+              {{
+                t("reseller.seatsLeft", {
+                  count: Math.max(0, reseller.allocatedSeats - reseller.usedSeats),
+                })
+              }}
             </p>
           </div>
           <div class="min-w-[65%] shrink-0 snap-start bg-amber-50/40 px-4 py-4 sm:min-w-0 sm:px-6">
-            <p class="font-mono text-[10px] font-bold uppercase text-amber-800">Komisi Mitra</p>
+            <p class="font-mono text-[10px] font-bold uppercase text-amber-800">
+              {{ t("reseller.commission") }}
+            </p>
             <p class="mt-1 font-mono text-sm font-bold text-amber-800">
               {{ (Number(reseller.commissionBps || 0) / 100).toFixed(1) }}%
             </p>
             <p class="font-mono text-xs text-amber-800">{{ reseller.commissionBps }} bps</p>
           </div>
           <div class="min-w-[65%] shrink-0 snap-start px-4 py-4 sm:min-w-0 sm:px-6">
-            <p class="font-mono text-[10px] font-bold uppercase text-slate-600">Entri Komisi</p>
+            <p class="font-mono text-[10px] font-bold uppercase text-slate-600">
+              {{ t("reseller.commissionEntries") }}
+            </p>
             <p class="mt-1 font-mono text-sm font-bold text-slate-950">
               {{ (commissionLedger?.entries || []).length }}
             </p>
-            <p class="text-xs text-slate-600">{{ products.length }} produk tersedia</p>
+            <p class="text-xs text-slate-600">
+              {{ t("reseller.productsAvailable", { count: products.length }) }}
+            </p>
           </div>
         </div>
 
         <form @submit.prevent="issueSeat" class="space-y-4 px-4 py-6 sm:px-6">
-          <h2 class="text-sm font-bold text-slate-950">Terbitkan Lisensi Pelanggan</h2>
+          <h2 class="text-sm font-bold text-slate-950">{{ t("reseller.issueTitle") }}</h2>
           <div class="grid gap-3 sm:grid-cols-3">
-            <AppSelect id="rsl-product" v-model="selectedAppId" label="Produk" required>
+            <AppSelect
+              id="rsl-product"
+              v-model="selectedAppId"
+              :label="t('reseller.productLabel')"
+              required
+            >
               <option v-for="p in products" :key="p.id" :value="p.id">
                 {{ p.name }} ({{ p.id }})
               </option>
@@ -183,7 +206,7 @@ function signOut() {
               id="rsl-email"
               v-model="customerEmail"
               type="email"
-              label="Email Pelanggan"
+              :label="t('reseller.emailLabel')"
               placeholder="klien@perusahaan.com"
               required
             />
@@ -191,12 +214,12 @@ function signOut() {
               id="rsl-seats"
               v-model="maxSeats"
               type="number"
-              label="Jumlah Seat"
+              :label="t('reseller.seatsLabel')"
               required
             />
           </div>
           <AppButton type="submit" class="w-full sm:w-auto" :loading="issuing">
-            Terbitkan
+            {{ t("reseller.issueBtn") }}
           </AppButton>
         </form>
 
@@ -207,9 +230,9 @@ function signOut() {
           class="mb-6 border-y-2 border-slate-950 bg-emerald-50 p-4 text-xs text-emerald-900 sm:mx-6 sm:border-2 sm:wa-cta-offset"
         >
           <div class="flex items-center justify-between gap-2">
-            <span class="font-bold">Lisensi berhasil diterbitkan!</span>
+            <span class="font-bold">{{ t("reseller.issueSuccess") }}</span>
             <AppButton variant="secondary" size="sm" @click="copyText(issuedLicense.licenseKey)">
-              Salin
+              {{ t("reseller.copy") }}
             </AppButton>
           </div>
           <p class="mt-2 font-mono text-sm font-bold">{{ issuedLicense.licenseKey }}</p>

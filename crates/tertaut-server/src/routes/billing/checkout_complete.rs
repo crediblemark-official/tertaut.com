@@ -373,3 +373,203 @@ pub async fn handle_hosted_checkout_complete(
         "portalUrl": "/portal/"
     })))
 }
+
+pub async fn settle_live_checkout_session(
+    state: &AppState,
+    transaction_id: &str,
+    provider_name: &str,
+    external_ref: Option<&str>,
+) -> Result<Value, AppError> {
+    let row = sqlx::query(
+        r#"
+        SELECT app_id, customer_email, price_id, amount_cents, currency, status, license_key
+        FROM checkout_sessions WHERE id = $1 LIMIT 1
+        "#,
+    )
+    .bind(transaction_id)
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or_else(|| AppError::NotFound("checkout session tidak ditemukan".into()))?;
+
+    let status: String = sqlx::Row::get(&row, "status");
+    if status == "PAID" {
+        let existing_key: Option<String> = sqlx::Row::get(&row, "license_key");
+        return Ok(json!({
+            "ok": true,
+            "alreadyPaid": true,
+            "transactionId": transaction_id,
+            "licenseKey": existing_key,
+        }));
+    }
+    if status != "PENDING" {
+        return Ok(json!({
+            "ok": true,
+            "ignored": true,
+            "transactionId": transaction_id,
+            "status": status,
+        }));
+    }
+
+    let app_id: String = sqlx::Row::get(&row, "app_id");
+    let email: String = sqlx::Row::get(&row, "customer_email");
+    let price_id: Option<String> = sqlx::Row::get(&row, "price_id");
+    let amount_cents: i64 = sqlx::Row::get(&row, "amount_cents");
+    let currency: String = sqlx::Row::get(&row, "currency");
+
+    let quote = resolve_checkout_quote(
+        &state.db,
+        &app_id,
+        price_id.as_deref(),
+        Some(&currency),
+        Some(1),
+        Some(amount_cents),
+        None,
+    )
+    .await?;
+
+    let billing_provider = if provider_name.eq_ignore_ascii_case("polar") {
+        BillingProvider::Polar
+    } else {
+        BillingProvider::Xendit
+    };
+    let event_id = format!("live_chk_{transaction_id}");
+    let outcome = process_provider_webhook(
+        &state.db,
+        billing_provider,
+        &app_id,
+        &event_id,
+        "live",
+        "payment.succeeded",
+        Some(&email),
+        json!({
+            "amount": amount_cents,
+            "currency": currency,
+            "priceId": quote.price_id,
+            "customer": { "email": email },
+            "metadata": { "transaction_id": transaction_id, "external_ref": external_ref }
+        }),
+    )
+    .await?;
+
+    if let Some(key) = outcome.license_key.as_deref() {
+        let updated = sqlx::query(
+            "UPDATE checkout_sessions SET status = 'PAID', license_key = $2, paid_at = NOW() WHERE id = $1 AND status = 'PENDING'",
+        )
+        .bind(transaction_id)
+        .bind(key)
+        .execute(&state.db)
+        .await?;
+        if updated.rows_affected() == 0 {
+            return Ok(json!({ "ok": true, "alreadyPaid": true, "transactionId": transaction_id }));
+        }
+
+        let maint_exp = quote
+            .maintenance_days
+            .map(|d| chrono::Utc::now() + chrono::Duration::days(i64::from(d)));
+        let sub_exp = if quote.pricing_model == "subscription" {
+            let days = if quote.billing_interval.as_deref() == Some("year") {
+                365
+            } else {
+                30
+            };
+            Some(chrono::Utc::now() + chrono::Duration::days(days))
+        } else {
+            None
+        };
+        let _ = sqlx::query(
+            r#"
+            UPDATE licenses
+            SET license_type = $2, max_seats = $3, maintenance_expires_at = $4, expires_at = $5, features = $6
+            WHERE license_key = $1
+            "#,
+        )
+        .bind(key)
+        .bind(&quote.license_type)
+        .bind(quote.max_seats.max(1))
+        .bind(maint_exp)
+        .bind(sub_exp)
+        .bind(&quote.features)
+        .execute(&state.db)
+        .await;
+
+        let _ = crate::routes::entitlements::sync_entitlements_from_webhook(
+            &state.db,
+            &app_id,
+            &email,
+            Some(key),
+            quote.price_id.as_deref(),
+            &event_id,
+            &outcome.action,
+        )
+        .await;
+
+        let proj_mp = sqlx::query(
+            "SELECT builder_id, use_managed_payment, name FROM projects WHERE id = $1 LIMIT 1",
+        )
+        .bind(&app_id)
+        .fetch_optional(&state.db)
+        .await?;
+        if let Some(pm) = proj_mp
+            && sqlx::Row::get::<bool, _>(&pm, "use_managed_payment")
+        {
+            let builder_id: Uuid = sqlx::Row::get(&pm, "builder_id");
+            let proj_name: String = sqlx::Row::get(&pm, "name");
+            if super::payments::ensure_managed_account(&state.db, builder_id)
+                .await
+                .is_ok()
+            {
+                let fee_cents = crate::services::billing_connectors::compute_mor_fee_cents(
+                    amount_cents,
+                    &currency,
+                );
+                let net_cents = (amount_cents - fee_cents).max(0);
+                let mpay_id = format!("mpay_{}", Uuid::now_v7());
+                let pay_url = format!(
+                    "{}/pay-link/?id={mpay_id}",
+                    state.config.better_auth_url.trim_end_matches('/')
+                );
+                let _ = sqlx::query(
+                    r#"
+                    INSERT INTO managed_payments
+                        (id, builder_id, order_id, description, customer_email, amount_cents, fee_cents,
+                         net_amount_cents, currency, provider, mode, status, payment_link_url,
+                         source_app_id, source_price_id, source_license_key, expires_at, paid_at)
+                    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'live', 'PAID', $11, $12, $13, $14, NOW(), NOW())
+                    "#,
+                )
+                .bind(&mpay_id)
+                .bind(builder_id)
+                .bind(transaction_id)
+                .bind(format!("Lisensi: {proj_name}"))
+                .bind(&email)
+                .bind(amount_cents)
+                .bind(fee_cents)
+                .bind(net_cents)
+                .bind(&currency)
+                .bind(provider_name)
+                .bind(&pay_url)
+                .bind(&app_id)
+                .bind(quote.price_id.as_deref())
+                .bind(key)
+                .execute(&state.db)
+                .await;
+            }
+        }
+
+        let _ = send_license_delivery_email(&state.http, &state.config, &email, &app_id, key).await;
+        dispatch_outbound_event(
+            state.db.clone(),
+            state.http.clone(),
+            app_id,
+            "payment.succeeded".into(),
+            json!({ "email": email, "licenseKey": key, "provider": provider_name, "priceId": quote.price_id, "testMode": false }),
+        );
+    }
+
+    Ok(json!({
+        "ok": true,
+        "transactionId": transaction_id,
+        "provider": provider_name,
+        "licenseKey": outcome.license_key,
+    }))
+}

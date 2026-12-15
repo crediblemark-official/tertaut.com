@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
+import { useI18n } from "../../composables/useI18n";
 import { apiJson, extractApiError, formatCurrency } from "../../lib/api";
 import TelemetryStrip, { type TelemetryCell } from "../common/TelemetryStrip.vue";
 import AppButton from "../common/AppButton.vue";
@@ -16,6 +17,7 @@ const props = withDefaults(
   { mode: "all" }
 );
 
+const { t } = useI18n();
 const emit = defineEmits<{
   toast: [msg: string, variant?: "success" | "error"];
 }>();
@@ -54,7 +56,7 @@ async function loadAll() {
     scimTokens.value = st.tokens || [];
     scimUsers.value = su.Resources || [];
   } catch (e: any) {
-    emit("toast", extractApiError(e?.message, "Gagal memuat data Enterprise Lab"), "error");
+    emit("toast", extractApiError(e?.message, t("enterpriseLab.loadFail")), "error");
   }
 }
 
@@ -70,10 +72,10 @@ onMounted(loadAll);
     >
       <div>
         <div class="flex items-center gap-2">
-          <h2 class="text-base font-bold text-slate-950">Enterprise &amp; Automation Suite</h2>
+          <h2 class="text-base font-bold text-slate-950">{{ t("enterpriseLab.title") }}</h2>
         </div>
         <p class="mt-0.5 text-xs text-slate-600">
-          Rilis OTA, webhook keluar, credit wallets, analitik, dan SAML/SCIM.
+          {{ t("enterpriseLab.subtitle") }}
         </p>
       </div>
       <div class="flex snap-x snap-mandatory gap-1.5 overflow-x-auto pb-1">
@@ -123,7 +125,7 @@ onMounted(loadAll);
 
     <div v-else-if="effectiveSub === 'analytics'" class="space-y-4 p-4 lg:p-6">
       <div class="flex items-center justify-between">
-        <h3 class="text-sm font-bold text-slate-950">Ringkasan Metrik 30 Hari Terakhir</h3>
+        <h3 class="text-sm font-bold text-slate-950">{{ t("enterpriseLab.analyticsTitle") }}</h3>
       </div>
       <TelemetryStrip
         bordered
@@ -149,17 +151,17 @@ onMounted(loadAll);
               id: 'nodes',
               idx: '03',
               icon: 'terminal',
-              label: 'Perangkat Aktif',
+              label: t('enterpriseLab.activeDevices'),
               value: String(analytics?.activeActivations ?? 0),
-              sub: '// Node terhubung',
+              sub: t('enterpriseLab.activeDevicesSub'),
             },
             {
               id: 'licenses',
               idx: '04',
               icon: 'key',
-              label: 'Lisensi Aktif',
+              label: t('enterpriseLab.activeLicenses'),
               value: String(analytics?.activeLicenses ?? 0),
-              sub: '// Lease aktif',
+              sub: t('enterpriseLab.activeLicensesSub'),
             },
           ] satisfies TelemetryCell[]
         "

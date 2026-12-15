@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from "vue";
+import { useI18n } from "../../composables/useI18n";
 import { DEFAULT_XENDIT_FEE_SCHEDULE, type XenditFeeSchedule } from "../../lib/xenditFeeTypes";
 import AppButton from "../common/AppButton.vue";
 import AppInput from "../common/AppInput.vue";
@@ -15,6 +16,7 @@ const props = defineProps<{
   saving: boolean;
 }>();
 
+const { t } = useI18n();
 const emit = defineEmits<{
   save: [
     payload: {
@@ -64,11 +66,10 @@ function onSubmit() {
     >
       <div>
         <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-950">
-          Konfigurasi Platform Global
+          {{ t("adminPanels.settingsTitle") }}
         </h2>
         <p class="mt-1 text-xs text-slate-600">
-          Parameter bisnis global untuk fee MoR, skema biaya channel Xendit, batas minimum
-          penarikan, dan penahanan otomatis akun berisiko.
+          {{ t("adminPanels.settingsSub") }}
         </p>
       </div>
 
@@ -77,14 +78,14 @@ function onSubmit() {
           id="adm-fee-bps"
           v-model="morFeeBps"
           type="number"
-          label="Fee MoR Tier Free (Basis Points, 300 = 3%)"
+          :label="t('adminPanels.morFeeLabel')"
           mono
         />
         <AppInput
           id="adm-min-payout"
           v-model="minPayoutIdr"
           type="number"
-          label="Minimum Payout (IDR)"
+          :label="t('adminPanels.minPayoutLabel')"
           mono
         />
       </div>
@@ -92,7 +93,7 @@ function onSubmit() {
       <label
         class="flex cursor-pointer items-center justify-between gap-3 border-2 border-slate-950 bg-slate-50 px-4 py-3 text-xs font-bold text-slate-950"
       >
-        <span>Tahan otomatis pencairan untuk akun berstatus UNDER_REVIEW / SUSPENDED</span>
+        <span>{{ t("adminPanels.autoHoldLabel") }}</span>
         <input v-model="autoHoldFlaggedPayout" type="checkbox" class="h-4 w-4 accent-slate-950" />
       </label>
 

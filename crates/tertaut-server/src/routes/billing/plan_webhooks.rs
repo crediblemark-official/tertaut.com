@@ -247,9 +247,16 @@ pub async fn handle_platform_subscription_webhook(
         .unwrap_or("subscription.active")
         .to_ascii_lowercase();
 
-    // Parse Xendit external_id / reference_id format: sub:<userId>:<planTier>:<uuid>
+    // Parse Xendit external_id / reference_id format: sub:<userId>:<planTier>:<uuid> or chk:<txId>
     let mut ext_user_id: Option<String> = None;
     let mut ext_plan_tier: Option<String> = None;
+    let mut chk_tx_id: Option<String> = payload
+        .pointer("/data/metadata/checkoutTransactionId")
+        .or_else(|| payload.pointer("/metadata/checkoutTransactionId"))
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
     let ref_str = payload
         .get("external_id")
         .or_else(|| payload.get("reference_id"))
@@ -257,11 +264,43 @@ pub async fn handle_platform_subscription_webhook(
         .or_else(|| payload.pointer("/data/external_id"))
         .and_then(|v| v.as_str());
     if let Some(ext_id) = ref_str {
-        let parts: Vec<&str> = ext_id.split(':').collect();
-        if parts.len() >= 3 && parts[0] == "sub" {
-            ext_user_id = Some(parts[1].to_string());
-            ext_plan_tier = Some(parts[2].to_string());
+        if let Some(tx_id) = ext_id.strip_prefix("chk:") {
+            chk_tx_id = Some(tx_id.to_string());
+        } else {
+            let parts: Vec<&str> = ext_id.split(':').collect();
+            if parts.len() >= 3 && parts[0] == "sub" {
+                ext_user_id = Some(parts[1].to_string());
+                ext_plan_tier = Some(parts[2].to_string());
+            }
         }
+    }
+
+    if let Some(tx_id) = chk_tx_id {
+        let is_paid_event = !event_type.contains("fail")
+            && !event_type.contains("cancel")
+            && !event_type.contains("expire")
+            && !event_type.contains("refund")
+            && (provider != BillingProvider::Polar
+                || event_type == "order.paid"
+                || event_type == "checkout.updated"
+                || payload.pointer("/data/status").and_then(|v| v.as_str()) == Some("succeeded"));
+        if !is_paid_event {
+            return Ok(Json(
+                json!({ "ok": true, "ignored": true, "event": event_type, "transactionId": tx_id }),
+            ));
+        }
+        let ext_ref = payload
+            .pointer("/data/id")
+            .or_else(|| payload.get("id"))
+            .and_then(|v| v.as_str());
+        let res = super::checkout_complete::settle_live_checkout_session(
+            &state,
+            &tx_id,
+            provider.as_str(),
+            ext_ref,
+        )
+        .await?;
+        return Ok(Json(res));
     }
 
     let user_id_opt = payload

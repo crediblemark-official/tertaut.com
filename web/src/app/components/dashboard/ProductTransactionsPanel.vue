@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from "vue";
+import { useI18n } from "../../composables/useI18n";
 import { apiJson, extractApiError, formatCurrency, formatTableDate } from "../../lib/api";
 import AppBadge from "../common/AppBadge.vue";
 import KpiStatCard from "../common/KpiStatCard.vue";
@@ -8,6 +9,7 @@ const props = defineProps<{
   appId: string;
 }>();
 
+const { t } = useI18n();
 const emit = defineEmits<{
   toast: [msg: string, variant?: "success" | "error"];
 }>();
@@ -29,7 +31,7 @@ async function loadTransactions() {
     transactions.value = res.transactions || [];
     if (res.summary) summary.value = res.summary;
   } catch (e: any) {
-    emit("toast", extractApiError(e?.message, "Gagal memuat transaksi produk"), "error");
+    emit("toast", extractApiError(e?.message, t("tx.loadFail")), "error");
   } finally {
     loading.value = false;
   }
@@ -45,27 +47,27 @@ onMounted(loadTransactions);
       class="flex snap-x snap-mandatory scroll-pl-4 gap-3.5 overflow-x-auto bg-slate-100/80 p-4 sm:grid sm:grid-cols-2 sm:overflow-visible lg:grid-cols-4 lg:p-6"
     >
       <KpiStatCard
-        label="Total Transaksi"
+        :label="t('tx.totalTx')"
         :value="summary.count"
-        hint="Order tercatat"
+        :hint="t('tx.totalTxHint')"
         snapMobile
       />
       <KpiStatCard
-        label="Total GMV"
+        :label="t('tx.totalGmv')"
         :value="formatCurrency(summary.totalGrossCents, 'IDR')"
-        hint="Nilai kotor transaksi"
+        :hint="t('tx.totalGmvHint')"
         snapMobile
       />
       <KpiStatCard
-        label="Total Fee"
+        :label="t('tx.totalFee')"
         :value="formatCurrency(summary.totalFeeCents, 'IDR')"
-        hint="Biaya gateway & platform"
+        :hint="t('tx.totalFeeHint')"
         snapMobile
       />
       <KpiStatCard
-        label="Pendapatan Bersih"
+        :label="t('tx.netRevenue')"
         :value="formatCurrency(summary.totalNetCents, 'IDR')"
-        hint="Akumulasi bersih"
+        :hint="t('tx.netRevenueHint')"
         highlight
         snapMobile
       />
@@ -76,7 +78,7 @@ onMounted(loadTransactions);
         class="flex items-center justify-between border-b border-slate-950 bg-slate-50 px-4 py-2.5 lg:px-6"
       >
         <span class="font-mono text-xs font-extrabold uppercase text-slate-950">
-          Riwayat Transaksi ({{ transactions.length }})
+          {{ t("tx.historyTitle", { count: transactions.length }) }}
         </span>
         <button
           type="button"
@@ -84,7 +86,7 @@ onMounted(loadTransactions);
           @click="loadTransactions"
           class="inline-flex h-8 items-center border-2 border-slate-950 bg-surface px-3 text-xs font-extrabold text-slate-950 hover:bg-slate-100"
         >
-          {{ loading ? "Memuat..." : "Muat Ulang" }}
+          {{ loading ? t("tx.loading") : t("tx.reload") }}
         </button>
       </div>
       <div class="overflow-x-auto">
@@ -93,18 +95,18 @@ onMounted(loadTransactions);
             <tr
               class="h-10 border-b border-slate-950 bg-slate-50 font-mono text-[11px] uppercase text-slate-600"
             >
-              <th class="px-4 lg:px-5">Pelanggan</th>
-              <th class="px-4 lg:px-5">Provider</th>
-              <th class="px-4 lg:px-5">Nominal</th>
-              <th class="px-4 lg:px-5">Bersih</th>
-              <th class="px-4 lg:px-5">Tanggal</th>
-              <th class="px-4 text-right lg:px-5">Status</th>
+              <th class="px-4 lg:px-5">{{ t("tx.colCustomer") }}</th>
+              <th class="px-4 lg:px-5">{{ t("tx.colProvider") }}</th>
+              <th class="px-4 lg:px-5">{{ t("tx.colGross") }}</th>
+              <th class="px-4 lg:px-5">{{ t("tx.colNet") }}</th>
+              <th class="px-4 lg:px-5">{{ t("tx.colDate") }}</th>
+              <th class="px-4 text-right lg:px-5">{{ t("tx.colStatus") }}</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-200 text-xs">
             <tr v-if="transactions.length === 0">
               <td colspan="6" class="py-10 text-center text-slate-600">
-                Belum ada transaksi untuk produk ini.
+                {{ t("tx.empty") }}
               </td>
             </tr>
             <tr v-for="tx in transactions" :key="tx.id" class="h-12 hover:bg-slate-50">

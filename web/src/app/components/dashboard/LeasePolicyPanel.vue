@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from "vue";
+import { useI18n } from "../../composables/useI18n";
 import { apiJson, extractApiError } from "../../lib/api";
 import AppButton from "../common/AppButton.vue";
 import AppInput from "../common/AppInput.vue";
@@ -8,6 +9,7 @@ const props = defineProps<{
   product: any;
 }>();
 
+const { t } = useI18n();
 const emit = defineEmits<{
   toast: [msg: string, variant?: "success" | "error"];
   refresh: [];
@@ -37,10 +39,10 @@ async function savePolicy() {
         leaseMaxDays: Number(leaseMaxDays.value) || 7,
       }),
     });
-    emit("toast", "Kebijakan Offline Lease TTL disimpan", "success");
+    emit("toast", t("leasePolicy.saved"), "success");
     emit("refresh");
   } catch (err) {
-    emit("toast", extractApiError(err, "Gagal menyimpan kebijakan lease"), "error");
+    emit("toast", extractApiError(err, t("leasePolicy.saveFail")), "error");
   } finally {
     saving.value = false;
   }
@@ -50,10 +52,9 @@ async function savePolicy() {
 <template>
   <form @submit.prevent="savePolicy" class="max-w-2xl space-y-5 p-4 lg:p-6">
     <div>
-      <h2 class="text-sm font-bold text-slate-950">Lease TTL & Subscription Sync Policy</h2>
+      <h2 class="text-sm font-bold text-slate-950">{{ t("leasePolicy.title") }}</h2>
       <p class="mt-0.5 text-xs text-slate-500">
-        Mengatur durasi <code class="font-mono">SignedLicenseLease</code> Ed25519 agar selaras
-        dengan siklus tagihan MoR / Managed Payment.
+        {{ t("leasePolicy.subtitle") }}
       </p>
     </div>
 
@@ -61,11 +62,9 @@ async function savePolicy() {
       <label class="flex items-start gap-2.5">
         <input v-model="leaseTtlPolicy" type="radio" value="sync_subscription" class="mt-0.5" />
         <div>
-          <p class="font-bold text-slate-950">Ikuti Siklus Langganan (Direkomendasikan)</p>
+          <p class="font-bold text-slate-950">{{ t("leasePolicy.syncTitle") }}</p>
           <p class="text-slate-500">
-            TTL lease otomatis dibatasi menjadi
-            <code class="font-mono">min(max_days, next_billing_at + grace_period)</code>. Mencegah
-            penggunaan offline berlebih saat terjadi refund atau gagal bayar.
+            {{ t("leasePolicy.syncDesc") }}
           </p>
         </div>
       </label>
@@ -73,10 +72,9 @@ async function savePolicy() {
       <label class="flex items-start gap-2.5">
         <input v-model="leaseTtlPolicy" type="radio" value="static" class="mt-0.5" />
         <div>
-          <p class="font-bold text-slate-950">Statis (Khusus Lifetime / Air-Gap)</p>
+          <p class="font-bold text-slate-950">{{ t("leasePolicy.staticTitle") }}</p>
           <p class="text-slate-500">
-            Lease mengikuti <code class="font-mono">expires_at</code> lisensi secara langsung tanpa
-            batas refresh mingguan.
+            {{ t("leasePolicy.staticDesc") }}
           </p>
         </div>
       </label>
@@ -87,12 +85,12 @@ async function savePolicy() {
       id="lease-max-days"
       v-model="leaseMaxDays"
       type="number"
-      label="Batas Maksimal Offline Lease (Hari)"
+      :label="t('leasePolicy.maxDaysLabel')"
       mono
     />
 
     <AppButton type="submit" variant="accent" size="sm" :loading="saving">
-      Simpan Kebijakan Lease
+      {{ t("leasePolicy.saveBtn") }}
     </AppButton>
   </form>
 </template>

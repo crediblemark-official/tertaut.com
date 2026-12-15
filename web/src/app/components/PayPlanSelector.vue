@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { formatCurrency } from "../lib/api";
+import { useI18n } from "../composables/useI18n";
 import type { ProductPriceItem } from "../lib/payCheckoutTypes";
+
+const { t } = useI18n();
 
 defineProps<{
   prices: ProductPriceItem[];
@@ -17,7 +20,7 @@ const emit = defineEmits<{
 <template>
   <div v-if="prices.length" class="space-y-2">
     <div class="flex items-center justify-between">
-      <span class="font-semibold text-slate-800">Pilih Paket</span>
+      <span class="font-semibold text-slate-800">{{ t("pay.choosePlan") }}</span>
       <div class="inline-flex overflow-hidden border-2 border-slate-950">
         <button
           v-for="cur in ['IDR', 'USD'] as const"
@@ -51,8 +54,10 @@ const emit = defineEmits<{
         <div>
           <div class="font-bold text-slate-950">{{ p.name }}</div>
           <div class="mt-0.5 font-mono text-[11px] text-slate-600">
-            {{ p.maxSeats }} perangkat · {{ p.licenseType }}
-            <span v-if="p.creditsGrant"> · +{{ p.creditsGrant }} kredit</span>
+            {{ t("pay.seatsLabel", { seats: p.maxSeats, type: p.licenseType }) }}
+            <span v-if="p.creditsGrant">{{
+              t("pay.creditsBonus", { credits: p.creditsGrant })
+            }}</span>
           </div>
         </div>
         <div class="font-mono font-bold text-slate-950">
