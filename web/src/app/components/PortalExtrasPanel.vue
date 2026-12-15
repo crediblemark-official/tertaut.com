@@ -1,35 +1,15 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
 import { apiJson, copyText, formatCurrency } from "../lib/api";
+import { downloadPortalReceipt } from "../lib/portalReceipt";
+import type { PortalInvoice, PortalRelease } from "../lib/portalTypes";
 import { useI18n } from "../composables/useI18n";
 import AppBadge from "./common/AppBadge.vue";
 import AppButton from "./common/AppButton.vue";
 
+export type { PortalInvoice, PortalRelease };
+
 const { locale, t } = useI18n();
-
-export interface PortalInvoice {
-  id: string;
-  source: string;
-  title: string;
-  reference: string | null;
-  provider: string;
-  amount: number;
-  currency: string;
-  status: string;
-  createdAt: string;
-}
-
-export interface PortalRelease {
-  id: string;
-  appId: string;
-  productName: string;
-  version: string;
-  platform: string;
-  artifactUrl: string;
-  sha256: string | null;
-  notes: string | null;
-  createdAt: string;
-}
 
 const props = withDefaults(
   defineProps<{
@@ -73,13 +53,8 @@ onMounted(async () => {
   ]);
   invoices.value = invRes.invoices || [];
   releases.value = relRes.releases || [];
-  if (hadError) {
-    loadError.value = t("portalExtras.loadError");
-  }
-  emit("loaded", {
-    releases: releases.value.length,
-    invoices: invoices.value.length,
-  });
+  if (hadError) loadError.value = t("portalExtras.loadError");
+  emit("loaded", { releases: releases.value.length, invoices: invoices.value.length });
   loading.value = false;
 });
 
@@ -111,84 +86,23 @@ async function copySha(id: string, sha: string) {
   }
 }
 
-function escapeHtml(raw: string): string {
-  return raw
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
-}
-
 function downloadReceipt(inv: PortalInvoice) {
-  const issuer = escapeHtml(props.brandName || "Tertaut");
-  const title = escapeHtml(t("portalExtras.receiptTitle"));
-  const dateText = escapeHtml(
-    new Date(inv.createdAt).toLocaleString(locale.value === "en" ? "en-US" : "id-ID")
-  );
-  const rows = [
-    [t("portalExtras.receiptId"), inv.id],
-    [t("portalExtras.receiptItem"), inv.title],
-    [t("portalExtras.receiptRef"), inv.reference || "-"],
-    [t("portalExtras.receiptCustomer"), props.email || "-"],
-    [t("portalExtras.receiptProvider"), inv.provider],
-    [t("portalExtras.receiptStatus"), inv.status.toUpperCase()],
-    [t("portalExtras.receiptDate"), dateText],
-  ]
-    .map(
-      ([label, val]) => `<tr><th>${escapeHtml(label)}</th><td>${escapeHtml(String(val))}</td></tr>`
-    )
-    .join("");
-
-  const html = `<!doctype html>
-<html lang="${locale.value === "en" ? "en" : "id"}">
-<head>
-  <meta charset="utf-8" />
-  <title>${title} — ${escapeHtml(inv.id)}</title>
-  <style>
-    * { box-sizing: border-box; }
-    body { margin: 0; padding: 32px 16px; background: #f8f9fb; color: #020617; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; }
-    .card { max-width: 620px; margin: 0 auto; background: #ffffff; border: 2px solid #020617; box-shadow: 4px 4px 0 #020617; }
-    .head { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 20px 24px; border-bottom: 2px solid #020617; background: #fef3c7; }
-    .brand { font-family: ui-monospace, monospace; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #b45309; }
-    h1 { margin: 4px 0 0; font-size: 20px; font-weight: 800; }
-    .amount { text-align: right; font-family: ui-monospace, monospace; font-size: 20px; font-weight: 800; }
-    table { width: 100%; border-collapse: collapse; }
-    th, td { padding: 12px 24px; border-bottom: 1px solid #e2e8f0; text-align: left; font-size: 13px; }
-    th { width: 40%; color: #475569; font-weight: 600; }
-    td { font-family: ui-monospace, monospace; color: #020617; word-break: break-word; }
-    .foot { display: flex; justify-content: space-between; align-items: center; padding: 16px 24px; background: #f8fafc; font-size: 12px; color: #64748b; }
-    .btn { border: 2px solid #020617; background: #020617; color: #ffffff; padding: 8px 14px; font-size: 12px; font-weight: 700; cursor: pointer; }
-    @media print { body { background: #fff; padding: 0; } .card { box-shadow: none; } .btn { display: none; } }
-  </style>
-</head>
-<body>
-  <div class="card">
-    <div class="head">
-      <div>
-        <div class="brand">${issuer}</div>
-        <h1>${title}</h1>
-      </div>
-      <div class="amount">${escapeHtml(formatCurrency(inv.amount, inv.currency))}</div>
-    </div>
-    <table>${rows}</table>
-    <div class="foot">
-      <span>${issuer} · Self-Service Portal</span>
-      <button class="btn" onclick="window.print()">${escapeHtml(t("portalExtras.receiptPrintBtn"))}</button>
-    </div>
-  </div>
-</body>
-</html>`;
-
-  const blob = new Blob([html], { type: "text/html;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `receipt-${inv.id}.html`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  downloadPortalReceipt(inv, {
+    locale: locale.value,
+    brandName: props.brandName,
+    email: props.email,
+    labels: {
+      title: t("portalExtras.receiptTitle"),
+      id: t("portalExtras.receiptId"),
+      item: t("portalExtras.receiptItem"),
+      reference: t("portalExtras.receiptRef"),
+      customer: t("portalExtras.receiptCustomer"),
+      provider: t("portalExtras.receiptProvider"),
+      status: t("portalExtras.receiptStatus"),
+      date: t("portalExtras.receiptDate"),
+      printBtn: t("portalExtras.receiptPrintBtn"),
+    },
+  });
 }
 </script>
 
@@ -204,7 +118,6 @@ function downloadReceipt(inv: PortalInvoice) {
       {{ loadError }}
     </div>
 
-    <!-- Releases -->
     <div v-if="props.section === 'all' || props.section === 'releases'" class="p-4 sm:p-6">
       <h2 class="font-mono text-xs font-extrabold uppercase tracking-wider text-slate-950">
         {{ t("portalExtras.releasesTitle", { count: releases.length }) }}
@@ -234,7 +147,7 @@ function downloadReceipt(inv: PortalInvoice) {
               <p class="truncate font-mono text-[11px] text-slate-500">SHA256: {{ rel.sha256 }}</p>
               <button
                 type="button"
-                class="font-mono text-[11px] font-bold text-amber-700 underline hover:text-amber-800"
+                class="inline-flex min-h-[44px] items-center px-2 font-mono text-[11px] font-bold text-amber-700 underline hover:text-amber-800 sm:min-h-0 sm:px-0 sm:py-1"
                 @click="copySha(rel.id, rel.sha256)"
               >
                 {{
@@ -255,7 +168,6 @@ function downloadReceipt(inv: PortalInvoice) {
       </ul>
     </div>
 
-    <!-- Invoices / Transaction History -->
     <div v-if="props.section === 'all' || props.section === 'invoices'" class="p-4 sm:p-6">
       <h2 class="font-mono text-xs font-extrabold uppercase tracking-wider text-slate-950">
         {{ t("portalExtras.invoicesTitle", { count: invoices.length }) }}

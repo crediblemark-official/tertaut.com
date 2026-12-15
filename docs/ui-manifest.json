@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-07",
+  "updatedAt": "2026-12-15",
   "design": {
     "style": "SIG-01",
     "styleName": "Warm Amber Editorial",
@@ -528,6 +528,48 @@
     {
       "name": "PortalExtrasPanel",
       "file": "web/src/app/components/PortalExtrasPanel.vue",
+      "kind": "domain",
+      "status": "stable"
+    },
+    {
+      "name": "PortalAuthCard",
+      "file": "web/src/app/components/PortalAuthCard.vue",
+      "kind": "domain",
+      "status": "stable"
+    },
+    {
+      "name": "PortalLicenseList",
+      "file": "web/src/app/components/PortalLicenseList.vue",
+      "kind": "domain",
+      "status": "stable"
+    },
+    {
+      "name": "PublicHomePage",
+      "file": "web/src/app/components/public/PublicHomePage.vue",
+      "kind": "domain",
+      "status": "stable"
+    },
+    {
+      "name": "HomeHeroSection",
+      "file": "web/src/app/components/public/home/HomeHeroSection.vue",
+      "kind": "domain",
+      "status": "stable"
+    },
+    {
+      "name": "HomeCoresSection",
+      "file": "web/src/app/components/public/home/HomeCoresSection.vue",
+      "kind": "domain",
+      "status": "stable"
+    },
+    {
+      "name": "HomeFlowWhySection",
+      "file": "web/src/app/components/public/home/HomeFlowWhySection.vue",
+      "kind": "domain",
+      "status": "stable"
+    },
+    {
+      "name": "HomeCategoriesCtaSection",
+      "file": "web/src/app/components/public/home/HomeCategoriesCtaSection.vue",
       "kind": "domain",
       "status": "stable"
     }

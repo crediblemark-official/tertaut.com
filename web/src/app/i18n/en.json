@@ -491,7 +491,7 @@
     "simulatePay": "Simulate Payment"
   },
   "portal": {
-    "brandEyebrow": "{{brand}} — Customer Portal",
+    "brandEyebrow": "{{brand}} · Customer Portal",
     "defaultEyebrow": "Self-Service Customer Portal",
     "title": "Manage Your Licenses & Devices",
     "subtitle": "Sign in via Magic-Link to view active devices, unlink HWID bindings, download releases, and grab receipts.",

@@ -491,7 +491,7 @@
     "simulatePay": "Simulasikan Bayar"
   },
   "portal": {
-    "brandEyebrow": "{{brand}} — Portal Pelanggan",
+    "brandEyebrow": "{{brand}} · Portal Pelanggan",
     "defaultEyebrow": "Portal Pelanggan Mandiri",
     "title": "Kelola Lisensi & Perangkat Anda",
     "subtitle": "Masuk via Magic-Link untuk melihat perangkat aktif, melepas ikatan HWID, mengunduh rilis, dan mengambil struk.",

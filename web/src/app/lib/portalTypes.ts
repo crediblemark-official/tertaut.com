@@ -14,3 +14,27 @@ export interface LicenseItem {
   appId: string;
   activations: ActivationItem[];
 }
+
+export interface PortalInvoice {
+  id: string;
+  source: string;
+  title: string;
+  reference: string | null;
+  provider: string;
+  amount: number;
+  currency: string;
+  status: string;
+  createdAt: string;
+}
+
+export interface PortalRelease {
+  id: string;
+  appId: string;
+  productName: string;
+  version: string;
+  platform: string;
+  artifactUrl: string;
+  sha256: string | null;
+  notes: string | null;
+  createdAt: string;
+}
